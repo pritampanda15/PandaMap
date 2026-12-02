@@ -11,7 +11,12 @@ import sys
 
 import pytest
 
-from pandamap import HybridProtLigMapper, analyze_md_trajectory
+from pandamap import (
+    HybridProtLigMapper,
+    analyze_md_trajectory,
+    create_trajectory_movie,
+    draw_occupancy_map,
+)
 from pandamap.rust_engine import find_rust_engine, parse_time_ps
 
 
@@ -124,7 +129,15 @@ def test_cli_xtc_every_10ns_creates_snapshot_folders_and_outputs(tmp_path, monke
     assert len(fp_rows) == 201
     assert len(fp_rows[0]) > 4
 
+    with open(outdir / "contact_occupancy.csv", encoding="utf-8") as fh:
+        contact_rows = list(csv.DictReader(fh))
+    assert contact_rows, "contact_occupancy.csv is empty"
+    assert {"residue", "resnum", "interaction_type", "ligand_atom", "occupancy_pct", "residue_occupancy_pct"} <= set(contact_rows[0].keys())
+    assert any(r["residue"] == "MET" and int(r["resnum"]) == 769 for r in contact_rows)
+
+    assert (outdir / "ligand_reference.pdb").stat().st_size > 100
     assert (outdir / "trajectory_timeline.png").stat().st_size > 5000
+    assert (outdir / "trajectory_occupancy_map.png").stat().st_size > 5000
 
     # Verify per-interval snapshot directories: 0 ns, 10 ns, 20 ns
     snap_dirs = sorted(p.name for p in (outdir / "snapshots").iterdir() if p.is_dir())
@@ -224,3 +237,182 @@ ENDMDL
     with open(res_gro["summary_csv"], encoding="utf-8") as fh:
         row = next(csv.DictReader(fh))
     assert int(row["hydrogen_bonds"]) == 1
+    assert res_gro["occupancy_map_png"] is not None
+    assert os.path.getsize(res_gro["occupancy_map_png"]) > 3000
+
+
+@needs_1m17
+def test_draw_occupancy_map_svg_dark_cutoff_and_cli_disable(tmp_path, monkeypatch):
+    """Dynamic 2D occupancy map supports SVG, dark scheme, cutoff fallback, and --no-occupancy-map."""
+    import matplotlib.pyplot as plt
+
+    exe = find_rust_engine(auto_build=False)
+    xtc_path = tmp_path / "mini.xtc"
+    subprocess.run(
+        [
+            exe, "make-xtc",
+            "--topology", EXAMPLE_1M17,
+            "--output", str(xtc_path),
+            "--frames", "15",
+            "--dt-ps", "100.0",
+            "--jitter", "0.25",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    res = analyze_md_trajectory(
+        topology_file=EXAMPLE_1M17,
+        traj_file=str(xtc_path),
+        output_dir=str(tmp_path / "occ_run"),
+        ligand_resname="AQ4",
+        diagrams=(),
+        write_timeline=False,
+        write_occupancy_map=True,
+        min_occupancy=10.0,
+        dpi=90,
+    )
+    assert res["occupancy_map_png"] and os.path.getsize(res["occupancy_map_png"]) > 5000
+    contact_csv = res["contact_occupancy_csv"]
+    lig_pdb = res["ligand_reference_pdb"]
+
+    # Vector SVG with literal text nodes + dark colour scheme
+    svg_light = tmp_path / "occ_light.svg"
+    svg_dark = tmp_path / "occ_dark.svg"
+    with plt.rc_context({"svg.fonttype": "none"}):
+        draw_occupancy_map(
+            contact_csv,
+            lig_pdb,
+            output_file=str(svg_light),
+            min_occupancy=10.0,
+            ligand_name="AQ4",
+            n_frames=15,
+            time_span_ns=1.4,
+        )
+        draw_occupancy_map(
+            contact_csv,
+            lig_pdb,
+            output_file=str(svg_dark),
+            min_occupancy=10.0,
+            color_scheme="dark",
+            ligand_name="AQ4",
+            n_frames=15,
+        )
+    light_text = svg_light.read_text(encoding="utf-8")
+    assert "MET 769" in light_text
+    assert "%" in light_text
+    assert "Dynamic 2D Interaction Map" in light_text
+
+    dark_text = svg_dark.read_text(encoding="utf-8").lower()
+    assert "#16181b" in dark_text
+
+    # Cutoff higher than 100% triggers adaptive fallback (still renders without crashing)
+    svg_fallback = tmp_path / "occ_fallback.svg"
+    with plt.rc_context({"svg.fonttype": "none"}):
+        draw_occupancy_map(
+            contact_csv,
+            lig_pdb,
+            output_file=str(svg_fallback),
+            min_occupancy=101.0,
+            ligand_name="AQ4",
+            n_frames=15,
+        )
+    assert "MET 769" in svg_fallback.read_text(encoding="utf-8")
+
+    # CLI --no-occupancy-map skips drawing trajectory_occupancy_map.png
+    no_occ_dir = tmp_path / "no_occ"
+    from pandamap.cli import main
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "pandamap",
+            EXAMPLE_1M17,
+            "--traj", str(xtc_path),
+            "--ligand", "AQ4",
+            "--outdir", str(no_occ_dir),
+            "--diagrams", "none",
+            "--no-timeline",
+            "--no-occupancy-map",
+            "--quiet",
+        ],
+    )
+    assert main() == 0
+    assert not (no_occ_dir / "trajectory_occupancy_map.png").exists()
+    assert (no_occ_dir / "contact_occupancy.csv").is_file()
+
+
+@needs_1m17
+def test_animated_contact_movie_gif_and_cli(tmp_path, monkeypatch):
+    """--movie renders a multi-frame animated GIF with fixed ligand/residue seats."""
+    from PIL import Image
+
+    exe = find_rust_engine(auto_build=False)
+    xtc_path = tmp_path / "movie.xtc"
+    subprocess.run(
+        [
+            exe, "make-xtc",
+            "--topology", EXAMPLE_1M17,
+            "--output", str(xtc_path),
+            "--frames", "12",
+            "--dt-ps", "100.0",
+            "--jitter", "0.35",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    outdir = tmp_path / "movie_out"
+    from pandamap.cli import main
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "pandamap",
+            EXAMPLE_1M17,
+            "--traj", str(xtc_path),
+            "--ligand", "AQ4",
+            "--outdir", str(outdir),
+            "--diagrams", "none",
+            "--no-timeline",
+            "--no-occupancy-map",
+            "--movie",
+            "--movie-fps", "6",
+            "--movie-frames", "8",
+            "--quiet",
+        ],
+    )
+    assert main() == 0
+    gif_path = outdir / "trajectory_movie.gif"
+    assert gif_path.is_file() and gif_path.stat().st_size > 10_000
+    with Image.open(gif_path) as im:
+        assert im.format == "GIF"
+        assert getattr(im, "n_frames", 1) == 8
+
+    # Direct Python API dark-mode GIF + invalid extension guard
+    dark_gif = tmp_path / "dark_movie.gif"
+    create_trajectory_movie(
+        fingerprints_csv=str(outdir / "trajectory_fingerprints.csv"),
+        contact_occupancy_csv=str(outdir / "contact_occupancy.csv"),
+        ligand_pdb=str(outdir / "ligand_reference.pdb"),
+        summary_csv=str(outdir / "trajectory_summary.csv"),
+        output_file=str(dark_gif),
+        fps=5,
+        max_frames=4,
+        color_scheme="dark",
+        dpi=72,
+    )
+    with Image.open(dark_gif) as im:
+        assert getattr(im, "n_frames", 1) == 4
+
+    with pytest.raises(ValueError, match="Unsupported movie format"):
+        create_trajectory_movie(
+            fingerprints_csv=str(outdir / "trajectory_fingerprints.csv"),
+            contact_occupancy_csv=str(outdir / "contact_occupancy.csv"),
+            ligand_pdb=str(outdir / "ligand_reference.pdb"),
+            output_file=str(tmp_path / "bad.avi"),
+        )

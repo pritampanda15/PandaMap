@@ -361,13 +361,13 @@ connection; PandaMap downloads the library once and caches it.
 PandaMap includes a zero-dependency Rust spatial-hash + parallel trajectory engine (`rust/pandamap-engine`) with a built-in GROMACS `.xtc` decoder (no GROMACS, C libraries, or MDAnalysis required). It fingerprints **every frame** across all CPU cores (10,000 frames of 1M17 in ~0.14 s; a 1.6 GB, 686k-atom explicit-solvent membrane trajectory in ~1.0 s) and automatically generates full PandaMap interaction diagrams, reports, CSV, and JSON snapshots at any simulation interval (`--every 10ns`, `--every 1ns`, `--every 500ps`, or `--stride N`).
 
 ```bash
-# Fingerprint every frame in Rust + render 2D/3D maps every 10 ns into md_out/
-pandamap topol.gro --traj prod.xtc --every 10ns --outdir md_out \
+# Fingerprint every frame in Rust + render occupancy map, timeline, movie & 10 ns snapshots
+pandamap topol.gro --traj prod.xtc --every 10ns --movie --outdir md_out \
     --diagrams modern 3d --report --csv --json
 
-# High-resolution window: every 1 ns between 20 ns and 50 ns, dark theme
+# High-resolution window: every 1 ns between 20 ns and 50 ns, dark theme + MP4 movie
 pandamap topol.pdb -x prod.xtc --ligand LIG --every 1ns \
-    --start 20ns --end 50ns --color-scheme dark --outdir md_window
+    --start 20ns --end 50ns --color-scheme dark --movie md_out/contacts.mp4 --outdir md_window
 
 # Pure ML fingerprinting across 100k frames or docking poses (no images)
 pandamap topol.pdb -x prod.xtc --ligand LIG --diagrams none --outdir md_fp
@@ -378,13 +378,24 @@ Outputs written to `--outdir`:
 
 | File / folder | Contents |
 |---|---|
+| `trajectory_occupancy_map.png` | **Dynamic 2D Interaction Occupancy Map** (open-source Maestro SID style): 2D ligand with persistence-scaled line thickness, occupancy pill badges (`π 80%`, `Aπ 88%`, `W 20%`), and highlighted persistent residues (≥70%) |
+| `trajectory_movie.gif` / `.mp4` | **Animated 2D Contact Movie** (`--movie`): fixed ligand & residue seats showing contacts forming/breaking live with a synced timeline cursor (`.gif` built-in, `.mp4` via `ffmpeg`) |
 | `trajectory_timeline.png` | Three-panel summary: top residue occupancy (%), contacts vs time (ns) with snapshot markers, and interaction score vs time |
 | `trajectory_summary.csv` | Every frame: `frame_idx`, `step`, `time_ps`, `time_ns`, `score`, total contacts, and per-type counts |
 | `residue_occupancy.csv` | Ranked per-residue and per-interaction-type occupancy (%) across the entire trajectory |
+| `contact_occupancy.csv` | Per-`(residue, interaction_type)` occupancy (%) with dominant `ligand_atom`, `protein_atom`, and mean distance (Å) |
 | `trajectory_fingerprints.csv` | ML-ready binary `frame × (residue:interaction_type)` fingerprint matrix |
 | `snapshots/t_00000ns/`, `t_00010ns/`, … | Extracted binding-site snapshot PDB + full PandaMap 2D/3D diagrams, reports, CSV, JSON, and optional `--3d` HTML |
 
 Example run on a 67.4 ns, 686,591-atom CHARMM-GUI membrane MD trajectory (`step5_input.gro` + `step7_1.xtc`, 675 frames fingerprinted in 1.0 s with snapshots every `10ns`):
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_trajectory_occupancy_map.png" alt="PandaMap Dynamic 2D Interaction Occupancy Map summarizing 675 frames (67.4 ns) with persistence-scaled lines and occupancy pills" width="680">
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_trajectory_movie.gif" alt="PandaMap Animated 2D Contact Movie showing interactions forming and breaking over 67.4 ns with a live timeline playhead" width="640">
+</p>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_trajectory_timeline.png" alt="PandaMap MD trajectory timeline showing residue occupancy, contact counts and score over 67.4 ns" width="860">
@@ -491,6 +502,13 @@ MD trajectory / docking ensemble (Rust engine):
   --threads N             Worker threads for the Rust engine (0 = auto)
   --no-fingerprints       Skip writing trajectory_fingerprints.csv
   --no-timeline           Skip drawing trajectory_timeline.png
+  --min-occupancy PCT     Minimum contact occupancy (%) shown on
+                          trajectory_occupancy_map.png (default: 10.0)
+  --no-occupancy-map      Skip drawing trajectory_occupancy_map.png
+  --movie [FILE]          Render an animated 2D contact movie (.gif or .mp4;
+                          default: <outdir>/trajectory_movie.gif)
+  --movie-fps FPS         Frames per second for --movie (default: 8)
+  --movie-frames N        Maximum frames sampled across trajectory (default: 80)
 
 Other:
   --debug                 Print the full traceback when an error occurs
@@ -725,6 +743,13 @@ penalty for rotatable bonds:
 same number (also under the old key `dG_estimated`).
 
 ## What's new
+
+### 4.7.0
+
+- **Dynamic 2D Interaction Occupancy Map** (`trajectory_occupancy_map.png`, `draw_occupancy_map()`): open-source Maestro SID–style trajectory contact diagram showing the 2D skeletal ligand, radial two-line residue boxes with total occupancy (%), highlighted persistent residues (≥70%), persistence-scaled line thickness/opacity, and orientation-aware rounded pill badges (`π 80%`, `Aπ 88%`, `W 20%`). Supports all PandaMap colour schemes (`--color-scheme`) and vector `.svg`/`.pdf` output.
+- **Animated 2D Contact Movie** (`--movie [FILE]`, `--movie-fps`, `--movie-frames`, `create_trajectory_movie()`): smooth `.gif` (zero external binaries) or `.mp4` (via `ffmpeg`) animation with locked ligand & residue positions so contacts visibly form and break over time beside a live timestamp, score, and synced timeline playhead.
+- **Per-contact atom-anchored occupancy export**: Rust MD engine now exports `contact_occupancy.csv` (dominant `ligand_atom` / `protein_atom`, occupancy %, mean distance) and `ligand_reference.pdb` for PDB, GRO, and PDBQT topologies.
+- **New CLI flags**: `--min-occupancy PCT` (default `10.0`, with adaptive fallback), `--no-occupancy-map`, `--movie`, `--movie-fps`, and `--movie-frames`.
 
 ### 4.6.0
 

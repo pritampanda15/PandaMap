@@ -10,7 +10,8 @@ use std::thread;
 use crate::geometry::{angle_deg, Vec3};
 use crate::spatial_hash::SpatialGrid;
 use crate::topology::{
-    is_covalent_ligand_element, is_halogen_element, write_snapshot_pdb, PreparedSystem,
+    is_covalent_ligand_element, is_halogen_element, write_ligand_reference_pdb,
+    write_snapshot_pdb, PreparedSystem,
 };
 use crate::xtc::RawXtcFrame;
 
@@ -180,8 +181,8 @@ pub struct FrameAnalysis {
     pub n_interactions: usize,
     pub n_residues: usize,
     pub score: f64,
-    /// Per-(ResidueId, InteractionKind) minimum contact distance in this frame
-    pub features: Vec<(ResidueId, InteractionKind, f64)>,
+    /// Per-(ResidueId, InteractionKind) closest hit: (rid, kind, distance, lig_atom_idx, prot_atom_idx)
+    pub features: Vec<(ResidueId, InteractionKind, f64, usize, usize)>,
 }
 
 #[inline]
@@ -725,7 +726,8 @@ pub fn analyze_frame(
     let mut counts = [0usize; 15];
     let mut n_interactions = 0usize;
     let mut unique_residues: HashSet<ResidueId> = HashSet::new();
-    let mut features_map: BTreeMap<(ResidueId, InteractionKind), f64> = BTreeMap::new();
+    let mut features_map: BTreeMap<(ResidueId, InteractionKind), (f64, usize, usize)> =
+        BTreeMap::new();
 
     let mut score = 2.9 + (sys.n_rotatable_bonds as f64) * 0.5;
 
@@ -736,7 +738,7 @@ pub fn analyze_frame(
         if hits.is_empty() {
             continue;
         }
-        let mut best_per_res: HashMap<ResidueId, f64> = HashMap::new();
+        let mut best_per_res: HashMap<ResidueId, (f64, usize, usize)> = HashMap::new();
         for hit in hits {
             let a = &sys.atoms[hit.prot_atom_idx];
             let rid = ResidueId {
@@ -746,19 +748,19 @@ pub fn analyze_frame(
             };
             unique_residues.insert(rid.clone());
             best_per_res
-                .entry(rid.clone())
-                .and_modify(|d| {
-                    if hit.distance < *d {
-                        *d = hit.distance;
+                .entry(rid)
+                .and_modify(|entry| {
+                    if hit.distance < entry.0 {
+                        *entry = (hit.distance, hit.lig_atom_idx, hit.prot_atom_idx);
                     }
                 })
-                .or_insert(hit.distance);
+                .or_insert((hit.distance, hit.lig_atom_idx, hit.prot_atom_idx));
         }
-        for (rid, best_d) in &best_per_res {
-            features_map.insert((rid.clone(), kind), *best_d);
+        for (rid, best_hit) in &best_per_res {
+            features_map.insert((rid.clone(), kind), *best_hit);
         }
         if let Some((weight, d_ideal, d_max)) = kind.score_params() {
-            for &d in best_per_res.values() {
+            for &(d, _, _) in best_per_res.values() {
                 let decay = if d <= d_ideal {
                     1.0
                 } else {
@@ -769,9 +771,9 @@ pub fn analyze_frame(
         }
     }
 
-    let features: Vec<(ResidueId, InteractionKind, f64)> = features_map
+    let features: Vec<(ResidueId, InteractionKind, f64, usize, usize)> = features_map
         .into_iter()
-        .map(|((rid, kind), d)| (rid, kind, d))
+        .map(|((rid, kind), (d, lidx, pidx))| (rid, kind, d, lidx, pidx))
         .collect();
 
     FrameAnalysis {
@@ -1037,18 +1039,40 @@ pub fn write_analysis_outputs(
         w.flush()?;
     }
 
-    // 2. Aggregate per-residue & per-(residue, type) occupancies
+    // 2. Aggregate per-residue & per-(residue, type) occupancies + dominant atoms
     let total_f = frames.len().max(1) as f64;
     let mut res_frame_count: BTreeMap<ResidueId, usize> = BTreeMap::new();
     let mut res_dist_sum: BTreeMap<ResidueId, f64> = BTreeMap::new();
     let mut res_type_counts: BTreeMap<ResidueId, [usize; 15]> = BTreeMap::new();
     let mut active_features: BTreeSet<(ResidueId, InteractionKind)> = BTreeSet::new();
 
+    // Per-(residue, kind) contact aggregation for the dynamic 2D occupancy map
+    struct ContactAgg {
+        n_frames: usize,
+        dist_sum: f64,
+        lig_atom_counts: HashMap<usize, usize>,
+        prot_atom_counts: HashMap<usize, usize>,
+    }
+    let mut contact_aggs: BTreeMap<(ResidueId, InteractionKind), ContactAgg> = BTreeMap::new();
+
     for f in frames {
         let mut frame_res_min: HashMap<&ResidueId, f64> = HashMap::new();
-        for (rid, kind, dist) in &f.features {
+        for (rid, kind, dist, lidx, pidx) in &f.features {
             active_features.insert((rid.clone(), *kind));
             res_type_counts.entry(rid.clone()).or_insert([0; 15])[*kind as usize] += 1;
+            let agg = contact_aggs
+                .entry((rid.clone(), *kind))
+                .or_insert_with(|| ContactAgg {
+                    n_frames: 0,
+                    dist_sum: 0.0,
+                    lig_atom_counts: HashMap::new(),
+                    prot_atom_counts: HashMap::new(),
+                });
+            agg.n_frames += 1;
+            agg.dist_sum += *dist;
+            *agg.lig_atom_counts.entry(*lidx).or_insert(0) += 1;
+            *agg.prot_atom_counts.entry(*pidx).or_insert(0) += 1;
+
             frame_res_min
                 .entry(rid)
                 .and_modify(|d| {
@@ -1065,7 +1089,10 @@ pub fn write_analysis_outputs(
     }
 
     // Sort residues by descending occupancy
-    let mut ranked: Vec<(ResidueId, usize)> = res_frame_count.into_iter().collect();
+    let mut ranked: Vec<(ResidueId, usize)> = res_frame_count
+        .iter()
+        .map(|(k, &v)| (k.clone(), v))
+        .collect();
     ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
 
     let occ_path = out_dir.join("residue_occupancy.csv");
@@ -1115,6 +1142,59 @@ pub fn write_analysis_outputs(
         w.flush()?;
     }
 
+    // 2b. Per-(residue, interaction_type) contact_occupancy.csv for dynamic 2D occupancy map
+    let contact_occ_path = out_dir.join("contact_occupancy.csv");
+    {
+        let mut rows: Vec<((ResidueId, InteractionKind), ContactAgg)> =
+            contact_aggs.into_iter().collect();
+        rows.sort_by(|a, b| b.1.n_frames.cmp(&a.1.n_frames).then_with(|| a.0.cmp(&b.0)));
+        let mut w = BufWriter::new(File::create(&contact_occ_path)?);
+        writeln!(
+            w,
+            "chain,residue,resnum,label,interaction_type,ligand_atom,ligand_element,protein_atom,n_frames,occupancy_pct,residue_occupancy_pct,mean_dist_A"
+        )?;
+        for ((rid, kind), agg) in rows {
+            let occ_pct = agg.n_frames as f64 * 100.0 / total_f;
+            let res_occ_pct = res_frame_count.get(&rid).copied().unwrap_or(0) as f64 * 100.0 / total_f;
+            let mean_d = agg.dist_sum / (agg.n_frames.max(1) as f64);
+            let best_lidx = agg
+                .lig_atom_counts
+                .into_iter()
+                .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+                .map(|(idx, _)| idx)
+                .unwrap_or(0);
+            let best_pidx = agg
+                .prot_atom_counts
+                .into_iter()
+                .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+                .map(|(idx, _)| idx)
+                .unwrap_or(0);
+            let latom = &sys.atoms[best_lidx];
+            let patom = &sys.atoms[best_pidx];
+            writeln!(
+                w,
+                "{},{},{},{},{},{},{},{},{},{:.2},{:.2},{:.3}",
+                rid.chain.trim(),
+                rid.resname,
+                rid.resnum,
+                rid.label(),
+                kind.as_str(),
+                latom.name,
+                latom.element,
+                patom.name,
+                agg.n_frames,
+                occ_pct,
+                res_occ_pct,
+                mean_d
+            )?;
+        }
+        w.flush()?;
+    }
+
+    // 2c. Compact ligand_reference.pdb for 2D occupancy map rendering (works for PDB/GRO/PDBQT)
+    let lig_ref_path = out_dir.join("ligand_reference.pdb");
+    write_ligand_reference_pdb(sys, &lig_ref_path)?;
+
     // 3. ML-ready trajectory_fingerprints.csv
     if write_fingerprints {
         let fp_path = out_dir.join("trajectory_fingerprints.csv");
@@ -1130,7 +1210,7 @@ pub fn write_analysis_outputs(
         let mut row = vec![0u8; cols.len()];
         for f in frames {
             row.fill(0);
-            for (rid, kind, _) in &f.features {
+            for (rid, kind, _, _, _) in &f.features {
                 if let Some(&ci) = col_index.get(&(rid.clone(), *kind)) {
                     row[ci] = 1;
                 }
@@ -1161,6 +1241,10 @@ pub fn write_analysis_outputs(
                 0.0
             }
         )?;
+        let time_start_ns = frames.first().map_or(0.0, |f| f.time_ps as f64 / 1000.0);
+        let time_end_ns = frames.last().map_or(0.0, |f| f.time_ps as f64 / 1000.0);
+        writeln!(w, "  \"time_start_ns\": {:.6},", time_start_ns)?;
+        writeln!(w, "  \"time_end_ns\": {:.6},", time_end_ns)?;
         writeln!(
             w,
             "  \"ligand\": {{\"name\": \"{}\", \"chain\": \"{}\", \"resnum\": {}, \"n_atoms\": {}}},",
@@ -1178,6 +1262,16 @@ pub fn write_analysis_outputs(
             w,
             "  \"occupancy_csv\": \"{}\",",
             json_escape(&occ_path.to_string_lossy())
+        )?;
+        writeln!(
+            w,
+            "  \"contact_occupancy_csv\": \"{}\",",
+            json_escape(&contact_occ_path.to_string_lossy())
+        )?;
+        writeln!(
+            w,
+            "  \"ligand_reference_pdb\": \"{}\",",
+            json_escape(&lig_ref_path.to_string_lossy())
         )?;
         if write_fingerprints {
             writeln!(

@@ -157,6 +157,18 @@ def build_parser(version):
         help='Skip writing trajectory_fingerprints.csv in trajectory mode')
     parser.add_argument('--no-timeline', action='store_true',
         help='Skip drawing trajectory_timeline.png in trajectory mode')
+    parser.add_argument('--min-occupancy', type=float, default=10.0, metavar='PCT',
+        help='Minimum contact occupancy (%%) shown on trajectory_occupancy_map.png '
+             '(default: 10.0)')
+    parser.add_argument('--no-occupancy-map', action='store_true',
+        help='Skip drawing the 2D trajectory_occupancy_map.png summary diagram')
+    parser.add_argument('--movie', nargs='?', const=True, default=False, metavar='FILE',
+        help='Render an animated 2D contact movie (.gif or .mp4; default: '
+             '<outdir>/trajectory_movie.gif)')
+    parser.add_argument('--movie-fps', type=int, default=8, metavar='FPS',
+        help='Frames per second for --movie (default: 8)')
+    parser.add_argument('--movie-frames', type=int, default=80, metavar='N',
+        help='Maximum frames sampled across the trajectory for --movie (default: 80)')
     return parser
 
 
@@ -204,16 +216,27 @@ def _run_trajectory(args, topology_file, say):
         water_angle_check=args.water_angle_check,
         write_fingerprints=not args.no_fingerprints,
         write_timeline=not args.no_timeline,
+        write_occupancy_map=not args.no_occupancy_map,
+        min_occupancy=args.min_occupancy,
+        movie=args.movie,
+        movie_fps=args.movie_fps,
+        movie_frames=args.movie_frames,
         threads=args.threads,
     )
     say(f"Trajectory analysis complete: {result['n_frames']} frames in "
         f"{result['elapsed_sec']:.3f}s ({result['frames_per_sec']:.0f} frames/s)")
     say(f"  Summary CSV:      {result['summary_csv']}")
     say(f"  Occupancy CSV:    {result['occupancy_csv']}")
+    if result.get('contact_occupancy_csv'):
+        say(f"  Contacts CSV:     {result['contact_occupancy_csv']}")
     if result['fingerprints_csv']:
         say(f"  Fingerprints CSV: {result['fingerprints_csv']}")
     if result['timeline_png']:
         say(f"  Timeline figure:  {result['timeline_png']}")
+    if result.get('occupancy_map_png'):
+        say(f"  Occupancy map:    {result['occupancy_map_png']}")
+    if result.get('movie_file'):
+        say(f"  Contact movie:    {result['movie_file']}")
     if result['snapshots']:
         ok = sum(1 for s in result['snapshots'] if s.get('status') == 'ok')
         say(f"  Snapshots:        {ok}/{len(result['snapshots'])} rendered under "
@@ -360,7 +383,9 @@ def main():
             print("Error: no structure files (.pdb, .cif, .mmcif, .pdbqt) found in: "
                   + ", ".join(args.structures))
             return 1
-        is_traj = bool(args.traj or args.every is not None or args.stride is not None)
+        is_traj = bool(
+            args.traj or args.every is not None or args.stride is not None or args.movie
+        )
         if is_traj:
             if len(args.structures) != 1 or os.path.isdir(args.structures[0]):
                 print("Error: Trajectory mode expects a single topology file (PDB, GRO or PDBQT).")

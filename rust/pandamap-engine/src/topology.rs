@@ -892,3 +892,57 @@ pub fn write_snapshot_pdb<P: AsRef<Path>>(
     writeln!(w, "END")?;
     w.flush()
 }
+
+/// Write a tiny reference PDB containing only the selected ligand atoms
+/// (excluding virtual sites) so Python 2D occupancy-map rendering works for
+/// PDB, GRO, and PDBQT topologies even when snapshots are disabled.
+pub fn write_ligand_reference_pdb<P: AsRef<Path>>(
+    sys: &PreparedSystem,
+    out_path: P,
+) -> io::Result<()> {
+    let file = File::create(out_path)?;
+    let mut w = BufWriter::new(file);
+    writeln!(w, "REMARK   1 PandaMap reference ligand for dynamic 2D occupancy map")?;
+    let mut serial: i32 = 1;
+    for &idx in &sys.ligand_indices {
+        let atom = &sys.atoms[idx];
+        if is_virtual_site_atom(&atom.name) {
+            continue;
+        }
+        let aname = if atom.name.len() >= 4 {
+            format!("{:<4}", &atom.name[..4])
+        } else {
+            format!(" {:<3}", atom.name)
+        };
+        let ch = {
+            let c = atom.chain.chars().next().unwrap_or('L');
+            if c == ' ' { 'L' } else { c }
+        };
+        let rn = if atom.resname.len() > 3 {
+            &atom.resname[..3]
+        } else {
+            &atom.resname
+        };
+        let elem = if atom.element.len() > 2 {
+            &atom.element[..2]
+        } else {
+            &atom.element
+        };
+        writeln!(
+            w,
+            "HETATM{:5} {} {:>3} {}{:4}    {:8.3}{:8.3}{:8.3}  1.00 20.00          {:>2}",
+            serial % 100000,
+            aname,
+            rn,
+            ch,
+            atom.resnum % 10000,
+            atom.coord.x,
+            atom.coord.y,
+            atom.coord.z,
+            elem
+        )?;
+        serial += 1;
+    }
+    writeln!(w, "END")?;
+    w.flush()
+}
