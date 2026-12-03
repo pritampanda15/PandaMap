@@ -101,8 +101,14 @@ def find_rust_engine(auto_build=True):
         return env_path
 
     pkg_bin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", exe_name)
-    if os.path.isfile(pkg_bin) and os.access(pkg_bin, os.X_OK):
-        return pkg_bin
+    if os.path.isfile(pkg_bin):
+        if not os.access(pkg_bin, os.X_OK):
+            try:
+                os.chmod(pkg_bin, os.stat(pkg_bin).st_mode | 0o111)
+            except OSError:
+                pass
+        if os.access(pkg_bin, os.X_OK):
+            return pkg_bin
 
     root = _repo_root()
     if root:

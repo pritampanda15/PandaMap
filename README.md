@@ -405,7 +405,7 @@ Example run on a 67.4 ns, 686,591-atom CHARMM-GUI membrane MD trajectory (`step5
 |:---:|:---:|:---:|:---:|
 | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_snapshot_0ns.png" width="210"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_snapshot_30ns.png" width="210"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_snapshot_60ns.png" width="210"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_snapshot_0ns_3d.png" width="210"> |
 
-Build the Rust engine once from a source checkout (PandaMap also compiles it automatically on first `--traj` run if `cargo` is on `PATH`):
+Prebuilt PyPI wheels (`pip install -U pandamap`) bundle the compiled `pandamap-engine` binary for **Linux (`x86_64`, `aarch64`), macOS (Apple Silicon & Intel), and Windows (`x86_64`)** — no Rust toolchain needed. From a source checkout, you can also compile it manually (or let PandaMap build it automatically on first `--traj` run):
 
 ```bash
 cargo build --release --manifest-path rust/pandamap-engine/Cargo.toml
@@ -743,6 +743,11 @@ penalty for rotatable bonds:
 same number (also under the old key `dG_estimated`).
 
 ## What's new
+
+### 4.7.1
+
+- **Prebuilt cross-platform PyPI wheels with bundled Rust `pandamap-engine`**: `pip install -U pandamap` now ships the compiled zero-dependency Rust MD engine directly inside wheels for Linux (`x86_64`, `aarch64` static musl), macOS (`arm64`, `x86_64`), and Windows (`win_amd64`) — enabling instant `--traj`, Dynamic 2D Occupancy Maps, and `--movie` out of the box with no Rust compiler required.
+- Added `pillow>=8.0.0` explicitly to core dependencies for `--movie` `.gif` output and hardened POSIX executable permissions when invoking the bundled engine binary.
 
 ### 4.7.0
 
