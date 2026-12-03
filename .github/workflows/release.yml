@@ -28,12 +28,12 @@ jobs:
             platform_tag: manylinux_2_17_aarch64
             install_musl: true
             smoke_test: true
-          - os: macos-14
+          - os: macos-latest
             rust_target: aarch64-apple-darwin
             platform_tag: macosx_11_0_arm64
             install_musl: false
             smoke_test: true
-          - os: macos-14
+          - os: macos-latest
             rust_target: x86_64-apple-darwin
             platform_tag: macosx_10_12_x86_64
             install_musl: false
