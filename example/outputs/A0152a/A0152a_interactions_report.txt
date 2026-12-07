@@ -1,51 +1,80 @@
-==============================================================================
-  PandaMap Interaction Report                                 PandaMap 4.5.0
-==============================================================================
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PandaMap · Protein–ligand interaction report                                 │
+│ A0152a.pdb · LIG A:147                           PandaMap 4.7.1 · 2026-12-07 │
+╰──────────────────────────────────────────────────────────────────────────────╯
 
   Structure      A0152a.pdb
-  Ligand         LIG  (chain A, residue 147, 17 heavy atoms)
-  Binding site   4 residues in chain A; 2 solvent accessible
-  Interactions   6 contacts of 4 types
+  Ligand         LIG · chain A · residue 147
+  Composition    17 heavy atoms (C12 N2 O3) · 2 rings (1 aromatic)
+  Binding site   4 residues in chain A · 2 solvent-exposed
+  Contacts       6 across 4 interaction types
 
-SUMMARY
-------------------------------------------------------------------------------
-  Ionic interactions      1  ██████████
-  Donor-π interactions    1  ██████████
-  Alkyl-π interactions    1  ██████████
-  Hydrophobic contacts    3  ██████████████████████████████
+ KEY FINDINGS ──────────────────────────────────────────────────────────────────
+  • No hydrogen bonds.
+  • Largest share: hydrophobic contacts, 4 of 6 (67 %); then charged (1) and π
+    (1).
+  • Most contacts: GLU 88 and PRO 91 (2 each).
+  • 4 ligand N/O atoms with no polar partner: O (exposed), N1 (exposed), O1
+    (partly buried), O2 (exposed).
+  • 2 contacts outside the typical distance range: ionic GLU 88 A O···N 5.00 Å;
+    donor-π GLU 88 A O···C3 2.96 Å.
 
-IONIC INTERACTIONS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  GLU 88 A   O      LIG:N           5.00 Å
+ INTERACTION PROFILE ───────────────────────────────────────────────────────────
+  Type                      n   Share                      Closest     Mean
+  Ionic interactions        1   ███                  17%    5.00 Å  5.00 Å
+  Donor-π interactions      1   ███                  17%    2.96 Å  2.96 Å
+  Alkyl-π interactions      1   ███                  17%    4.04 Å  4.04 Å
+  Hydrophobic contacts      3   █████████            50%    3.41 Å  3.67 Å
+  ────────────────────────
+  Charged                   1   ███                  17%
+  π                         1   ███                  17%
+  Hydrophobic               4   ████████████         67%
 
-DONOR-π INTERACTIONS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  GLU 88 A   O      LIG:C3          2.96 Å
+ IONIC INTERACTIONS · 1 ────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  GLU 88 A     O    bb  N         5.00 Å  long (typical ≤ 4.0 Å)
 
-ALKYL-π INTERACTIONS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  PRO 91 A   CD     LIG:C7          4.04 Å
+ DONOR-π INTERACTIONS · 1 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  GLU 88 A     O    bb  C3        2.96 Å  short (typical ≥ 3.0 Å)
 
-HYDROPHOBIC CONTACTS (3)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  TYR 89 A   C      LIG:C4          3.41 Å
-   2  TYR 90 A   C      LIG:C2          3.61 Å
-   3  PRO 91 A   CA     LIG:C1          3.98 Å
+ ALKYL-π INTERACTIONS · 1 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  PRO 91 A     CD   sc  C7        4.04 Å
 
-RESIDUES (4)
-------------------------------------------------------------------------------
-  Residue    Contacts   Closest  Exposed  Types
-  GLU 88 A          2    2.96 Å  yes      ionic, donor-π
-  PRO 91 A          2    3.98 Å  -        alkyl-π, hydrophobic
-  TYR 89 A          1    3.41 Å  -        hydrophobic
-  TYR 90 A          1    3.61 Å  yes      hydrophobic
+ HYDROPHOBIC CONTACTS · 3 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  TYR 89 A     C    bb  C4        3.41 Å
+   2  TYR 90 A     C    bb  C2        3.61 Å
+   3  PRO 91 A     CA   bb  C1        3.98 Å
 
-==============================================================================
-  Distances are between the named atoms, in Å. Residues are written as
-  NAME NUMBER CHAIN. Exposed = solvent accessible. For a table you can
-  load into other tools, use --csv.
-==============================================================================
+ LIGAND N AND O ATOMS · 5 ──────────────────────────────────────────────────────
+  Atom   Environment         Polar partners
+  N      exposed (2)         ionic GLU 88 A O 5.00 Å
+  O      exposed (0)         none
+  N1     exposed (0)         none
+  O1     partly buried (8)   none
+  O2     exposed (0)         none
+
+ RESIDUES · 4 ──────────────────────────────────────────────────────────────────
+  Residue      Class         n   Closest  Exposed  Contacts
+  GLU 88 A     negative      2    2.96 Å  yes      ionic, donor-π
+  PRO 91 A     hydrophobic   2    3.98 Å  ·        alkyl-π, hydrophobic
+  TYR 89 A     polar         1    3.41 Å  ·        hydrophobic
+  TYR 90 A     polar         1    3.61 Å  yes      hydrophobic
+
+ METHOD ────────────────────────────────────────────────────────────────────────
+  Cutoffs        H-bond 3.5 · water bridge 3.5 · halogen 3.5 · ionic 5.5 ·
+                 π 5.5 · hydrophobic 4.0 · metal 2.8 · covalent 2.1 Å
+  · Distances are between the named atoms. Atom: bb = backbone, sc = side chain.
+    Residue names read NAME NUMBER CHAIN.
+  · H-bond grade by donor–acceptor distance (Jeffrey 1997): strong < 2.5 Å,
+    moderate 2.5–3.2 Å, weak > 3.2 Å. Donor 'either' = a hydroxyl or histidine
+    that can donate or accept.
+  · Environment = protein heavy atoms within 4.5 Å of the ligand atom (≤ 4
+    exposed, 5–9 partly buried, ≥ 10 buried). Exposed residue = solvent
+    accessible.
+  · Typical distance ranges follow PLIP and the geometry diagram (--diagrams
+    geometry). For machine-readable tables use --csv or --json.
+
+────────────────────────────────────────────────────────────────────────────────

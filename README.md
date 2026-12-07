@@ -335,44 +335,73 @@ pandamap example/1m17.pdb --ligand AQ4 --diagrams modern --export network tikz c
 
 ### Text report (`--report`)
 
-A header, a summary, one table per interaction type naming the atoms in
-contact (closest first), and a per-residue table. Shortened here:
+An 80-column UTF-8 report that reads well in a terminal or an editor: a header
+card and overview (ligand composition, binding site), **key findings** written
+out as sentences (hydrogen bonds, contact mix, hot-spot residues, water
+bridges, ligand N/O atoms with no polar partner, distances outside the
+typical range), an interaction profile with bars per type and per class, one
+table per interaction type (backbone or side chain; for hydrogen bonds the
+donor side and a Jeffrey distance grade), the ligand's N and O atoms with
+their burial and polar partners, a per-residue table, and the detection
+cutoffs. Shortened here:
 
 ```
-==============================================================================
-  PandaMap Interaction Report                                 PandaMap 4.5.0
-==============================================================================
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PandaMap · Protein–ligand interaction report                                 │
+│ 1m17.pdb · AQ4 A:999                             PandaMap 4.7.1 · 2026-12-07 │
+╰──────────────────────────────────────────────────────────────────────────────╯
 
   Structure      1m17.pdb
-  Ligand         AQ4  (chain A, residue 999, 29 heavy atoms)
-  Binding site   15 residues in chain A; 8 solvent accessible
-  Interactions   19 contacts of 8 types
+  Ligand         AQ4 · chain A · residue 999
+  Composition    29 heavy atoms (C22 N3 O4) · 3 rings (3 aromatic)
+  Binding site   15 residues in chain A · 8 solvent-exposed
+  Contacts       19 across 8 interaction types
 
-SUMMARY
-------------------------------------------------------------------------------
-  Hydrogen bonds           4  ███████████████
-  Alkyl-π interactions     8  ██████████████████████████████
-  Water bridges            1  ████
+ KEY FINDINGS ──────────────────────────────────────────────────────────────────
+  • 4 hydrogen bonds, all to backbone atoms; the shortest is MET 769 A N···N2 at
+    2.70 Å (moderate).
+  • Largest share: hydrophobic contacts, 9 of 19 (47 %); then polar (5), π (4)
+    and charged (1).
+  • Most contacts: MET 769, PRO 770, LEU 694 and ASP 831 (2 each).
+  • 1 water bridge: THR 766 A OG1···HOH 10···N3.
+  • 2 ligand N/O atoms with no polar partner: O1 (exposed), O3 (partly buried).
+  • 2 contacts outside the typical distance range: ionic ASP 831 A OD2···N1
+    5.43 Å; alkyl-π ALA 719 A CB···C19 3.31 Å.
+
+ INTERACTION PROFILE ───────────────────────────────────────────────────────────
+  Type                      n   Share                      Closest     Mean
+  Hydrogen bonds            4   ███▊                 21%    2.70 Å  3.10 Å
+  Water bridges             1   █                     5%    3.10 Å  3.10 Å
+  Ionic interactions        1   █                     5%    5.43 Å  5.43 Å
+  ...
+  ────────────────────────
+  Polar                     5   ████▊                26%
+  Charged                   1   █                     5%
+  π                         4   ███▊                 21%
+  Hydrophobic               9   ████████▌            47%
+
+ HYDROGEN BONDS · 4 ────────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Donor    Grade     Note
+   1  MET 769 A    N    bb  N2        2.70 Å  protein  moderate
+   2  PRO 770 A    O    bb  O4        3.21 Å  ligand   weak
+   3  GLY 772 A    N    bb  O4        3.24 Å  protein  weak
+   4  LEU 694 A    O    bb  O2        3.27 Å  ligand   weak
+
   ...
 
-HYDROGEN BONDS (4)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  MET 769 A  N      AQ4:N2          2.70 Å
-   2  PRO 770 A  O      AQ4:O4          3.21 Å
-   3  GLY 772 A  N      AQ4:O4          3.24 Å
-   4  LEU 694 A  O      AQ4:O2          3.27 Å
+ LIGAND N AND O ATOMS · 7 ──────────────────────────────────────────────────────
+  Atom   Environment         Polar partners
+  N1     exposed (2)         ionic ASP 831 A OD2 5.43 Å
+  O1     exposed (1)         none
+  O2     exposed (2)         H-bond LEU 694 A O 3.27 Å
+  O3     partly buried (7)   none
+  ...
 
-WATER BRIDGES (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  THR 766 A  OG1    AQ4:N3          3.10 Å  via HOH 10 (2.78 + 3.10 Å)
-
-RESIDUES (15)
-------------------------------------------------------------------------------
-  Residue    Contacts   Closest  Exposed  Types
-  MET 769 A         2    2.70 Å  -        hydrogen bond, alkyl-π
-  ASP 831 A         2    3.11 Å  yes      ionic, donor-π
+ RESIDUES · 15 ─────────────────────────────────────────────────────────────────
+  Residue      Class         n   Closest  Exposed  Contacts
+  MET 769 A    hydrophobic   2    2.70 Å  ·        H-bond (bb), alkyl-π
+  ASP 831 A    negative      2    3.11 Å  yes      ionic, donor-π
+  PRO 770 A    hydrophobic   2    3.21 Å  ·        H-bond (bb), alkyl-π
   ...
 ```
 

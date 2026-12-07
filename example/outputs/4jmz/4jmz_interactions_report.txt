@@ -1,151 +1,214 @@
-==============================================================================
-  PandaMap Interaction Report                                 PandaMap 4.5.0
-==============================================================================
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PandaMap · Protein–ligand interaction report                                 │
+│ 4jmz.pdb · HEM A:301                             PandaMap 4.7.1 · 2026-12-07 │
+╰──────────────────────────────────────────────────────────────────────────────╯
 
   Structure      4jmz.pdb
-  Ligand         HEM  (chain A, residue 301, 43 heavy atoms)
-  Binding site   28 residues in chain A; 13 solvent accessible
-  Interactions   57 contacts of 9 types
+  Ligand         HEM · chain A · residue 301
+  Composition    43 heavy atoms (C34 Fe N4 O4) · 8 rings (2 aromatic)
+  Binding site   28 residues in chain A · 13 solvent-exposed
+  Contacts       57 across 9 interaction types
 
-SUMMARY
-------------------------------------------------------------------------------
-  Hydrogen bonds          13  ██████████████████████████
-  Ionic interactions       3  ██████
-  π-π stacking             3  ██████
-  π-cation interactions    3  ██████
-  Donor-π interactions     1  ██
-  Carbon-π interactions    2  ████
-  Alkyl-π interactions    15  ██████████████████████████████
-  Hydrophobic contacts     6  ████████████
-  Water bridges           11  ██████████████████████
+ KEY FINDINGS ──────────────────────────────────────────────────────────────────
+  • 13 hydrogen bonds (4 backbone, 9 side chain); the shortest is
+    SER 185 A OG···O1A at 2.65 Å (moderate).
+  • Largest share: polar contacts, 24 of 57 (42 %); then hydrophobic (23), π (7)
+    and charged (3).
+  • Most contacts: HIS 175 (7).
+  • 11 water bridges: ARG 48 A NE···HOH 707···NA;
+    GLY 41 A O···HOH 448···HOH 421···O2D; TRP 51 A NE1···HOH 707···NB; and
+    8 more.
+  • 1 ligand N/O atom with no polar partner: O1D (partly buried).
+  • 3 contacts outside the typical distance range: ionic ARG 48 A NH2···O2A
+    4.75 Å; donor-π ASP 146 A O···C2B 4.81 Å; alkyl-π TRP 51 A CD1···C3C 3.30 Å.
 
-HYDROGEN BONDS (13)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  SER 185 A  OG     HEM:O1A         2.65 Å
-   2  HIS 181 A  ND1    HEM:O2A         2.68 Å
-   3  HIS 181 A  N      HEM:O1A         2.79 Å
-   4  HIS 175 A  NE2    HEM:NC          2.90 Å
-   5  HIS 175 A  NE2    HEM:NB          2.93 Å
-   6  ASN 184 A  ND2    HEM:O2A         3.00 Å
-   7  HIS 175 A  NE2    HEM:ND          3.03 Å
-   8  LYS 179 A  N      HEM:O2D         3.04 Å
-   9  HIS 175 A  NE2    HEM:NA          3.06 Å
-  10  TRP 51 A   NE1    HEM:NC          3.16 Å
-  11  HIS 181 A  O      HEM:O1A         3.20 Å
-  12  LYS 179 A  O      HEM:O2D         3.31 Å
-  13  ARG 48 A   NH1    HEM:NA          3.38 Å
+ INTERACTION PROFILE ───────────────────────────────────────────────────────────
+  Type                      n   Share                      Closest     Mean
+  Hydrogen bonds           13   ████▏                23%    2.65 Å  3.01 Å
+  Water bridges            11   ███▌                 19%    2.77 Å  3.04 Å
+  Ionic interactions        3   █                     5%    2.68 Å  3.49 Å
+  π-π stacking              3   █                     5%    3.51 Å  4.25 Å
+  π-cation interactions     3   █                     5%    3.56 Å  4.23 Å
+  Donor-π interactions      1   ▍                     2%    4.81 Å  4.81 Å
+  Carbon-π interactions     2   ▋                     4%    3.13 Å  3.31 Å
+  Alkyl-π interactions     15   ████▊                26%    3.30 Å  4.36 Å
+  Hydrophobic contacts      6   █▉                   11%    3.43 Å  3.67 Å
+  ────────────────────────
+  Polar                    24   ███████▋             42%
+  Charged                   3   █                     5%
+  π                         7   ██▎                  12%
+  Hydrophobic              23   ███████▎             40%
 
-IONIC INTERACTIONS (3)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  HIS 181 A  ND1    HEM:O2A         2.68 Å
-   2  LYS 179 A  N      HEM:O2D         3.04 Å
-   3  ARG 48 A   NH2    HEM:O2A         4.75 Å
+ HYDROGEN BONDS · 13 ───────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Donor    Grade     Note
+   1  SER 185 A    OG   sc  O1A       2.65 Å  either   moderate
+   2  HIS 181 A    ND1  sc  O2A       2.68 Å  either   moderate
+   3  HIS 181 A    N    bb  O1A       2.79 Å  protein  moderate
+   4  HIS 175 A    NE2  sc  NC        2.90 Å  either   moderate
+   5  HIS 175 A    NE2  sc  NB        2.93 Å  either   moderate
+   6  ASN 184 A    ND2  sc  O2A       3.00 Å  protein  moderate
+   7  HIS 175 A    NE2  sc  ND        3.03 Å  either   moderate
+   8  LYS 179 A    N    bb  O2D       3.04 Å  protein  moderate
+   9  HIS 175 A    NE2  sc  NA        3.06 Å  either   moderate
+  10  TRP 51 A     NE1  sc  NC        3.16 Å  protein  moderate
+  11  HIS 181 A    O    bb  O1A       3.20 Å  ligand   moderate
+  12  LYS 179 A    O    bb  O2D       3.31 Å  ligand   weak
+  13  ARG 48 A     NH1  sc  NA        3.38 Å  protein  weak
 
-π-π STACKING (3)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  HIS 175 A  CE1    HEM:C4B         3.51 Å
-   2  TRP 51 A   CZ2    HEM:C4B         3.99 Å
-   3  PHE 158 A  CZ     HEM:C3B         5.26 Å
+ WATER BRIDGES · 11 ────────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  ARG 48 A     NE   sc  NA        2.77 Å  via HOH 707 (2.77 + 2.69 Å)
+   2  GLY 41 A     O    bb  O2D       2.81 Å  via HOH 448 + HOH 421
+                                              (2.69 + 2.81 + 2.75 Å)
+   3  TRP 51 A     NE1  sc  NB        2.81 Å  via HOH 707 (2.81 + 2.79 Å)
+   4  ASP 37 A     OD2  sc  O2D       2.89 Å  via HOH 448 (2.69 + 2.89 Å)
+   5  VAL 45 A     N    bb  O2D       2.94 Å  via HOH 448 + HOH 421
+                                              (2.69 + 2.81 + 2.94 Å)
+   6  ASN 184 A    ND2  sc  O2A       2.99 Å  via HOH 431 + HOH 438
+                                              (2.78 + 2.83 + 2.99 Å)
+   7  ALA 83 A     O    bb  O2A       3.01 Å  via HOH 431 + HOH 496
+                                              (2.78 + 2.69 + 3.01 Å)
+   8  HIS 52 A     NE2  sc  NA        3.22 Å  via HOH 707 (2.77 + 3.22 Å)
+   9  PRO 145 A    O    bb  NB        3.23 Å  via HOH 503 + HOH 709
+                                              (3.23 + 2.69 + 2.81 Å)
+  10  GLY 84 A     O    bb  O2A       3.35 Å  via HOH 431 + HOH 438
+                                              (2.78 + 2.83 + 3.35 Å)
+  11  TYR 36 A     OH   sc  O2D       3.37 Å  via HOH 448 + HOH 471
+                                              (2.69 + 3.37 + 2.80 Å)
 
-π-CATION INTERACTIONS (3)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  HIS 175 A  NE2    HEM:C4B         3.56 Å  protein cation
-   2  ARG 48 A   NE     HEM:C4D         3.65 Å  protein cation
-   3  LYS 179 A  N      HEM:C3D         5.47 Å  protein cation
+ IONIC INTERACTIONS · 3 ────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  HIS 181 A    ND1  sc  O2A       2.68 Å
+   2  LYS 179 A    N    bb  O2D       3.04 Å
+   3  ARG 48 A     NH2  sc  O2A       4.75 Å  long (typical ≤ 4.0 Å)
 
-DONOR-π INTERACTIONS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  ASP 146 A  O      HEM:C2B         4.81 Å
+ π-π STACKING · 3 ──────────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  HIS 175 A    CE1  sc  C4B       3.51 Å
+   2  TRP 51 A     CZ2  sc  C4B       3.99 Å
+   3  PHE 158 A    CZ   sc  C3B       5.26 Å
 
-CARBON-π INTERACTIONS (2)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  TRP 51 A   NE1    HEM:C1C         3.13 Å
-   2  HIS 181 A  ND1    HEM:CGA         3.49 Å
+ π-CATION INTERACTIONS · 3 ─────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  HIS 175 A    NE2  sc  C4B       3.56 Å  protein cation
+   2  ARG 48 A     NE   sc  C4D       3.65 Å  protein cation
+   3  LYS 179 A    N    bb  C3D       5.47 Å  protein cation
 
-ALKYL-π INTERACTIONS (15)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  TRP 51 A   CD1    HEM:C3C         3.30 Å
-   2  PRO 145 A  CG     HEM:C3B         3.75 Å
-   3  HIS 175 A  CD2    HEM:C4C         3.84 Å
-   4  PHE 158 A  CE1    HEM:CAB         3.94 Å
-   5  HIS 181 A  CE1    HEM:CGD         3.94 Å
-   6  TYR 187 A  CD2    HEM:CMA         3.98 Å
-   7  PHE 264 A  CE2    HEM:CBC         4.02 Å
-   8  PHE 260 A  CE1    HEM:CBC         4.10 Å
-   9  LEU 230 A  CD1    HEM:C1B         4.17 Å
-  10  PRO 44 A   C      HEM:C2D         4.93 Å
-  11  ALA 174 A  CB     HEM:C1D         4.94 Å
-  12  ALA 147 A  CB     HEM:C2B         4.96 Å
-  13  MET 172 A  CE     HEM:C3B         5.14 Å
-  14  LEU 177 A  CB     HEM:C2D         5.16 Å
-  15  VAL 47 A   CG1    HEM:C2D         5.21 Å
+ DONOR-π INTERACTIONS · 1 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  ASP 146 A    O    bb  C2B       4.81 Å  long (typical ≤ 4.5 Å)
 
-HYDROPHOBIC CONTACTS (6)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  ALA 174 A  CB     HEM:CAC         3.43 Å
-   2  PRO 145 A  CG     HEM:CAB         3.58 Å
-   3  ALA 147 A  CA     HEM:CMB         3.58 Å
-   4  LEU 230 A  CD1    HEM:CHB         3.59 Å
-   5  LEU 171 A  CB     HEM:CMC         3.85 Å
-   6  PRO 44 A   C      HEM:CMD         4.00 Å
+ CARBON-π INTERACTIONS · 2 ─────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  TRP 51 A     NE1  sc  C1C       3.13 Å
+   2  HIS 181 A    ND1  sc  CGA       3.49 Å
 
-WATER BRIDGES (11)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  ARG 48 A   NE     HEM:NA          2.77 Å  via HOH 707 (2.77 + 2.69 Å)
-   2  GLY 41 A   O      HEM:O2D         2.81 Å  via HOH 448 + HOH 421 (2.69 + 2.81 + 2.75 Å)
-   3  TRP 51 A   NE1    HEM:NB          2.81 Å  via HOH 707 (2.81 + 2.79 Å)
-   4  ASP 37 A   OD2    HEM:O2D         2.89 Å  via HOH 448 (2.69 + 2.89 Å)
-   5  VAL 45 A   N      HEM:O2D         2.94 Å  via HOH 448 + HOH 421 (2.69 + 2.81 + 2.94 Å)
-   6  ASN 184 A  ND2    HEM:O2A         2.99 Å  via HOH 431 + HOH 438 (2.78 + 2.83 + 2.99 Å)
-   7  ALA 83 A   O      HEM:O2A         3.01 Å  via HOH 431 + HOH 496 (2.78 + 2.69 + 3.01 Å)
-   8  HIS 52 A   NE2    HEM:NA          3.22 Å  via HOH 707 (2.77 + 3.22 Å)
-   9  PRO 145 A  O      HEM:NB          3.23 Å  via HOH 503 + HOH 709 (3.23 + 2.69 + 2.81 Å)
-  10  GLY 84 A   O      HEM:O2A         3.35 Å  via HOH 431 + HOH 438 (2.78 + 2.83 + 3.35 Å)
-  11  TYR 36 A   OH     HEM:O2D         3.37 Å  via HOH 448 + HOH 471 (2.69 + 3.37 + 2.80 Å)
+ ALKYL-π INTERACTIONS · 15 ─────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  TRP 51 A     CD1  sc  C3C       3.30 Å  short (typical ≥ 3.5 Å)
+   2  PRO 145 A    CG   sc  C3B       3.75 Å
+   3  HIS 175 A    CD2  sc  C4C       3.84 Å
+   4  PHE 158 A    CE1  sc  CAB       3.94 Å
+   5  HIS 181 A    CE1  sc  CGD       3.94 Å
+   6  TYR 187 A    CD2  sc  CMA       3.98 Å
+   7  PHE 264 A    CE2  sc  CBC       4.02 Å
+   8  PHE 260 A    CE1  sc  CBC       4.10 Å
+   9  LEU 230 A    CD1  sc  C1B       4.17 Å
+  10  PRO 44 A     C    bb  C2D       4.93 Å
+  11  ALA 174 A    CB   sc  C1D       4.94 Å
+  12  ALA 147 A    CB   sc  C2B       4.96 Å
+  13  MET 172 A    CE   sc  C3B       5.14 Å
+  14  LEU 177 A    CB   sc  C2D       5.16 Å
+  15  VAL 47 A     CG1  sc  C2D       5.21 Å
 
-RESIDUES (28)
-------------------------------------------------------------------------------
-  Residue    Contacts   Closest  Exposed  Types
-  HIS 175 A         7    2.90 Å  yes      hydrogen bond, π-π stacking, π-cation, alkyl-π
-  HIS 181 A         6    2.68 Å  yes      hydrogen bond, ionic, carbon-π, alkyl-π
-  TRP 51 A          5    2.81 Å  -        hydrogen bond, π-π stacking, carbon-π, alkyl-π, water bridge
-  ARG 48 A          4    2.77 Å  yes      hydrogen bond, ionic, π-cation, water bridge
-  LYS 179 A         4    3.04 Å  yes      hydrogen bond, ionic, π-cation
-  PRO 145 A         3    3.23 Å  -        alkyl-π, hydrophobic, water bridge
-  ASN 184 A         2    2.99 Å  yes      hydrogen bond, water bridge
-  ALA 174 A         2    3.43 Å  -        alkyl-π, hydrophobic
-  ALA 147 A         2    3.58 Å  -        alkyl-π, hydrophobic
-  LEU 230 A         2    3.59 Å  -        alkyl-π, hydrophobic
-  PHE 158 A         2    3.94 Å  -        π-π stacking, alkyl-π
-  PRO 44 A          2    4.00 Å  -        alkyl-π, hydrophobic
-  SER 185 A         1    2.65 Å  yes      hydrogen bond
-  GLY 41 A          1    2.81 Å  yes      water bridge
-  ASP 37 A          1    2.89 Å  yes      water bridge
-  VAL 45 A          1    2.94 Å  -        water bridge
-  ALA 83 A          1    3.01 Å  -        water bridge
-  HIS 52 A          1    3.22 Å  yes      water bridge
-  GLY 84 A          1    3.35 Å  yes      water bridge
-  TYR 36 A          1    3.37 Å  yes      water bridge
-  LEU 171 A         1    3.85 Å  -        hydrophobic
-  TYR 187 A         1    3.98 Å  yes      alkyl-π
-  PHE 264 A         1    4.02 Å  -        alkyl-π
-  PHE 260 A         1    4.10 Å  -        alkyl-π
-  ASP 146 A         1    4.81 Å  yes      donor-π
-  MET 172 A         1    5.14 Å  -        alkyl-π
-  LEU 177 A         1    5.16 Å  -        alkyl-π
-  VAL 47 A          1    5.21 Å  -        alkyl-π
+ HYDROPHOBIC CONTACTS · 6 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  ALA 174 A    CB   sc  CAC       3.43 Å
+   2  PRO 145 A    CG   sc  CAB       3.58 Å
+   3  ALA 147 A    CA   bb  CMB       3.58 Å
+   4  LEU 230 A    CD1  sc  CHB       3.59 Å
+   5  LEU 171 A    CB   sc  CMC       3.85 Å
+   6  PRO 44 A     C    bb  CMD       4.00 Å
 
-==============================================================================
-  Distances are between the named atoms, in Å. Residues are written as
-  NAME NUMBER CHAIN. Exposed = solvent accessible. For a table you can
-  load into other tools, use --csv.
-==============================================================================
+ LIGAND N AND O ATOMS · 8 ──────────────────────────────────────────────────────
+  Atom   Environment         Polar partners
+  O1A    buried (19)         H-bond SER 185 A OG 2.65 Å;
+                             H-bond HIS 181 A N 2.79 Å;
+                             H-bond HIS 181 A O 3.20 Å
+  O2A    buried (11)         H-bond HIS 181 A ND1 2.68 Å;
+                             H-bond ASN 184 A ND2 3.00 Å;
+                             water bridge ASN 184 A ND2 2.99 Å;
+                             water bridge ALA 83 A O 3.01 Å;
+                             water bridge GLY 84 A O 3.35 Å;
+                             ionic HIS 181 A ND1 2.68 Å;
+                             ionic ARG 48 A NH2 4.75 Å
+  O1D    partly buried (8)   none
+  O2D    buried (10)         H-bond LYS 179 A N 3.04 Å;
+                             H-bond LYS 179 A O 3.31 Å;
+                             water bridge GLY 41 A O 2.81 Å;
+                             water bridge ASP 37 A OD2 2.89 Å;
+                             water bridge VAL 45 A N 2.94 Å;
+                             water bridge TYR 36 A OH 3.37 Å;
+                             ionic LYS 179 A N 3.04 Å
+  NA     partly buried (6)   H-bond HIS 175 A NE2 3.06 Å;
+                             H-bond ARG 48 A NH1 3.38 Å;
+                             water bridge ARG 48 A NE 2.77 Å;
+                             water bridge HIS 52 A NE2 3.22 Å
+  NB     partly buried (5)   H-bond HIS 175 A NE2 2.93 Å;
+                             water bridge TRP 51 A NE1 2.81 Å;
+                             water bridge PRO 145 A O 3.23 Å
+  NC     partly buried (6)   H-bond HIS 175 A NE2 2.90 Å;
+                             H-bond TRP 51 A NE1 3.16 Å
+  ND     partly buried (7)   H-bond HIS 175 A NE2 3.03 Å
+
+ RESIDUES · 28 ─────────────────────────────────────────────────────────────────
+  Residue      Class         n   Closest  Exposed  Contacts
+  HIS 175 A    positive      7    2.90 Å  yes      H-bond, π-π stacking,
+                                                   π-cation, alkyl-π
+  HIS 181 A    positive      6    2.68 Å  yes      H-bond, H-bond (bb), ionic,
+                                                   carbon-π, alkyl-π
+  TRP 51 A     hydrophobic   5    2.81 Å  ·        H-bond, water bridge, π-π
+                                                   stacking, carbon-π, alkyl-π
+  ARG 48 A     positive      4    2.77 Å  yes      H-bond, water bridge, ionic,
+                                                   π-cation
+  LYS 179 A    positive      4    3.04 Å  yes      H-bond (bb), ionic, π-cation
+  PRO 145 A    hydrophobic   3    3.23 Å  ·        water bridge, alkyl-π,
+                                                   hydrophobic
+  ASN 184 A    polar         2    2.99 Å  yes      H-bond, water bridge
+  ALA 174 A    hydrophobic   2    3.43 Å  ·        alkyl-π, hydrophobic
+  ALA 147 A    hydrophobic   2    3.58 Å  ·        alkyl-π, hydrophobic
+  LEU 230 A    hydrophobic   2    3.59 Å  ·        alkyl-π, hydrophobic
+  PHE 158 A    hydrophobic   2    3.94 Å  ·        π-π stacking, alkyl-π
+  PRO 44 A     hydrophobic   2    4.00 Å  ·        alkyl-π, hydrophobic
+  SER 185 A    polar         1    2.65 Å  yes      H-bond
+  GLY 41 A     polar         1    2.81 Å  yes      water bridge
+  ASP 37 A     negative      1    2.89 Å  yes      water bridge
+  VAL 45 A     hydrophobic   1    2.94 Å  ·        water bridge
+  ALA 83 A     hydrophobic   1    3.01 Å  ·        water bridge
+  HIS 52 A     positive      1    3.22 Å  yes      water bridge
+  GLY 84 A     polar         1    3.35 Å  yes      water bridge
+  TYR 36 A     polar         1    3.37 Å  yes      water bridge
+  LEU 171 A    hydrophobic   1    3.85 Å  ·        hydrophobic
+  TYR 187 A    polar         1    3.98 Å  yes      alkyl-π
+  PHE 264 A    hydrophobic   1    4.02 Å  ·        alkyl-π
+  PHE 260 A    hydrophobic   1    4.10 Å  ·        alkyl-π
+  ASP 146 A    negative      1    4.81 Å  yes      donor-π
+  MET 172 A    hydrophobic   1    5.14 Å  ·        alkyl-π
+  LEU 177 A    hydrophobic   1    5.16 Å  ·        alkyl-π
+  VAL 47 A     hydrophobic   1    5.21 Å  ·        alkyl-π
+
+ METHOD ────────────────────────────────────────────────────────────────────────
+  Cutoffs        H-bond 3.5 · water bridge 3.5 · halogen 3.5 · ionic 5.5 ·
+                 π 5.5 · hydrophobic 4.0 · metal 2.8 · covalent 2.1 Å
+  · Distances are between the named atoms. Atom: bb = backbone, sc = side chain.
+    Residue names read NAME NUMBER CHAIN.
+  · H-bond grade by donor–acceptor distance (Jeffrey 1997): strong < 2.5 Å,
+    moderate 2.5–3.2 Å, weak > 3.2 Å. Donor 'either' = a hydroxyl or histidine
+    that can donate or accept.
+  · Environment = protein heavy atoms within 4.5 Å of the ligand atom (≤ 4
+    exposed, 5–9 partly buried, ≥ 10 buried). Exposed residue = solvent
+    accessible.
+  · Typical distance ranges follow PLIP and the geometry diagram (--diagrams
+    geometry). For machine-readable tables use --csv or --json.
+
+────────────────────────────────────────────────────────────────────────────────

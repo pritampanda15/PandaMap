@@ -1,74 +1,96 @@
-==============================================================================
-  PandaMap Interaction Report                                 PandaMap 4.5.0
-==============================================================================
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PandaMap · Protein–ligand interaction report                                 │
+│ complex.pdb · PFL D:601                          PandaMap 4.7.1 · 2026-12-07 │
+╰──────────────────────────────────────────────────────────────────────────────╯
 
   Structure      complex.pdb
-  Ligand         PFL  (chain D, residue 601, 13 heavy atoms)
-  Binding site   10 residues in chains C, D; 4 solvent accessible
-  Interactions   13 contacts of 6 types
+  Ligand         PFL · chain D · residue 601
+  Composition    13 heavy atoms (C12 O) · 1 ring (1 aromatic)
+  Binding site   10 residues in chains C, D · 3 solvent-exposed
+  Contacts       13 across 6 interaction types
 
-SUMMARY
-------------------------------------------------------------------------------
-  Hydrogen bonds          1  ████
-  π-π stacking            1  ████
-  Donor-π interactions    1  ████
-  Amide-π interactions    1  ████
-  Alkyl-π interactions    7  ██████████████████████████████
-  Hydrophobic contacts    2  █████████
+ KEY FINDINGS ──────────────────────────────────────────────────────────────────
+  • 1 hydrogen bond: ILE 228 D O···O1 at 2.75 Å (moderate, backbone).
+  • Largest share: hydrophobic contacts, 9 of 13 (69 %); then π (3) and polar
+    (1).
+  • Most contacts: PHE 289 C (3).
+  • 2 contacts outside the typical distance range: donor-π ASP 282 C O···C3
+    4.95 Å; amide-π ASN 265 C CB···C3 5.21 Å.
 
-HYDROGEN BONDS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  ILE 228 D  O      PFL:O1          2.75 Å
+ INTERACTION PROFILE ───────────────────────────────────────────────────────────
+  Type                      n   Share                      Closest     Mean
+  Hydrogen bonds            1   █▍                    8%    2.75 Å  2.75 Å
+  π-π stacking              1   █▍                    8%    3.66 Å  3.66 Å
+  Donor-π interactions      1   █▍                    8%    4.95 Å  4.95 Å
+  Amide-π interactions      1   █▍                    8%    5.21 Å  5.21 Å
+  Alkyl-π interactions      7   █████████▊           54%    3.73 Å  4.45 Å
+  Hydrophobic contacts      2   ██▊                  15%    3.55 Å  3.58 Å
+  ────────────────────────
+  Polar                     1   █▍                    8%
+  π                         3   ████▏                23%
+  Hydrophobic               9   ████████████▌        69%
 
-π-π STACKING (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  PHE 289 C  CG     PFL:C5          3.66 Å
+ HYDROGEN BONDS · 1 ────────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Donor    Grade     Note
+   1  ILE 228 D    O    bb  O1        2.75 Å  ligand   moderate
 
-DONOR-π INTERACTIONS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  ASP 282 C  O      PFL:C3          4.95 Å
+ π-π STACKING · 1 ──────────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  PHE 289 C    CG   sc  C5        3.66 Å
 
-AMIDE-π INTERACTIONS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  ASN 265 C  CB     PFL:C3          5.21 Å
+ DONOR-π INTERACTIONS · 1 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  ASP 282 C    O    bb  C3        4.95 Å  long (typical ≤ 4.5 Å)
 
-ALKYL-π INTERACTIONS (7)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  PHE 289 C  CZ     PFL:C12         3.73 Å
-   2  MET 286 C  CG     PFL:C2          3.89 Å
-   3  LEU 285 C  C      PFL:C4          3.95 Å
-   4  PRO 233 D  CG     PFL:C1          4.50 Å
-   5  LEU 232 D  CB     PFL:C1          4.94 Å
-   6  MET 261 C  C      PFL:C4          5.02 Å
-   7  ILE 228 D  C      PFL:C1          5.13 Å
+ AMIDE-π INTERACTIONS · 1 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  ASN 265 C    CB   sc  C3        5.21 Å  long (typical ≤ 4.5 Å)
 
-HYDROPHOBIC CONTACTS (2)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  MET 236 D  CG     PFL:C12         3.55 Å
-   2  PHE 289 C  CB     PFL:C5          3.61 Å
+ ALKYL-π INTERACTIONS · 7 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  PHE 289 C    CZ   sc  C12       3.73 Å
+   2  MET 286 C    CG   sc  C2        3.89 Å
+   3  LEU 285 C    C    bb  C4        3.95 Å
+   4  PRO 233 D    CG   sc  C1        4.50 Å
+   5  LEU 232 D    CB   sc  C1        4.94 Å
+   6  MET 261 C    C    bb  C4        5.02 Å
+   7  ILE 228 D    C    bb  C1        5.13 Å
 
-RESIDUES (10)
-------------------------------------------------------------------------------
-  Residue    Contacts   Closest  Exposed  Types
-  PHE 289 C         3    3.61 Å  yes      π-π stacking, alkyl-π, hydrophobic
-  ILE 228 D         2    2.75 Å  -        hydrogen bond, alkyl-π
-  MET 236 D         1    3.55 Å  -        hydrophobic
-  MET 286 C         1    3.89 Å  -        alkyl-π
-  LEU 285 C         1    3.95 Å  -        alkyl-π
-  PRO 233 D         1    4.50 Å  yes      alkyl-π
-  LEU 232 D         1    4.94 Å  -        alkyl-π
-  ASP 282 C         1    4.95 Å  yes      donor-π
-  MET 261 C         1    5.02 Å  -        alkyl-π
-  ASN 265 C         1    5.21 Å  yes      amide-π
+ HYDROPHOBIC CONTACTS · 2 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  MET 236 D    CG   sc  C12       3.55 Å
+   2  PHE 289 C    CB   sc  C5        3.61 Å
 
-==============================================================================
-  Distances are between the named atoms, in Å. Residues are written as
-  NAME NUMBER CHAIN. Exposed = solvent accessible. For a table you can
-  load into other tools, use --csv.
-==============================================================================
+ LIGAND N AND O ATOMS · 1 ──────────────────────────────────────────────────────
+  Atom   Environment         Polar partners
+  O1     partly buried (7)   H-bond ILE 228 D O 2.75 Å
+
+ RESIDUES · 10 ─────────────────────────────────────────────────────────────────
+  Residue      Class         n   Closest  Exposed  Contacts
+  PHE 289 C    hydrophobic   3    3.61 Å  ·        π-π stacking, alkyl-π,
+                                                   hydrophobic
+  ILE 228 D    hydrophobic   2    2.75 Å  ·        H-bond (bb), alkyl-π
+  MET 236 D    hydrophobic   1    3.55 Å  ·        hydrophobic
+  MET 286 C    hydrophobic   1    3.89 Å  ·        alkyl-π
+  LEU 285 C    hydrophobic   1    3.95 Å  ·        alkyl-π
+  PRO 233 D    hydrophobic   1    4.50 Å  yes      alkyl-π
+  LEU 232 D    hydrophobic   1    4.94 Å  ·        alkyl-π
+  ASP 282 C    negative      1    4.95 Å  yes      donor-π
+  MET 261 C    hydrophobic   1    5.02 Å  ·        alkyl-π
+  ASN 265 C    polar         1    5.21 Å  yes      amide-π
+
+ METHOD ────────────────────────────────────────────────────────────────────────
+  Cutoffs        H-bond 3.5 · water bridge 3.5 · halogen 3.5 · ionic 5.5 ·
+                 π 5.5 · hydrophobic 4.0 · metal 2.8 · covalent 2.1 Å
+  · Distances are between the named atoms. Atom: bb = backbone, sc = side chain.
+    Residue names read NAME NUMBER CHAIN.
+  · H-bond grade by donor–acceptor distance (Jeffrey 1997): strong < 2.5 Å,
+    moderate 2.5–3.2 Å, weak > 3.2 Å. Donor 'either' = a hydroxyl or histidine
+    that can donate or accept.
+  · Environment = protein heavy atoms within 4.5 Å of the ligand atom (≤ 4
+    exposed, 5–9 partly buried, ≥ 10 buried). Exposed residue = solvent
+    accessible.
+  · Typical distance ranges follow PLIP and the geometry diagram (--diagrams
+    geometry). For machine-readable tables use --csv or --json.
+
+────────────────────────────────────────────────────────────────────────────────

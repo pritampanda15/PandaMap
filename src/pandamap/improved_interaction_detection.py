@@ -520,7 +520,7 @@ def add_interaction_detection_methods(cls):
         return self.interactions
     
     def generate_interaction_report(self, output_file=None):
-        """Generate a PLIP-like text report for the interactions."""
+        """Write the text report (see ``pandamap.text_report``) and return its text."""
         aromatic = {'PHE', 'TYR', 'TRP', 'HIS'}
         charged = {'ASP', 'GLU', 'LYS', 'ARG', 'HIS'}
         source_interactions = dict(self.interactions)
@@ -541,157 +541,10 @@ def add_interaction_detection_methods(cls):
             if i['distance'] < 2.1
         ]
         
-        # Prepare ligand info
-        if hasattr(self, 'ligand_residue') and self.ligand_residue:
-            ligand_info = {
-                'hetid': getattr(self.ligand_residue, 'resname', 'UNK'),
-                'chain': 'X',
-                'position': 0,
-                'longname': getattr(self.ligand_residue, 'resname', 'Unknown'),
-                'type': 'LIGAND',
-                'interacting_chains': [],
-                'interacting_res': []
-            }
-            
-            # Try to get chain and position
-            try:
-                if hasattr(self.ligand_residue, 'parent') and self.ligand_residue.parent:
-                    ligand_info['chain'] = self.ligand_residue.parent.id
-                elif hasattr(self.ligand_residue, 'get_parent') and callable(self.ligand_residue.get_parent):
-                    parent = self.ligand_residue.get_parent()
-                    if parent and hasattr(parent, 'id'):
-                        ligand_info['chain'] = parent.id
-            except Exception as e:
-                logger.warning(f"Error getting ligand chain: {str(e)}")
-                
-            try:
-                if hasattr(self.ligand_residue, 'id') and isinstance(self.ligand_residue.id, tuple):
-                    ligand_info['position'] = self.ligand_residue.id[1]
-            except Exception as e:
-                logger.warning(f"Error getting ligand position: {str(e)}")
-        else:
-            ligand_info = {'hetid': 'UNK', 'chain': 'X', 'position': 0, 
-                        'longname': 'Unknown Ligand', 'type': 'LIGAND',
-                        'interacting_chains': [], 'interacting_res': []}
-        
-        # Process interactions - tailored for dictionary-style interactions
-        processed_interactions = {}
-        interacting_chains = set()
-        interacting_res = set()
-        
-        for itype, interactions_list in source_interactions.items():
-            processed_interactions[itype] = []
-            
-            for interaction in interactions_list:
-                try:
-                    # Extract basic interaction data
-                    interaction_data = {
-                        'distance': 0.0,
-                        'restype': 'UNK',
-                        'resnr': 0,
-                        'reschain': 'X'
-                    }
-                    
-                    # Handle dictionary-style interactions
-                    if isinstance(interaction, dict):
-                        # Get the distance
-                        if 'distance' in interaction:
-                            interaction_data['distance'] = interaction['distance']
-                        
-                        # Extract protein residue info
-                        if 'protein_residue' in interaction:
-                            res = interaction['protein_residue']
-                            if hasattr(res, 'resname'):
-                                interaction_data['restype'] = res.resname
-                            if hasattr(res, 'id') and isinstance(res.id, tuple) and len(res.id) > 1:
-                                interaction_data['resnr'] = res.id[1]
-                            if hasattr(res, 'get_parent') and callable(res.get_parent):
-                                parent = res.get_parent()
-                                if parent and hasattr(parent, 'id'):
-                                    interaction_data['reschain'] = parent.id
-                                    interacting_chains.add(parent.id)
-                        
-                        # Direct dictionary access
-                        if interaction_data['restype'] == 'UNK' and 'restype' in interaction:
-                            interaction_data['restype'] = interaction['restype']
-                        if interaction_data['resnr'] == 0 and 'resnr' in interaction:
-                            interaction_data['resnr'] = interaction['resnr']
-                        if interaction_data['reschain'] == 'X' and 'reschain' in interaction:
-                            interaction_data['reschain'] = interaction['reschain']
-                            interacting_chains.add(interaction['reschain'])
-                    
-                    # Record interacting residue
-                    res_id = f"{interaction_data['resnr']}{interaction_data['reschain']}"
-                    if res_id != "0X":  # Only add if we have valid info
-                        interacting_res.add(res_id)
-                    
-                    # Add specific attributes for certain interaction types
-                    if itype == 'pi_pi_stacking':
-                        if isinstance(interaction, dict) and 'angle' in interaction:
-                            interaction_data['angle'] = interaction['angle']
-                    if isinstance(interaction, dict) and 'type' in interaction:
-                        interaction_data['type'] = interaction['type']
-                    if isinstance(interaction, dict) and interaction.get('halogen_element'):
-                        interaction_data['halogen_element'] = interaction['halogen_element']
+        from .text_report import write_text_report
+        return write_text_report(self, output_file, interactions=source_interactions)
 
-                    # Atom names, so the report says which atoms are in contact
-                    if isinstance(interaction, dict):
-                        for key, name_key in (('protein_atom', 'protein_atom_name'),
-                                              ('ligand_atom', 'ligand_atom_name')):
-                            atom = interaction.get(key)
-                            if hasattr(atom, 'get_name'):
-                                interaction_data[name_key] = atom.get_name().strip()
 
-                    processed_interactions[itype].append(interaction_data)
-                    
-                except Exception as e:
-                    logger.warning(f"Warning: Error processing interaction: {str(e)}")
-                    continue
-        
-        # Context for the report header and the residue table
-        try:
-            import os as _os
-            ligand_info['structure'] = _os.path.basename(str(self.structure_file))
-            ligand_info['heavy_atoms'] = sum(
-                1 for a in self.ligand_atoms if (a.element or '').strip().upper() != 'H')
-            ligand_info['solvent_accessible'] = set(getattr(self, 'solvent_accessible', ()) or ())
-        except Exception:
-            pass
-
-        # Update ligand info with collected data
-        ligand_info['interacting_chains'] = list(interacting_chains) if interacting_chains else []
-        ligand_info['interacting_res'] = list(interacting_res) if interacting_res else []
-        
-        # Generate report
-        try:
-            report = generate_plip_report(ligand_info, processed_interactions, output_file)
-            return report
-        except Exception as e:
-            logger.warning(f"Error in report generation: {str(e)}")
-            # Create simple fallback report
-            simple_report = [
-                "=============================================================================",
-                "PandaMap Interaction Report",
-                "=============================================================================",
-                "",
-                f"Ligand: {ligand_info['hetid']}:{ligand_info['chain']}:{ligand_info['position']}",
-                "",
-                "Interactions summary:",
-            ]
-            
-            for itype, ilist in processed_interactions.items():
-                if ilist:
-                    simple_report.append(f"- {itype}: {len(ilist)}")
-            
-            simple_report.append("=============================================================================")
-            
-            if output_file:
-                with open(output_file, 'w', encoding='utf-8') as f:
-                    f.write('\n'.join(simple_report))
-                    
-            return '\n'.join(simple_report)
-    
-    
     def generate_enhanced_interaction_report(self, output_file=None):
         """Generate a comprehensive, well-organized interaction report with categorized sections."""
         

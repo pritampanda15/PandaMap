@@ -1,91 +1,143 @@
-==============================================================================
-  PandaMap Interaction Report                                 PandaMap 4.5.0
-==============================================================================
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PandaMap · Protein–ligand interaction report                                 │
+│ 1els.pdb · PAH A:439                             PandaMap 4.7.1 · 2026-12-07 │
+╰──────────────────────────────────────────────────────────────────────────────╯
 
   Structure      1els.pdb
-  Ligand         PAH  (chain A, residue 439, 9 heavy atoms)
-  Binding site   15 residues in chain A; 8 solvent accessible
-  Interactions   30 contacts of 5 types
+  Ligand         PAH · chain A · residue 439
+  Composition    9 heavy atoms (C2 N O5 P)
+  Binding site   15 residues in chain A · 8 solvent-exposed
+  Contacts       30 across 5 interaction types
 
-SUMMARY
-------------------------------------------------------------------------------
-  Hydrogen bonds         13  ██████████████████████████████
-  Ionic interactions      2  █████
-  Metal coordination      4  █████████
-  Alkyl-π interactions    1  ██
-  Water bridges          10  ███████████████████████
+ KEY FINDINGS ──────────────────────────────────────────────────────────────────
+  • 13 hydrogen bonds (2 backbone, 11 side chain); the shortest is
+    ASP 246 A OD2···O3 at 2.60 Å (moderate).
+  • Largest share: polar contacts, 23 of 30 (77 %); then charged (6) and
+    hydrophobic (1).
+  • Most contacts: ASP 246 (4).
+  • 10 water bridges: GLU 211 A OE2···HOH 525···O2;
+    SER 375 A OG···HOH 730···O2P; ALA 38 A O···HOH 730···HOH 444···O2P; and
+    7 more.
 
-HYDROGEN BONDS (13)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  ASP 246 A  OD2    PAH:O3          2.60 Å
-   2  GLU 168 A  OE2    PAH:N3          2.66 Å
-   3  SER 375 A  N      PAH:O1P         2.82 Å
-   4  ARG 374 A  NH2    PAH:O3P         2.98 Å
-   5  LYS 396 A  NZ     PAH:O2          3.05 Å
-   6  SER 39 A   OG     PAH:O2P         3.06 Å
-   7  GLU 168 A  OE2    PAH:O3          3.10 Å
-   8  GLN 167 A  NE2    PAH:O3          3.10 Å
-   9  LYS 345 A  NZ     PAH:O3P         3.21 Å
-  10  SER 375 A  OG     PAH:O1P         3.21 Å
-  11  ASP 246 A  OD2    PAH:N3          3.28 Å
-  12  GLY 37 A   O      PAH:O3P         3.36 Å
-  13  ASP 320 A  OD2    PAH:O3          3.46 Å
+ INTERACTION PROFILE ───────────────────────────────────────────────────────────
+  Type                      n   Share                      Closest     Mean
+  Metal coordination        4   ██▍                  13%    2.12 Å  2.19 Å
+  Hydrogen bonds           13   ███████▊             43%    2.60 Å  3.07 Å
+  Water bridges            10   ██████               33%    2.99 Å  3.19 Å
+  Ionic interactions        2   █▎                    7%    2.98 Å  3.09 Å
+  Alkyl-π interactions      1   ▋                     3%    5.35 Å  5.35 Å
+  ────────────────────────
+  Polar                    23   █████████████▊       77%
+  Charged                   6   ███▋                 20%
+  Hydrophobic               1   ▋                     3%
 
-IONIC INTERACTIONS (2)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  ARG 374 A  NH2    PAH:O3P         2.98 Å
-   2  LYS 345 A  NZ     PAH:O3P         3.21 Å
+ METAL COORDINATION · 4 ────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  GLY 37 A     O    bb  MN        2.12 Å
+   2  ASP 320 A    OD2  sc  MN        2.19 Å
+   3  ASP 246 A    OD2  sc  MN        2.24 Å
+   4  GLU 295 A    OE2  sc  MN        2.24 Å
 
-METAL COORDINATION (4)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  GLY 37 A   O      PAH:MN          2.12 Å
-   2  ASP 320 A  OD2    PAH:MN          2.19 Å
-   3  ASP 246 A  OD2    PAH:MN          2.24 Å
-   4  GLU 295 A  OE2    PAH:MN          2.24 Å
+ HYDROGEN BONDS · 13 ───────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Donor    Grade     Note
+   1  ASP 246 A    OD2  sc  O3        2.60 Å  ligand   moderate
+   2  GLU 168 A    OE2  sc  N3        2.66 Å  ligand   moderate
+   3  SER 375 A    N    bb  O1P       2.82 Å  protein  moderate
+   4  ARG 374 A    NH2  sc  O3P       2.98 Å  protein  moderate
+   5  LYS 396 A    NZ   sc  O2        3.05 Å  protein  moderate
+   6  SER 39 A     OG   sc  O2P       3.06 Å  either   moderate
+   7  GLU 168 A    OE2  sc  O3        3.10 Å  ligand   moderate
+   8  GLN 167 A    NE2  sc  O3        3.10 Å  protein  moderate
+   9  LYS 345 A    NZ   sc  O3P       3.21 Å  protein  weak
+  10  SER 375 A    OG   sc  O1P       3.21 Å  either   weak
+  11  ASP 246 A    OD2  sc  N3        3.28 Å  ligand   weak
+  12  GLY 37 A     O    bb  O3P       3.36 Å  ligand   weak
+  13  ASP 320 A    OD2  sc  O3        3.46 Å  ligand   weak
 
-ALKYL-π INTERACTIONS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  HIS 373 A  CE1    PAH:C2          5.35 Å
+ WATER BRIDGES · 10 ────────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  GLU 211 A    OE2  sc  O2        2.99 Å  via HOH 525 (2.99 + 2.70 Å)
+   2  SER 375 A    OG   sc  O2P       3.01 Å  via HOH 730 (3.01 + 2.89 Å)
+   3  ALA 38 A     O    bb  O2P       3.01 Å  via HOH 730 + HOH 444
+                                              (3.01 + 2.89 + 2.56 Å)
+   4  ASP 246 A    OD2  sc  O2        3.03 Å  via HOH 653 (3.03 + 2.79 Å)
+   5  GLU 295 A    OE1  sc  O3        3.05 Å  via HOH 653 (2.66 + 3.05 Å)
+   6  GLU 168 A    OE1  sc  N3        3.26 Å  via HOH 525 (3.26 + 3.26 Å)
+   7  GLN 167 A    NE2  sc  N3        3.36 Å  via HOH 768 (2.96 + 3.36 Å)
+   8  SER 39 A     OG   sc  N3        3.38 Å  via HOH 768 (2.96 + 3.38 Å)
+   9  ASP 321 A    OD1  sc  O3P       3.39 Å  via HOH 674 + HOH 668
+                                              (2.53 + 2.96 + 3.39 Å)
+  10  ASP 320 A    OD2  sc  O3P       3.42 Å  via HOH 674 + HOH 668
+                                              (2.53 + 2.96 + 3.42 Å)
 
-WATER BRIDGES (10)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  GLU 211 A  OE2    PAH:O2          2.99 Å  via HOH 525 (2.99 + 2.70 Å)
-   2  SER 375 A  OG     PAH:O2P         3.01 Å  via HOH 730 (3.01 + 2.89 Å)
-   3  ALA 38 A   O      PAH:O2P         3.01 Å  via HOH 730 + HOH 444 (3.01 + 2.89 + 2.56 Å)
-   4  ASP 246 A  OD2    PAH:O2          3.03 Å  via HOH 653 (3.03 + 2.79 Å)
-   5  GLU 295 A  OE1    PAH:O3          3.05 Å  via HOH 653 (2.66 + 3.05 Å)
-   6  GLU 168 A  OE1    PAH:N3          3.26 Å  via HOH 525 (3.26 + 3.26 Å)
-   7  GLN 167 A  NE2    PAH:N3          3.36 Å  via HOH 768 (2.96 + 3.36 Å)
-   8  SER 39 A   OG     PAH:N3          3.38 Å  via HOH 768 (2.96 + 3.38 Å)
-   9  ASP 321 A  OD1    PAH:O3P         3.39 Å  via HOH 674 + HOH 668 (2.53 + 2.96 + 3.39 Å)
-  10  ASP 320 A  OD2    PAH:O3P         3.42 Å  via HOH 674 + HOH 668 (2.53 + 2.96 + 3.42 Å)
+ IONIC INTERACTIONS · 2 ────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  ARG 374 A    NH2  sc  O3P       2.98 Å
+   2  LYS 345 A    NZ   sc  O3P       3.21 Å
 
-RESIDUES (15)
-------------------------------------------------------------------------------
-  Residue    Contacts   Closest  Exposed  Types
-  ASP 246 A         4    2.24 Å  yes      hydrogen bond, metal, water bridge
-  ASP 320 A         3    2.19 Å  -        hydrogen bond, metal, water bridge
-  GLU 168 A         3    2.66 Å  yes      hydrogen bond, water bridge
-  SER 375 A         3    2.82 Å  yes      hydrogen bond, water bridge
-  GLY 37 A          2    2.12 Å  -        hydrogen bond, metal
-  GLU 295 A         2    2.24 Å  yes      metal, water bridge
-  ARG 374 A         2    2.98 Å  -        hydrogen bond, ionic
-  SER 39 A          2    3.06 Å  yes      hydrogen bond, water bridge
-  GLN 167 A         2    3.10 Å  yes      hydrogen bond, water bridge
-  LYS 345 A         2    3.21 Å  -        hydrogen bond, ionic
-  GLU 211 A         1    2.99 Å  yes      water bridge
-  ALA 38 A          1    3.01 Å  -        water bridge
-  LYS 396 A         1    3.05 Å  -        hydrogen bond
-  ASP 321 A         1    3.39 Å  yes      water bridge
-  HIS 373 A         1    5.35 Å  -        alkyl-π
+ ALKYL-π INTERACTIONS · 1 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  HIS 373 A    CE1  sc  C2        5.35 Å
 
-==============================================================================
-  Distances are between the named atoms, in Å. Residues are written as
-  NAME NUMBER CHAIN. Exposed = solvent accessible. For a table you can
-  load into other tools, use --csv.
-==============================================================================
+ LIGAND N AND O ATOMS · 6 ──────────────────────────────────────────────────────
+  Atom   Environment         Polar partners
+  N3     buried (11)         H-bond GLU 168 A OE2 2.66 Å;
+                             H-bond ASP 246 A OD2 3.28 Å;
+                             water bridge GLU 168 A OE1 3.26 Å;
+                             water bridge GLN 167 A NE2 3.36 Å;
+                             water bridge SER 39 A OG 3.38 Å
+  O3     buried (10)         H-bond ASP 246 A OD2 2.60 Å;
+                             H-bond GLU 168 A OE2 3.10 Å;
+                             H-bond GLN 167 A NE2 3.10 Å;
+                             H-bond ASP 320 A OD2 3.46 Å;
+                             water bridge GLU 295 A OE1 3.05 Å
+  O2     buried (12)         H-bond LYS 396 A NZ 3.05 Å;
+                             water bridge GLU 211 A OE2 2.99 Å;
+                             water bridge ASP 246 A OD2 3.03 Å
+  O1P    buried (14)         H-bond SER 375 A N 2.82 Å;
+                             H-bond SER 375 A OG 3.21 Å
+  O2P    partly buried (5)   H-bond SER 39 A OG 3.06 Å;
+                             water bridge SER 375 A OG 3.01 Å;
+                             water bridge ALA 38 A O 3.01 Å
+  O3P    buried (15)         H-bond ARG 374 A NH2 2.98 Å;
+                             H-bond LYS 345 A NZ 3.21 Å;
+                             H-bond GLY 37 A O 3.36 Å;
+                             water bridge ASP 321 A OD1 3.39 Å;
+                             water bridge ASP 320 A OD2 3.42 Å;
+                             ionic ARG 374 A NH2 2.98 Å;
+                             ionic LYS 345 A NZ 3.21 Å
+
+ RESIDUES · 15 ─────────────────────────────────────────────────────────────────
+  Residue      Class         n   Closest  Exposed  Contacts
+  ASP 246 A    negative      4    2.24 Å  yes      metal, H-bond, water bridge
+  ASP 320 A    negative      3    2.19 Å  ·        metal, H-bond, water bridge
+  GLU 168 A    negative      3    2.66 Å  yes      H-bond, water bridge
+  SER 375 A    polar         3    2.82 Å  yes      H-bond (bb), H-bond, water
+                                                   bridge
+  GLY 37 A     polar         2    2.12 Å  ·        metal, H-bond (bb)
+  GLU 295 A    negative      2    2.24 Å  yes      metal, water bridge
+  ARG 374 A    positive      2    2.98 Å  ·        H-bond, ionic
+  SER 39 A     polar         2    3.06 Å  yes      H-bond, water bridge
+  GLN 167 A    polar         2    3.10 Å  yes      H-bond, water bridge
+  LYS 345 A    positive      2    3.21 Å  ·        H-bond, ionic
+  GLU 211 A    negative      1    2.99 Å  yes      water bridge
+  ALA 38 A     hydrophobic   1    3.01 Å  ·        water bridge
+  LYS 396 A    positive      1    3.05 Å  ·        H-bond
+  ASP 321 A    negative      1    3.39 Å  yes      water bridge
+  HIS 373 A    positive      1    5.35 Å  ·        alkyl-π
+
+ METHOD ────────────────────────────────────────────────────────────────────────
+  Cutoffs        H-bond 3.5 · water bridge 3.5 · halogen 3.5 · ionic 5.5 ·
+                 π 5.5 · hydrophobic 4.0 · metal 2.8 · covalent 2.1 Å
+  · Distances are between the named atoms. Atom: bb = backbone, sc = side chain.
+    Residue names read NAME NUMBER CHAIN.
+  · H-bond grade by donor–acceptor distance (Jeffrey 1997): strong < 2.5 Å,
+    moderate 2.5–3.2 Å, weak > 3.2 Å. Donor 'either' = a hydroxyl or histidine
+    that can donate or accept.
+  · Environment = protein heavy atoms within 4.5 Å of the ligand atom (≤ 4
+    exposed, 5–9 partly buried, ≥ 10 buried). Exposed residue = solvent
+    accessible.
+  · Typical distance ranges follow PLIP and the geometry diagram (--diagrams
+    geometry). For machine-readable tables use --csv or --json.
+
+────────────────────────────────────────────────────────────────────────────────

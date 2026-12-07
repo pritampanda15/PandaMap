@@ -629,20 +629,41 @@ def test_visualize_3d_style(tmp_path):
 
 
 def test_text_report_names_the_contacting_atoms(tmp_path):
-    """Each contact row names the residue, its atom and the ligand atom,
-    e.g. '1  THR 113 A  OG1    LIG:O1    2.93 Å', closest first."""
+    """Each contact row names the residue, its atom (bb = backbone, sc = side
+    chain) and the ligand atom, closest first; hydrogen bonds also say which
+    side donates and grade the distance."""
     import re
     mapper = HybridProtLigMapper(_mixed(tmp_path), ligand_resname="LIG")
     mapper.detect_interactions()
     report = tmp_path / "report.txt"
     mapper.generate_interaction_report(output_file=str(report))
     text = report.read_text(encoding="utf-8")
-    rows = re.findall(r"^\s+\d+\s+(THR 113 A)\s+(\w+)\s+LIG:(\w+)\s+([\d.]+) Å", text, re.M)
-    assert rows, text
+    rows = re.findall(r"^\s+\d+\s+(THR 113 A)\s+(\w+)\s+(bb|sc)\s+(\w+)\s+([\d.]+) Å"
+                      r"\s+(protein|ligand|either)\s+(strong|moderate|weak)", text, re.M)
+    assert rows == [("THR 113 A", "OG1", "sc", "O1", "2.93", "either", "moderate")], text
     assert "Structure      mixed.pdb" in text
-    assert "SUMMARY" in text and "RESIDUES (1)" in text
+    for heading in ("KEY FINDINGS", "INTERACTION PROFILE", "HYDROGEN BONDS · 1",
+                    "LIGAND N AND O ATOMS · 1", "RESIDUES · 1", "METHOD"):
+        assert heading in text, heading
+    assert "1 hydrogen bond: THR 113 A OG1···O1 at 2.93 Å (moderate, side chain)." in text
     # every line fits an 80-column terminal
     assert max(len(line) for line in text.splitlines()) <= 80
+
+
+def test_text_report_without_contacts(tmp_path):
+    pdb = """
+    ATOM      1  N   GLY A   1       0.000   0.000   0.000  1.00 20.00           N
+    ATOM      2  CA  GLY A   1       1.450   0.000   0.000  1.00 20.00           C
+    HETATM    3  C1  LIG B   1      30.000  30.000  30.000  1.00 20.00           C
+    HETATM    4  O1  LIG B   1      31.200  30.000  30.000  1.00 20.00           O
+    END
+    """
+    mapper = HybridProtLigMapper(_write(tmp_path, "far.pdb", pdb), ligand_resname="LIG")
+    mapper.detect_interactions()
+    text = mapper.generate_interaction_report(output_file=str(tmp_path / "far.txt"))
+    assert "No interactions detected" in text
+    assert "0 across 0 interaction types" in text
+    assert "1 ligand N/O atom" not in text           # findings only when there are contacts
 
 
 def test_graphical_report_is_written(tmp_path):

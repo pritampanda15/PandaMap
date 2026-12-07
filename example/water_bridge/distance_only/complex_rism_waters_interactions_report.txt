@@ -1,99 +1,135 @@
-==============================================================================
-  PandaMap Interaction Report                                 PandaMap 4.5.0
-==============================================================================
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ PandaMap · Protein–ligand interaction report                                 │
+│ complex_rism_waters.pdb · UNK Z:999              PandaMap 4.7.1 · 2026-12-07 │
+╰──────────────────────────────────────────────────────────────────────────────╯
 
   Structure      complex_rism_waters.pdb
-  Ligand         UNK  (chain Z, residue 999, 25 heavy atoms)
-  Binding site   16 residues in chains A, B; 9 solvent accessible
-  Interactions   22 contacts of 8 types
+  Ligand         UNK · chain Z · residue 999
+  Composition    25 heavy atoms (C20 Cl N O3) · 3 rings (3 aromatic)
+  Binding site   16 residues in chains A, B · 9 solvent-exposed
+  Contacts       22 across 8 interaction types
 
-SUMMARY
-------------------------------------------------------------------------------
-  Hydrogen bonds           1  ███
-  π-π stacking             1  ███
-  Cation-π interactions    1  ███
-  Donor-π interactions     1  ███
-  Amide-π interactions     1  ███
-  Alkyl-π interactions     9  ██████████████████████████████
-  Hydrophobic contacts     4  █████████████
-  Water bridges            4  █████████████
+ KEY FINDINGS ──────────────────────────────────────────────────────────────────
+  • 1 hydrogen bond: THR 287 A OG1···O3 at 3.05 Å (moderate, side chain).
+  • Largest share: hydrophobic contacts, 13 of 22 (59 %); then polar (5) and π
+    (4).
+  • Most contacts: PHE 314 A (3).
+  • 4 water bridges: THR 287 A OG1···HOH 6···HOH 88···O3;
+    THR 288 A OG1···HOH 88···HOH 59···O3; SER 290 A OG···HOH 88···HOH 43···O3;
+    and 1 more.
+  • 3 ligand N/O atoms with no polar partner: N1 (partly buried), O1 (buried),
+    O2 (partly buried).
+  • 4 contacts outside the typical distance range: amide-π GLN 228 B HA···C6
+    4.90 Å; alkyl-π PHE 314 A CZ···C18 3.40 Å; alkyl-π LEU 231 B CD1···C9
+    3.41 Å; hydrophobic MET 235 B CB···C17 3.23 Å.
 
-HYDROGEN BONDS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  THR 287 A  OG1    UNK:O3          3.05 Å
+ INTERACTION PROFILE ───────────────────────────────────────────────────────────
+  Type                      n   Share                      Closest     Mean
+  Hydrogen bonds            1   ▉                     5%    3.05 Å  3.05 Å
+  Water bridges             4   ███▎                 18%    3.04 Å  3.30 Å
+  π-π stacking              1   ▉                     5%    3.41 Å  3.41 Å
+  Cation-π interactions     1   ▉                     5%    4.02 Å  4.02 Å
+  Donor-π interactions      1   ▉                     5%    4.21 Å  4.21 Å
+  Amide-π interactions      1   ▉                     5%    4.90 Å  4.90 Å
+  Alkyl-π interactions      9   ███████▍             41%    3.40 Å  4.06 Å
+  Hydrophobic contacts      4   ███▎                 18%    3.23 Å  3.55 Å
+  ────────────────────────
+  Polar                     5   ████▏                23%
+  π                         4   ███▎                 18%
+  Hydrophobic              13   ██████████▋          59%
 
-π-π STACKING (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  PHE 314 A  CE2    UNK:C14         3.41 Å
+ HYDROGEN BONDS · 1 ────────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Donor    Grade     Note
+   1  THR 287 A    OG1  sc  O3        3.05 Å  either   moderate  angle 177°
 
-CATION-π INTERACTIONS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  PHE 314 A  CD2    UNK:N1          4.02 Å
+ WATER BRIDGES · 4 ─────────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  THR 287 A    OG1  sc  O3        3.04 Å  via HOH 6 + HOH 88
+                                              (2.67 + 2.87 + 3.04 Å)
+   2  THR 288 A    OG1  sc  O3        3.29 Å  via HOH 88 + HOH 59
+                                              (3.29 + 2.60 + 3.08 Å)
+   3  SER 290 A    OG   sc  O3        3.44 Å  via HOH 88 + HOH 43
+                                              (3.29 + 2.74 + 3.44 Å)
+   4  LEU 284 A    O    bb  O3        3.45 Å  via HOH 6 (2.67 + 3.45 Å)
 
-DONOR-π INTERACTIONS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  ASP 307 A  HA     UNK:C4          4.21 Å
+ π-π STACKING · 1 ──────────────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  PHE 314 A    CE2  sc  C14       3.41 Å
 
-AMIDE-π INTERACTIONS (1)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  GLN 228 B  HA     UNK:C6          4.90 Å
+ CATION-π INTERACTIONS · 1 ─────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  PHE 314 A    CD2  sc  N1        4.02 Å
 
-ALKYL-π INTERACTIONS (9)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  PHE 314 A  CZ     UNK:C18         3.40 Å
-   2  LEU 231 B  CD1    UNK:C9          3.41 Å
-   3  MET 311 A  CG     UNK:C10         3.51 Å
-   4  PRO 232 B  CA     UNK:C14         3.66 Å
-   5  LEU 310 A  CB     UNK:C3          3.72 Å
-   6  MET 235 B  CB     UNK:C13         4.44 Å
-   7  ILE 227 B  CG2    UNK:C5          4.52 Å
-   8  MET 286 A  C      UNK:C2          4.83 Å
-   9  VAL 315 A  CG1    UNK:C11         5.02 Å
+ DONOR-π INTERACTIONS · 1 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  ASP 307 A    HA   bb  C4        4.21 Å
 
-HYDROPHOBIC CONTACTS (4)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  MET 235 B  CB     UNK:C17         3.23 Å
-   2  PRO 232 B  CA     UNK:C18         3.62 Å
-   3  LEU 284 A  CD2    UNK:C19         3.65 Å
-   4  LEU 268 B  CD1    UNK:C20         3.70 Å
+ AMIDE-π INTERACTIONS · 1 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  GLN 228 B    HA   bb  C6        4.90 Å  long (typical ≤ 4.5 Å)
 
-WATER BRIDGES (4)
-------------------------------------------------------------------------------
-   #  Residue    Atom   Ligand atom   Distance  Note
-   1  THR 287 A  OG1    UNK:O3          3.04 Å  via HOH 6 + HOH 88 (2.67 + 2.87 + 3.04 Å)
-   2  THR 288 A  OG1    UNK:O3          3.29 Å  via HOH 88 + HOH 59 (3.29 + 2.60 + 3.08 Å)
-   3  SER 290 A  OG     UNK:O3          3.44 Å  via HOH 88 + HOH 43 (3.29 + 2.74 + 3.44 Å)
-   4  LEU 284 A  O      UNK:O3          3.45 Å  via HOH 6 (2.67 + 3.45 Å)
+ ALKYL-π INTERACTIONS · 9 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  PHE 314 A    CZ   sc  C18       3.40 Å  short (typical ≥ 3.5 Å)
+   2  LEU 231 B    CD1  sc  C9        3.41 Å  short (typical ≥ 3.5 Å)
+   3  MET 311 A    CG   sc  C10       3.51 Å
+   4  PRO 232 B    CA   bb  C14       3.66 Å
+   5  LEU 310 A    CB   sc  C3        3.72 Å
+   6  MET 235 B    CB   sc  C13       4.44 Å
+   7  ILE 227 B    CG2  sc  C5        4.52 Å
+   8  MET 286 A    C    bb  C2        4.83 Å
+   9  VAL 315 A    CG1  sc  C11       5.02 Å
 
-RESIDUES (16)
-------------------------------------------------------------------------------
-  Residue    Contacts   Closest  Exposed  Types
-  PHE 314 A         3    3.40 Å  -        π-π stacking, cation-π, alkyl-π
-  THR 287 A         2    3.04 Å  yes      hydrogen bond, water bridge
-  MET 235 B         2    3.23 Å  -        alkyl-π, hydrophobic
-  LEU 284 A         2    3.45 Å  -        hydrophobic, water bridge
-  PRO 232 B         2    3.62 Å  yes      alkyl-π, hydrophobic
-  THR 288 A         1    3.29 Å  yes      water bridge
-  LEU 231 B         1    3.41 Å  yes      alkyl-π
-  SER 290 A         1    3.44 Å  yes      water bridge
-  MET 311 A         1    3.51 Å  -        alkyl-π
-  LEU 268 B         1    3.70 Å  yes      hydrophobic
-  LEU 310 A         1    3.72 Å  -        alkyl-π
-  ASP 307 A         1    4.21 Å  yes      donor-π
-  ILE 227 B         1    4.52 Å  -        alkyl-π
-  MET 286 A         1    4.83 Å  -        alkyl-π
-  GLN 228 B         1    4.90 Å  yes      amide-π
-  VAL 315 A         1    5.02 Å  yes      alkyl-π
+ HYDROPHOBIC CONTACTS · 4 ──────────────────────────────────────────────────────
+   #  Residue      Atom     Ligand  Distance  Note
+   1  MET 235 B    CB   sc  C17       3.23 Å  short (typical ≥ 3.3 Å)
+   2  PRO 232 B    CA   bb  C18       3.62 Å
+   3  LEU 284 A    CD2  sc  C19       3.65 Å
+   4  LEU 268 B    CD1  sc  C20       3.70 Å
 
-==============================================================================
-  Distances are between the named atoms, in Å. Residues are written as
-  NAME NUMBER CHAIN. Exposed = solvent accessible. For a table you can
-  load into other tools, use --csv.
-==============================================================================
+ LIGAND N AND O ATOMS · 4 ──────────────────────────────────────────────────────
+  Atom   Environment         Polar partners
+  N1     partly buried (6)   none
+  O1     buried (13)         none
+  O2     partly buried (8)   none
+  O3     partly buried (8)   H-bond THR 287 A OG1 3.05 Å;
+                             water bridge THR 287 A OG1 3.04 Å;
+                             water bridge THR 288 A OG1 3.29 Å;
+                             water bridge SER 290 A OG 3.44 Å;
+                             water bridge LEU 284 A O 3.45 Å
+
+ RESIDUES · 16 ─────────────────────────────────────────────────────────────────
+  Residue      Class         n   Closest  Exposed  Contacts
+  PHE 314 A    hydrophobic   3    3.40 Å  ·        π-π stacking, cation-π,
+                                                   alkyl-π
+  THR 287 A    polar         2    3.04 Å  yes      H-bond, water bridge
+  MET 235 B    hydrophobic   2    3.23 Å  ·        alkyl-π, hydrophobic
+  LEU 284 A    hydrophobic   2    3.45 Å  ·        water bridge, hydrophobic
+  PRO 232 B    hydrophobic   2    3.62 Å  yes      alkyl-π, hydrophobic
+  THR 288 A    polar         1    3.29 Å  yes      water bridge
+  LEU 231 B    hydrophobic   1    3.41 Å  yes      alkyl-π
+  SER 290 A    polar         1    3.44 Å  yes      water bridge
+  MET 311 A    hydrophobic   1    3.51 Å  ·        alkyl-π
+  LEU 268 B    hydrophobic   1    3.70 Å  yes      hydrophobic
+  LEU 310 A    hydrophobic   1    3.72 Å  ·        alkyl-π
+  ASP 307 A    negative      1    4.21 Å  yes      donor-π
+  ILE 227 B    hydrophobic   1    4.52 Å  ·        alkyl-π
+  MET 286 A    hydrophobic   1    4.83 Å  ·        alkyl-π
+  GLN 228 B    polar         1    4.90 Å  yes      amide-π
+  VAL 315 A    hydrophobic   1    5.02 Å  yes      alkyl-π
+
+ METHOD ────────────────────────────────────────────────────────────────────────
+  Cutoffs        H-bond 3.5 · water bridge 3.5 · halogen 3.5 · ionic 5.5 ·
+                 π 5.5 · hydrophobic 4.0 · metal 2.8 · covalent 2.1 Å
+  · Distances are between the named atoms. Atom: bb = backbone, sc = side chain.
+    Residue names read NAME NUMBER CHAIN.
+  · H-bond grade by donor–acceptor distance (Jeffrey 1997): strong < 2.5 Å,
+    moderate 2.5–3.2 Å, weak > 3.2 Å. Donor 'either' = a hydroxyl or histidine
+    that can donate or accept.
+  · Environment = protein heavy atoms within 4.5 Å of the ligand atom (≤ 4
+    exposed, 5–9 partly buried, ≥ 10 buried). Exposed residue = solvent
+    accessible.
+  · Typical distance ranges follow PLIP and the geometry diagram (--diagrams
+    geometry). For machine-readable tables use --csv or --json.
+
+────────────────────────────────────────────────────────────────────────────────
