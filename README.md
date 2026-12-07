@@ -51,14 +51,6 @@ pandamap complex.pdb
 > **AlphaFold 3 / Boltz / Chai-1** confidence overlays, and journal-ready **Publication Plates**.
 > See [What's new](#whats-new).
 
-<p align="center">
-  <a href="https://github.com/pritampanda15/PandaMap/blob/main/docs/media/pandamap-4.4.mp4">
-    <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/media/pandamap-4.4-poster.jpg" alt="Watch the 30-second tour of PandaMap 4.4" width="720">
-  </a>
-  <br>
-  <sub>▶ <a href="https://github.com/pritampanda15/PandaMap/blob/main/docs/media/pandamap-4.4.mp4">Watch the 30-second tour</a> (three commands and what they write)</sub>
-</p>
-
 That one command writes three diagrams of the same binding site:
 
 | Modern 2D | Classic | 3D contacts |
