@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/logo/pandamap-logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/logo/pandamap-logo.svg">
-    <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/logo/pandamap-logo.svg" alt="PandaMap" width="260">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/logo/pandamap-logo-dark.svg?v=4.8.0">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/logo/pandamap-logo.svg?v=4.8.0">
+    <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/logo/pandamap-logo.svg?v=4.8.0" alt="PandaMap" width="260">
   </picture>
 </p>
 
