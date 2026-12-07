@@ -158,10 +158,15 @@ to the folder given with `--outdir`:
 | `--3d` | `1m17_3d_visualization.html` | Interactive 3D viewer |
 | `--3d-offline` | `1m17_3d_visualization.html` | The same viewer with 3Dmol.js embedded, for use without internet |
 | `--score` | *(printed)* | Empirical interaction score and its breakdown |
+| `--diagrams ... globe` | `1m17_interactions_globe.png` | Pocket globe |
+| `--diagrams ... hydration` | `1m17_interactions_hydration.png` | Hydration network map |
+| `--compare other.pdb` | `1m17_vs_other_difference.png` | Difference diagram |
 
 Use `-o` to name the main image; its extension sets the format (`.png`,
 `.svg`, `.pdf`). Use `--diagrams` to draw only some of the three, for example
-`--diagrams modern` or `--diagrams classic 3d`.
+`--diagrams modern` or `--diagrams classic 3d`, or to add the
+[pocket globe and hydration map](#pocket-globe-hydration-map-and-difference-diagram),
+for example `--diagrams modern globe hydration` (`all` draws all five).
 
 ### The three diagrams
 
@@ -225,6 +230,53 @@ PandaMap-Color (`interaction_styles`, `element_colors`, `residue_colors`,
 `background_color`) work unchanged. In Python, pass `color_scheme=` to
 `run_analysis()` or `visualize()`. The summary figure (`--plots`) keeps its
 journal palette, and the HTML viewer its own colours.
+
+### Pocket globe, hydration map and difference diagram
+
+Three diagrams that answer questions the classic 2D and 3D views cannot. Each
+supports every colour scheme and vector output.
+
+| Pocket globe | Hydration network map | Difference diagram |
+|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_globe_1m17.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/hydration_map_1els.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/difference_rism_waters.png" width="270"> |
+| The whole pocket, seen from the ligand | Which waters hold the ligand in place | What changes between two complexes |
+
+**Pocket globe** (`--diagrams globe`). Stand at the centre of the ligand and
+look out in every direction: the whole pocket, including the side a 2D
+diagram or a 3D view hides behind the ligand, is drawn on one equal-area
+(Hammer) map. The background is the distance to the pocket wall in each
+direction, with directions open to solvent in blue, so the mouth of the
+pocket and its sub-pockets stand out. Dots are the protein atoms lining the
+pocket, coloured by residue type; diamonds are ligand atoms, drawn where they
+point; each interaction is an arc to the atom it contacts. Longitude 0 is the
+ligand's long axis. The caption gives the share of directions open to
+solvent.
+
+**Hydration network map** (`--diagrams hydration`). The waters around the
+ligand as nodes: first-shell waters (hydrogen-bonded to the ligand) and the
+second-shell waters that connect them to the protein. Reported water bridges
+are bold, with their distances; other links within hydrogen-bond distance
+are dashed. Each water is shaded by burial (protein atoms within 6 Å), which
+tells a structural water from a loosely bound one; in Python,
+`shade_by='bfactor'` shades crystal waters by B-factor instead. Use it with
+crystal waters or with waters placed by 3D-RISM, as in the
+[water bridge example](https://github.com/pritampanda15/PandaMap/tree/main/example/water_bridge).
+
+**Difference diagram** (`--compare FILE`). Two complexes on one layout:
+wild type and mutant, docked pose and crystal pose, two frames of a
+simulation. Contacts in both are dark (hydrogen bonds show both distances,
+e.g. `2.7→3.3 Å`), contacts only in the first complex are blue, contacts only
+in the second orange. Residues are matched by chain and number, so a mutated
+residue shows both names (`LEU/PHE 100`); chains are ignored when the two
+files share none. The two structures must be in the same frame (superpose
+them first if needed).
+
+```bash
+pandamap wildtype.pdb --compare mutant.pdb --diagrams none   # wildtype_vs_mutant_difference.png
+```
+
+The example above compares the 3D-RISM complex with and without its waters:
+two water bridges depend on the waters, every other contact does not.
 
 ### Text report (`--report`)
 
@@ -452,10 +504,12 @@ Output location:
 
 Diagrams:
   -d, --diagrams STYLE [STYLE ...]
-                          modern, classic, 3d, all or none (default: all for
-                          one structure, modern in batch mode). The first is
-                          written to --output; the others get a _classic / _3d
-                          suffix
+                          modern, classic, 3d, globe, hydration, all or none
+                          (default: modern, classic and 3d for one structure,
+                          modern in batch mode). The first is written to
+                          --output; the others get a _<style> suffix
+  --compare FILE          Also draw a difference diagram against a second
+                          complex in the same frame
   --show-nearby           Also show binding-site residues that have no specific
                           interaction (modern diagram)
   -c, --color-scheme NAME Colours of the diagrams: default, colorblind,
@@ -561,6 +615,8 @@ mapper.detect_interactions()
 mapper.visualize("site.png")                      # modern (default)
 mapper.visualize("site_classic.png", style="classic")
 mapper.visualize("site_3d.png", style="3d")
+mapper.visualize("site_globe.png", style="globe")         # pocket globe
+mapper.visualize("site_water.png", style="hydration")     # hydration network map
 
 # Data
 mapper.export_interactions_csv("site.csv")
@@ -578,6 +634,20 @@ for itype, contacts in mapper.interactions.items():
     for c in contacts:
         print(itype, c["protein_residue"].resname, c["protein_atom"].get_name(),
               c["ligand_atom"].get_name(), round(c["distance"], 2))
+```
+
+Hydration map shaded by B-factor, and the difference between two complexes:
+
+```python
+from pandamap import draw_hydration_map, draw_difference_diagram, difference_table
+
+draw_hydration_map(mapper, "site_water.png", shade_by="bfactor")
+
+mutant = HybridProtLigMapper("mutant.pdb", ligand_resname="LIG")
+mutant.detect_interactions()
+draw_difference_diagram(mapper, mutant, "wt_vs_mutant.png", labels=("WT", "T790M"))
+for row in difference_table(mapper, mutant):    # one row per residue and type
+    print(row["resnum"], row["type"], row["status"], row["distance_a"], row["distance_b"])
 ```
 
 Interactive 3D viewer:

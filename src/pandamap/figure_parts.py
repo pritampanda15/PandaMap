@@ -1,0 +1,141 @@
+"""
+Pieces shared by the pocket globe, hydration map and difference diagram:
+the 2D ligand sketch, residue colours and the legend/save step.
+"""
+import math
+import os
+
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from matplotlib.patches import Circle, FancyBboxPatch
+
+from .diagram import (ATOM_COLOURS, INTERACTION_STYLE, _BOX_H, _BOX_W, _OTHER_RESIDUE,
+                      _R_LIGAND, _RESIDUE_CLASS, _element)
+from .ligand2d import layout_ligand
+
+
+def colours(theme):
+    """Resolved colours of a theme (see ``pandamap.colorschemes``)."""
+    theme = theme or {}
+    return {
+        'ink': theme.get('ink', '#343a40'),
+        'text': theme.get('ink', '#212529'),
+        'title': theme.get('ink', 'black'),
+        'paper': theme.get('paper', 'white'),
+        'muted': theme.get('box_edge', '#868e96'),
+        'edge': theme.get('box_edge', '#495057'),
+        'atoms': {**ATOM_COLOURS, **theme.get('atom_colours', {})},
+        'fills': theme.get('residue_fills', {}),
+        'types': theme.get('colours', {}),
+        'weight': theme.get('weight', 'bold'),
+    }
+
+
+def type_colour(c, itype):
+    return c['types'].get(itype, INTERACTION_STYLE.get(itype, (itype, '#495057'))[1])
+
+
+def residue_fill(c, resname):
+    label, fill = _RESIDUE_CLASS.get(resname, _OTHER_RESIDUE)
+    return label, c['fills'].get(label, fill)
+
+
+def ligand_drawing(atoms, half_extent=_R_LIGAND):
+    """2D layout of the ligand's heavy atoms, scaled to ``half_extent``."""
+    atoms = list(atoms)
+    heavy = [a for a in atoms if _element(a) != 'H'] or atoms
+    layout = layout_ligand(heavy)
+    pts = np.array(layout['coords'], dtype=float)
+    pts -= pts.mean(axis=0)
+    extent = np.abs(pts).max()
+    unit = min(half_extent / extent if extent > 0 else 1.0, 1.15)
+    pts *= unit
+    xyz = np.array([a.coord for a in heavy], dtype=float)
+    index = {id(a): i for i, a in enumerate(heavy)}
+
+    def index_of(atom):
+        """Drawn atom for a ligand atom (hydrogens map to their heavy atom;
+        an atom of another structure maps to the nearest one in space)."""
+        i = index.get(id(atom))
+        if i is None:
+            i = int(np.argmin(np.linalg.norm(xyz - atom.coord, axis=1)))
+        return i
+
+    return {'heavy': heavy, 'pts': pts, 'layout': layout, 'unit': unit,
+            'xyz': xyz, 'index_of': index_of}
+
+
+def draw_ligand(ax, drawing, c, font=1.0):
+    """Skeletal formula: bonds, double bonds, aromatic circles, heteroatoms.
+    shortcut: mirrors the ligand block of diagram.draw_interaction_diagram;
+    fold the two together when that function is next refactored."""
+    pts, layout, unit = drawing['pts'], drawing['layout'], drawing['unit']
+    ink = c['ink']
+    ring_centres = [pts[ring].mean(axis=0) for ring in layout['rings']]
+    for i, j in layout['bonds']:
+        ax.plot(*zip(pts[i], pts[j]), color=ink, lw=2.6 * font,
+                solid_capstyle='round', zorder=3)
+        if (i, j) in layout['double'] or (j, i) in layout['double']:
+            d = pts[j] - pts[i]
+            normal = np.array([-d[1], d[0]]) / (np.linalg.norm(d) or 1.0)
+            mid = (pts[i] + pts[j]) / 2
+            inside = [rc for ring, rc in zip(layout['rings'], ring_centres)
+                      if i in ring and j in ring]
+            if np.dot(normal, (inside[0] if inside else pts.mean(axis=0)) - mid) < 0:
+                normal = -normal
+            p = pts[i] + d * 0.14 + normal * 0.17 * unit
+            q = pts[j] - d * 0.14 + normal * 0.17 * unit
+            ax.plot(*zip(p, q), color=ink, lw=1.9 * font, solid_capstyle='round', zorder=3)
+    for ring in layout['aromatic']:
+        centre = pts[ring].mean(axis=0)
+        r = np.linalg.norm(pts[ring] - centre, axis=1).mean()
+        ax.add_patch(Circle(centre, r * 0.58, fill=False, ec=ink, lw=1.5 * font, zorder=3))
+    for i, atom in enumerate(drawing['heavy']):
+        element = _element(atom)
+        if element != 'C' or not layout['neighbours'][i]:
+            ax.text(*pts[i], element.capitalize(), ha='center', va='center',
+                    fontsize=13 * font, fontweight='bold', zorder=5,
+                    color=c['atoms'].get(element, ink),
+                    bbox=dict(boxstyle='circle,pad=0.12', fc=c['paper'], ec='none'))
+
+
+def residue_box(ax, xy, text, fill, edge, c, size=12, lw=1.3, ls='-'):
+    ax.add_patch(FancyBboxPatch((xy[0] - _BOX_W / 2, xy[1] - _BOX_H / 2), _BOX_W, _BOX_H,
+                                boxstyle='round,pad=0.02,rounding_size=0.22', zorder=6,
+                                fc=fill, ec=edge, lw=lw, ls=ls))
+    ax.text(*xy, text, ha='center', va='center', fontsize=size,
+            fontweight=c['weight'], color=c['text'], zorder=7)
+
+
+def residue_label(res, multi_chain):
+    return f"{res.resname.strip()} {res.id[1]}" + (f" {res.get_parent().id}" if multi_chain else "")
+
+
+def default_title(mapper, kind):
+    base = os.path.splitext(os.path.basename(str(mapper.structure_file)))[0]
+    ligand = getattr(mapper.ligand_residue, 'resname', '').strip()
+    return f"{kind}: {base}" + (f" · {ligand}" if ligand else "")
+
+
+def save(fig, ax, output_file, dpi, title, handles, c, note=None, ncol=4, on_layout=None):
+    """Title, legend below the plot, optional note, then write the file.
+    ``on_layout(fig, ax)`` runs once the axes are in their final place."""
+    ax.set_title(title, fontsize=17, pad=6, color=c['title'])
+    inch = 1 / fig.get_figheight()                    # spacing below is in inches
+    rows = math.ceil(len(handles) / ncol) if handles else 0
+    bottom = (0.35 + 0.28 * rows) * inch
+    if handles:
+        fig.legend(handles=handles, loc='lower center', ncol=ncol, frameon=False,
+                   fontsize=11, bbox_to_anchor=(0.5, 0.06 * inch), handlelength=2.6,
+                   columnspacing=1.6, labelcolor=c['title'])
+    if note:
+        fig.text(0.5, bottom + 0.14 * inch, note, ha='center', fontsize=9.5, color=c['muted'])
+        bottom += 0.25 * inch
+    fig.subplots_adjust(left=0.01, right=0.99, top=1 - 0.55 * inch, bottom=bottom + 0.2 * inch)
+    if on_layout:
+        on_layout(fig, ax)
+    fig.savefig(output_file, dpi=dpi, facecolor=c['paper'])
+    plt.close(fig)
+    return output_file

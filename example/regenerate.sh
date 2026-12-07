@@ -40,6 +40,22 @@ for scheme in default colorblind monochrome dark publication; do
     --output "example/color_schemes/1m17_$scheme.png" --dpi 150 --quiet
 done
 
+# Pocket globe, hydration network map and difference diagram
+rm -rf example/new_diagrams; mkdir -p example/new_diagrams
+pandamap example/1m17.pdb --ligand AQ4 --diagrams globe \
+  --output example/new_diagrams/1m17_globe.png --dpi 150 --quiet
+pandamap example/1els.pdb --ligand PAH --diagrams hydration \
+  --output example/new_diagrams/1els_hydration.png --dpi 150 --quiet
+pandamap example/water_bridge/complex_rism_waters.pdb --ligand UNK --diagrams hydration \
+  --output example/new_diagrams/complex_rism_waters_hydration.png --dpi 150 --quiet
+# the RISM complex with and without its waters: which contacts need them?
+tmp=$(mktemp -d)
+cp example/water_bridge/complex_rism_waters.pdb "$tmp/with_waters.pdb"
+grep -v ' HOH ' example/water_bridge/complex_rism_waters.pdb > "$tmp/no_waters.pdb"
+pandamap "$tmp/with_waters.pdb" --ligand UNK --diagrams none --compare "$tmp/no_waters.pdb" \
+  --outdir example/new_diagrams --dpi 150 --quiet
+rm -rf "$tmp"
+
 # Real MD trajectory example (Rust spatial-hash + XTC engine, snapshots every 10 ns)
 if [ -f example/step5_input.gro ] && [ -f example/step7_1.xtc ]; then
   pandamap example/step5_input.gro --traj example/step7_1.xtc \

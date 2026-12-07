@@ -11,6 +11,7 @@ from pandamap.core import HybridProtLigMapper, list_ligands
 from pandamap.create_3d_view import create_pandamap_3d_viz
 from pandamap.batch import analyze_batch, expand_structure_paths
 from pandamap.colorschemes import load_color_scheme
+from pandamap.difference_diagram import draw_difference_diagram
 from pandamap.trajectory import analyze_md_trajectory
 
 
@@ -91,17 +92,24 @@ def build_parser(version):
     parser.add_argument('--no-3d-cues', action='store_true',
         help='Disable depth cues in the classic diagram')
     parser.add_argument('--diagrams', '-d', nargs='+', default=None,
-        choices=['modern', 'classic', '3d', 'all', 'none'], metavar='STYLE',
+        choices=['modern', 'classic', '3d', 'globe', 'hydration', 'all', 'none'],
+        metavar='STYLE',
         help="Which diagrams to draw: 'modern' (2D, residues placed next to the "
              "ligand atoms they contact), 'classic' (the original circular "
              "PandaMap diagram), '3d' (transparent residues around the ligand "
-             "with each contacting atom highlighted), 'all' or 'none'. "
-             "Default: all for one structure, modern in batch mode. Several "
-             "can be given, e.g. --diagrams modern 3d. The first is written to "
-             "--output; the others get a _classic / _3d suffix")
+             "with each contacting atom highlighted), 'globe' (the whole pocket "
+             "as seen from the ligand, on an equal-area map), 'hydration' (the "
+             "water network around the ligand), 'all' or 'none'. "
+             "Default: modern, classic and 3d for one structure, modern in batch "
+             "mode. Several can be given, e.g. --diagrams modern globe. The first "
+             "is written to --output; the others get a _<style> suffix")
     parser.add_argument('--color-scheme', '-c', default=None, metavar='SCHEME',
         help="Colours of the diagrams: default, colorblind, monochrome, "
              "dark, publication, or a JSON file of colours")
+    parser.add_argument('--compare', metavar='FILE',
+        help='Also draw a difference diagram against a second complex in the same '
+             'frame (mutant, other pose, MD frame): contacts in both, only in this '
+             'structure, only in FILE. Written to <name>_vs_<other>_difference.png')
     parser.add_argument('--show-nearby', action='store_true',
         help='Also show binding-site residues without a specific interaction '
              '(modern diagram)')
@@ -178,7 +186,7 @@ def _selected_diagrams(choice, default):
     if 'none' in choice:
         return []
     if 'all' in choice:
-        return ['modern', 'classic', '3d']
+        return ['modern', 'classic', '3d', 'globe', 'hydration']
     return list(dict.fromkeys(choice))
 
 
@@ -307,10 +315,23 @@ def _run_single(args, structure_file, say):
         color_scheme=args.color_scheme
     )
 
+    if args.compare:
+        other = HybridProtLigMapper(args.compare, ligand_resname=args.ligand,
+                                    ligand_chain=args.chain, ligand_resnum=args.resnum,
+                                    strict_halogens=args.strict_halogens,
+                                    strict_hbond_geometry=args.strict_hbond_geometry,
+                                    water_angle_check=args.water_angle_check)
+        other.detect_interactions()
+        other_stem = os.path.splitext(os.path.basename(args.compare))[0]
+        mapper.diagram_files['difference'] = draw_difference_diagram(
+            mapper, other, output_file=f"{base}_vs_{other_stem}_difference.png",
+            labels=(stem, other_stem), dpi=args.dpi, title=args.title,
+            theme=load_color_scheme(args.color_scheme))
+
     if mapper.diagram_files:
         say("Analysis complete. Diagrams saved:")
         for style, path in mapper.diagram_files.items():
-            say(f"  {style:<8}{path}")
+            say(f"  {style:<11}{path}")
     else:
         say("Analysis complete (no diagrams requested).")
 
@@ -370,7 +391,8 @@ def main():
     from pandamap.utils.versioning import check_for_updates_in_background
     checker = check_for_updates_in_background()
 
-    missing = [p for p in args.structures if not os.path.exists(p)]
+    missing = [p for p in args.structures + [args.compare or args.structures[0]]
+               if not os.path.exists(p)]
     if missing:
         print(f"Error: File not found: {', '.join(missing)}")
         return 1
@@ -386,6 +408,9 @@ def main():
         is_traj = bool(
             args.traj or args.every is not None or args.stride is not None or args.movie
         )
+        if args.compare and (batch or is_traj):
+            print("Error: --compare works on a single structure file.")
+            return 1
         if is_traj:
             if len(args.structures) != 1 or os.path.isdir(args.structures[0]):
                 print("Error: Trajectory mode expects a single topology file (PDB, GRO or PDBQT).")
