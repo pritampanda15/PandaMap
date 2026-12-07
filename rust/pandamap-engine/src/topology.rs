@@ -29,6 +29,8 @@ pub struct Topology {
     pub atoms: Vec<AtomRecord>,
     /// Multi-model frames when the input is a multi-MODEL PDB or multi-pose PDBQT.
     pub models: Vec<Vec<[f32; 3]>>,
+    /// False for coordinate-free topologies such as AMBER `.prmtop`/`.parm7`.
+    pub has_coords: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -71,7 +73,10 @@ pub fn is_non_ligand_resname(resname: &str) -> bool {
             | "SCN" | "AZI" | "GOL" | "EDO" | "PEG" | "PGE" | "PG4" | "1PE" | "P6G"
             | "MPD" | "DMS" | "IPA" | "EOH" | "MOH" | "BME" | "DTT" | "TRS" | "MES"
             | "EPE" | "CIT" | "IMD" | "MSE" | "SEP" | "TPO" | "PTR" | "CSO" | "CME"
-            | "KCX" | "MLY" | "HYP" | "PCA" | "SOD" | "CLA" | "POT"
+            | "KCX" | "MLY" | "HYP" | "PCA" | "SOD" | "CLA" | "POT" | "NME" | "NHE"
+            // AMBER ion names
+            | "NA+" | "CL-" | "K+" | "MG2+" | "CA2+" | "ZN2+" | "CS+" | "LI+" | "RB+"
+            | "BR-" | "I-" | "FE2+" | "CU2+" | "MN2+" | "CIO" | "IB+"
             // Common MD membrane lipids (CHARMM-GUI / Martini / Lipid21)
             | "POPC" | "POPE" | "POPS" | "POPG" | "DPPC" | "DMPC" | "DOPC" | "DOPE"
             | "DLPC" | "DSPC" | "SOPC" | "SDPC" | "CHL1" | "CHOL" | "SSM" | "PSM"
@@ -223,7 +228,7 @@ fn covalent_radius(el: &str) -> f64 {
     }
 }
 
-/// Load a PDB, multi-MODEL PDB, PDBQT (single or multi-pose), or GRO file.
+/// Load a PDB, multi-MODEL PDB, PDBQT (single or multi-pose), GRO, or AMBER PRMTOP/PARM7 file.
 pub fn load_topology<P: AsRef<Path>>(path: P) -> io::Result<Topology> {
     let p = path.as_ref();
     let ext = p
@@ -233,6 +238,19 @@ pub fn load_topology<P: AsRef<Path>>(path: P) -> io::Result<Topology> {
         .to_ascii_lowercase();
     if ext == "gro" {
         return load_gro(p);
+    }
+    if matches!(ext.as_str(), "prmtop" | "parm7" | "top") {
+        return load_prmtop(p);
+    }
+    // Also detect AMBER prmtop by `%VERSION` / `%FLAG` header if extension is unusual
+    if let Ok(f) = File::open(p) {
+        let mut r = BufReader::new(f);
+        let mut first_line = String::new();
+        if r.read_line(&mut first_line).is_ok()
+            && (first_line.starts_with("%VERSION") || first_line.starts_with("%FLAG"))
+        {
+            return load_prmtop(p);
+        }
     }
     let is_pdbqt = ext == "pdbqt";
     load_pdb_or_pdbqt(p, is_pdbqt)
@@ -335,6 +353,7 @@ fn load_pdb_or_pdbqt(path: &Path, is_pdbqt: bool) -> io::Result<Topology> {
     Ok(Topology {
         atoms: first_model_atoms,
         models,
+        has_coords: true,
     })
 }
 
@@ -400,6 +419,307 @@ fn load_gro(path: &Path) -> io::Result<Topology> {
     Ok(Topology {
         atoms,
         models: vec![coords],
+        has_coords: true,
+    })
+}
+
+fn element_from_atomic_number(z: i32) -> Option<&'static str> {
+    match z {
+        1 => Some("H"),
+        5 => Some("B"),
+        6 => Some("C"),
+        7 => Some("N"),
+        8 => Some("O"),
+        9 => Some("F"),
+        11 => Some("NA"),
+        12 => Some("MG"),
+        14 => Some("SI"),
+        15 => Some("P"),
+        16 => Some("S"),
+        17 => Some("CL"),
+        19 => Some("K"),
+        20 => Some("CA"),
+        25 => Some("MN"),
+        26 => Some("FE"),
+        27 => Some("CO"),
+        28 => Some("NI"),
+        29 => Some("CU"),
+        30 => Some("ZN"),
+        34 => Some("SE"),
+        35 => Some("BR"),
+        53 => Some("I"),
+        3 => Some("LI"),
+        37 => Some("RB"),
+        38 => Some("SR"),
+        48 => Some("CD"),
+        55 => Some("CS"),
+        56 => Some("BA"),
+        80 => Some("HG"),
+        _ => None,
+    }
+}
+
+fn element_from_mass(mass: f64) -> Option<&'static str> {
+    let table: &[(f64, &str)] = &[
+        (1.008, "H"),
+        (6.941, "LI"),
+        (10.81, "B"),
+        (12.011, "C"),
+        (14.007, "N"),
+        (15.999, "O"),
+        (18.998, "F"),
+        (22.990, "NA"),
+        (24.305, "MG"),
+        (28.086, "SI"),
+        (30.974, "P"),
+        (32.06, "S"),
+        (35.453, "CL"),
+        (39.098, "K"),
+        (40.078, "CA"),
+        (54.938, "MN"),
+        (55.845, "FE"),
+        (58.933, "CO"),
+        (58.693, "NI"),
+        (63.546, "CU"),
+        (65.38, "ZN"),
+        (78.971, "SE"),
+        (79.904, "BR"),
+        (126.904, "I"),
+    ];
+    if mass <= 0.1 {
+        return None;
+    }
+    let mut best: Option<(f64, &'static str)> = None;
+    for &(m, el) in table {
+        let d = (mass - m).abs();
+        if d < 1.2 && best.map_or(true, |(bd, _)| d < bd) {
+            best = Some((d, el));
+        }
+    }
+    best.map(|(_, el)| el)
+}
+
+fn parse_fortran_width(fmt: &str) -> usize {
+    // Extract field width W from e.g. "%FORMAT(20a4)", "%FORMAT(10I8)", "%FORMAT(5E16.8)"
+    if let Some(open) = fmt.find('(') {
+        let inner = &fmt[open + 1..];
+        let inner = inner.split(')').next().unwrap_or(inner).trim();
+        for (idx, ch) in inner.char_indices() {
+            if ch.is_ascii_alphabetic() {
+                let after = &inner[idx + 1..];
+                let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
+                if let Ok(w) = digits.parse::<usize>() {
+                    if w > 0 {
+                        return w;
+                    }
+                }
+                break;
+            }
+        }
+    }
+    4
+}
+
+fn parse_prmtop_fixed_strings(lines: &[String], width: usize, expected: usize) -> Vec<String> {
+    let mut out = Vec::with_capacity(expected);
+    for line in lines {
+        let bytes = line.trim_end_matches(&['\r', '\n'][..]).as_bytes();
+        let mut pos = 0usize;
+        while pos < bytes.len() && out.len() < expected {
+            let end = (pos + width).min(bytes.len());
+            let s = String::from_utf8_lossy(&bytes[pos..end]).trim().to_string();
+            out.push(s);
+            pos = end;
+        }
+    }
+    out
+}
+
+fn load_prmtop(path: &Path) -> io::Result<Topology> {
+    let file = File::open(path)?;
+    let reader = BufReader::with_capacity(256 * 1024, file);
+
+    let mut sections: HashMap<String, (usize, Vec<String>)> = HashMap::new();
+    let mut current_flag: Option<String> = None;
+
+    let wanted = |flag: &str| {
+        matches!(
+            flag,
+            "POINTERS" | "ATOM_NAME" | "RESIDUE_LABEL" | "RESIDUE_POINTER" | "ATOMIC_NUMBER" | "MASS"
+        )
+    };
+
+    for line_res in reader.lines() {
+        let line = line_res?;
+        if let Some(rest) = line.strip_prefix("%FLAG") {
+            let flag = rest.trim().to_uppercase();
+            if wanted(&flag) {
+                current_flag = Some(flag.clone());
+                sections.entry(flag).or_insert_with(|| (8, Vec::new()));
+            } else {
+                current_flag = None;
+            }
+            continue;
+        }
+        if line.starts_with("%FORMAT") {
+            if let Some(ref f) = current_flag {
+                let w = parse_fortran_width(&line);
+                if let Some(entry) = sections.get_mut(f) {
+                    entry.0 = w;
+                }
+            }
+            continue;
+        }
+        if line.starts_with("%COMMENT") || line.starts_with("%VERSION") {
+            continue;
+        }
+        if let Some(ref f) = current_flag {
+            if let Some(entry) = sections.get_mut(f) {
+                entry.1.push(line);
+            }
+        }
+    }
+
+    let pointers: Vec<i64> = sections
+        .get("POINTERS")
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "AMBER prmtop missing %FLAG POINTERS section",
+            )
+        })?
+        .1
+        .iter()
+        .flat_map(|l| l.split_whitespace())
+        .filter_map(|t| t.parse::<i64>().ok())
+        .collect();
+
+    if pointers.len() < 12 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "AMBER prmtop %FLAG POINTERS has fewer than 12 integers",
+        ));
+    }
+    let natoms = pointers[0] as usize;
+    let nres = pointers[11] as usize;
+
+    let (an_w, an_lines) = sections.get("ATOM_NAME").ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "AMBER prmtop missing %FLAG ATOM_NAME",
+        )
+    })?;
+    let atom_names = parse_prmtop_fixed_strings(an_lines, *an_w, natoms);
+
+    let (rl_w, rl_lines) = sections.get("RESIDUE_LABEL").ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "AMBER prmtop missing %FLAG RESIDUE_LABEL",
+        )
+    })?;
+    let res_labels = parse_prmtop_fixed_strings(rl_lines, *rl_w, nres);
+
+    let res_ptrs: Vec<usize> = sections
+        .get("RESIDUE_POINTER")
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "AMBER prmtop missing %FLAG RESIDUE_POINTER",
+            )
+        })?
+        .1
+        .iter()
+        .flat_map(|l| l.split_whitespace())
+        .filter_map(|t| t.parse::<usize>().ok())
+        .collect();
+
+    let atomic_numbers: Vec<i32> = sections
+        .get("ATOMIC_NUMBER")
+        .map(|(_, lines)| {
+            lines
+                .iter()
+                .flat_map(|l| l.split_whitespace())
+                .filter_map(|t| t.parse::<i32>().ok())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let masses: Vec<f64> = sections
+        .get("MASS")
+        .map(|(_, lines)| {
+            lines
+                .iter()
+                .flat_map(|l| l.split_whitespace())
+                .filter_map(|t| t.parse::<f64>().ok())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    if atom_names.len() < natoms || res_labels.len() < nres || res_ptrs.len() < nres {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "Truncated AMBER prmtop sections (natoms={}, atom_names={}, nres={}, labels={}, ptrs={})",
+                natoms,
+                atom_names.len(),
+                nres,
+                res_labels.len(),
+                res_ptrs.len()
+            ),
+        ));
+    }
+
+    let mut atoms = Vec::with_capacity(natoms);
+    for r in 0..nres {
+        let start = res_ptrs[r].saturating_sub(1).min(natoms);
+        let end = if r + 1 < nres {
+            res_ptrs[r + 1].saturating_sub(1).min(natoms)
+        } else {
+            natoms
+        };
+        let resname = res_labels[r].trim().to_uppercase();
+        let is_hetatm = !is_standard_aa(&resname);
+        let resnum = (r + 1) as i32;
+        let res_uid = r + 1;
+
+        for i in start..end {
+            let name = atom_names[i].clone();
+            let element = if let Some(&z) = atomic_numbers.get(i) {
+                if z <= 0 {
+                    // Virtual site / extra point (e.g. TIP4P EPW)
+                    "LP".to_string()
+                } else {
+                    element_from_atomic_number(z)
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|| guess_element(&name, "", false, is_hetatm))
+                }
+            } else if let Some(&mass) = masses.get(i) {
+                element_from_mass(mass)
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| guess_element(&name, "", false, is_hetatm))
+            } else {
+                guess_element(&name, "", false, is_hetatm)
+            };
+
+            atoms.push(AtomRecord {
+                index: i,
+                serial: (i + 1) as i32,
+                name,
+                resname: resname.clone(),
+                chain: "A".to_string(),
+                resnum,
+                res_uid,
+                element,
+                is_hetatm,
+                coord: Vec3::new(0.0, 0.0, 0.0),
+            });
+        }
+    }
+
+    Ok(Topology {
+        atoms,
+        models: Vec::new(),
+        has_coords: false,
     })
 }
 
@@ -517,7 +837,7 @@ pub fn prepare_system(
         let idxs = &groups[key];
         if *key == selected {
             for &idx in idxs {
-                if is_virtual_site_atom(&atoms[idx].name) {
+                if is_virtual_site_atom(&atoms[idx].name) || atoms[idx].element == "LP" {
                     continue;
                 }
                 ligand_indices.push(idx);
@@ -906,7 +1226,7 @@ pub fn write_ligand_reference_pdb<P: AsRef<Path>>(
     let mut serial: i32 = 1;
     for &idx in &sys.ligand_indices {
         let atom = &sys.atoms[idx];
-        if is_virtual_site_atom(&atom.name) {
+        if is_virtual_site_atom(&atom.name) || atom.element == "LP" {
             continue;
         }
         let aname = if atom.name.len() >= 4 {

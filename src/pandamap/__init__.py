@@ -24,8 +24,22 @@ from .core import (SimpleLigandStructure, HybridProtLigMapper,
 from .trajectory import analyze_md_trajectory
 from .occupancy_map import draw_occupancy_map
 from .movie import create_trajectory_movie
+from .confidence import load_confidence_data
+from .pub_figure import draw_publication_plate
 from .render_3d import render_contacts_3d
 from .batch import analyze_batch
+from .chord_diagram import (chord_data, draw_chord_diagram, draw_occupancy_chord,
+                            occupancy_chord_data, create_chord_movie)
+from .hydration_map import draw_hydration_map, hydration_network
+from .ligand_maps import draw_contour_map, draw_pharmacophore_map
+from .rdkit_view import draw_rdkit_depiction
+from .contact_plots import (draw_contact_flow, draw_contact_matrix, draw_geometry_check,
+                            draw_sequence_track)
+from .interactive_network import write_network_html
+from .web_specs import plotly_figure, vega_lite_spec, write_plotly_html, write_vega_lite
+from .tikz_export import write_tikz
+from .scene_scripts import write_chimerax_script, write_pymol_script
+from .difference_diagram import draw_difference_diagram, difference_table
 
 from .utils.versioning import check_for_updates_in_background
 
@@ -36,7 +50,16 @@ check_for_updates_in_background()
 
 __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "analyze_md_trajectory", "draw_occupancy_map", "create_trajectory_movie",
-           "analyze_batch", "list_ligands", "render_contacts_3d"]
+           "create_chord_movie", "load_confidence_data", "draw_publication_plate",
+           "analyze_batch", "list_ligands", "render_contacts_3d",
+           "draw_chord_diagram", "chord_data", "draw_occupancy_chord",
+           "occupancy_chord_data", "draw_hydration_map", "hydration_network",
+           "draw_difference_diagram", "difference_table",
+           "draw_contour_map", "draw_pharmacophore_map", "draw_rdkit_depiction",
+           "draw_contact_matrix", "draw_sequence_track", "draw_contact_flow",
+           "draw_geometry_check", "write_network_html", "vega_lite_spec", "write_vega_lite",
+           "plotly_figure", "write_plotly_html", "write_tikz", "write_chimerax_script",
+           "write_pymol_script"]
 __version__ = "4.7.1"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")

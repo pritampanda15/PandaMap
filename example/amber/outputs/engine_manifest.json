@@ -1,0 +1,16 @@
+{
+  "engine": "pandamap-engine-rust",
+  "n_frames": 21,
+  "elapsed_sec": 0.002065,
+  "frames_per_sec": 10171.5,
+  "time_start_ns": 0.000000,
+  "time_end_ns": 2.000000,
+  "ligand": {"name": "AQ4", "chain": "A", "resnum": 313, "n_atoms": 29},
+  "summary_csv": "example/amber/outputs/trajectory_summary.csv",
+  "occupancy_csv": "example/amber/outputs/residue_occupancy.csv",
+  "contact_occupancy_csv": "example/amber/outputs/contact_occupancy.csv",
+  "ligand_reference_pdb": "example/amber/outputs/ligand_reference.pdb",
+  "fingerprints_csv": "example/amber/outputs/trajectory_fingerprints.csv",
+  "snapshots": [
+  ]
+}

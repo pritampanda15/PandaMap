@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/logo/pandamap-logo.svg" alt="PandaMap" width="520">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/logo/pandamap-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/logo/pandamap-logo.svg">
+    <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/logo/pandamap-logo.svg" alt="PandaMap" width="260">
+  </picture>
 </p>
 
 <p align="center">
@@ -38,12 +42,14 @@ pip install pandamap
 pandamap complex.pdb
 ```
 
-> **Already have PandaMap installed?** Please use the latest version for
-> improved utilization of PandaMap: `pip install --upgrade pandamap`.
-> Version 4.6 adds the Rust spatial-hash & GROMACS XTC trajectory engine
-> (`--traj`, `--every 1ns`/`10ns`, timeline & ML fingerprints) plus core
-> homodimer/PDBQT/water-bridge fixes; 4.5 added colour schemes for all three
-> diagrams. See [What's new](#whats-new).
+> **Already have PandaMap installed?** Upgrade with `pip install --upgrade pandamap`.
+> Now featuring **12 diagram styles** (including LigandScout-style **Pharmacophore Feature Maps**,
+> MOE-style **Pocket Contours**, **Circos Chord** diagrams, **Animated MD Chord** movies, **RDKit**
+> depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**,
+> and **Difference Maps**), **6 exporters** (draggable offline **Network HTML**, **LaTeX/TikZ**, **PyMOL**,
+> **ChimeraX**, **Vega-Lite**, **Plotly**), **AMBER NetCDF/`prmtop`** + **GROMACS `.xtc`** Rust MD engine,
+> **AlphaFold 3 / Boltz / Chai-1** confidence overlays, and journal-ready **Publication Plates**.
+> See [What's new](#whats-new).
 
 <p align="center">
   <a href="https://github.com/pritampanda15/PandaMap/blob/main/docs/media/pandamap-4.4.mp4">
@@ -59,6 +65,13 @@ That one command writes three diagrams of the same binding site:
 |:---:|:---:|:---:|
 | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/diagram_modern_1m17.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/diagram_classic_1m17.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/contacts_3d_1m17.png" width="270"> |
 | Residues sit next to the ligand atoms they contact | The original PandaMap layout | Which atom of each residue touches the ligand |
+
+Add `--diagrams` for **Pharmacophore Feature Maps**, **MOE-style Pocket Contours**, **Circos Chord** diagrams (static & interactive HTML), **Contact Matrices**, **Sequence Tracks**, **Sankey Flows**, **Geometry Checks**, **Hydration Networks**, and **Difference Maps**:
+
+| Pharmacophore features (`pharmacophore`) | Pocket contour (`contour`) | Circos chord (`chord`) | Contact flow (`flow`) |
+|:---:|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pharmacophore_1m17.png" width="210"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/contour_1m17.png" width="210"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/chord_diagram_1m17.png" width="210"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/flow_1m17.png" width="210"> |
+| LigandScout-style pharmacophore map | MOE-style pocket & solvent exposure | Static + offline interactive HTML | Ligand part → type → residue |
 
 <sub>EGFR kinase with erlotinib (PDB 1M17, ligand AQ4). The file is in `example/`, and the
 [example gallery](https://github.com/pritampanda15/PandaMap/tree/main/example) shows every output for five structures.</sub>
@@ -101,7 +114,7 @@ without either:
 
 | Optional | What it adds | Install |
 |---|---|---|
-| RDKit | Chemically accurate 2D ligand layout (otherwise a projection of the 3D pose) | `conda install -c conda-forge rdkit` or `pip install rdkit` |
+| RDKit | Chemically accurate 2D ligand layout (otherwise a projection of the 3D pose); needed for `--diagrams rdkit` | `conda install -c conda-forge rdkit` or `pip install rdkit` |
 | DSSP | More accurate solvent accessibility (otherwise a built-in estimate) | `brew install dssp` (macOS), `sudo apt-get install dssp` (Linux) |
 
 ## Quick start
@@ -153,15 +166,32 @@ to the folder given with `--outdir`:
 | *(default)* | `1m17_interactions_3d.png` | 3D contact view |
 | `--report` | `1m17_interactions_report.txt` | Text report |
 | `--plots` | `1m17_interactions_report.png` | Five-panel summary figure, including the 2D map |
+| `--pub-figure` | `1m17_interactions_pub_nature.png` | Journal-ready 4-panel Publication Plate (2D + pocket contour, contact distance matrix, geometry validation, B-factor/pLDDT/Vina) + manuscript caption |
+| `--plddt` / `--confidence` | *(overlay)* | AlphaFold 3 / Boltz / Chai-1 per-atom ligand pLDDT halos, residue pLDDT/PAE cards & ipTM/pTM header |
 | `--csv` | `1m17_interactions.csv` | One row per contact |
 | `--json` | `1m17_interactions.json` | The whole analysis as JSON |
 | `--3d` | `1m17_3d_visualization.html` | Interactive 3D viewer |
 | `--3d-offline` | `1m17_3d_visualization.html` | The same viewer with 3Dmol.js embedded, for use without internet |
 | `--score` | *(printed)* | Empirical interaction score and its breakdown |
+| `--diagrams ... pharmacophore` | `1m17_interactions_pharmacophore.png` | LigandScout-style pharmacophore feature map |
+| `--diagrams ... contour` | `1m17_interactions_contour.png` | MOE-style pocket contour & solvent exposure map |
+| `--diagrams ... chord` | `1m17_interactions_chord.png` + `.html` | Circos chord diagram (static + offline interactive HTML) |
+| `--diagrams ... hydration` | `1m17_interactions_hydration.png` | First- and second-shell water hydration network map |
+| `--diagrams ... rdkit` | `1m17_interactions_rdkit.png` | RDKit 2D depiction with highlighted contacts (`--smiles` optional) |
+| `--diagrams ... matrix` | `1m17_interactions_matrix.png` | Residue × ligand-atom distance bubble matrix with marginal counts |
+| `--diagrams ... sequence` | `1m17_interactions_sequence.png` | Collapsed protein sequence track highlighting binding motifs |
+| `--diagrams ... flow` | `1m17_interactions_flow.png` | Alluvial (Sankey) flow: ligand part → interaction type → residue |
+| `--diagrams ... geometry` | `1m17_interactions_geometry.png` | Contact distances vs. typical ranges & detection cutoffs |
+| `--compare other.pdb` | `1m17_vs_other_difference.png` | Complex-vs-complex interaction difference diagram |
+| `--export network` | `1m17_interactions_network.html` | Offline interactive draggable 2D contact network |
+| `--export tikz` | `1m17_interactions_tikz.tex` | Editable LaTeX/TikZ figure with named colours |
+| `--export chimerax` / `pymol` | `_chimerax.cxc` / `_pymol.pml` | Ready-to-render 3D scene scripts for ChimeraX and PyMOL |
+| `--export vega` / `plotly` | `_vega.vl.json` / `_plotly.json` + `.html` | Declarative Vega-Lite & Plotly specs for web/notebooks |
 
 Use `-o` to name the main image; its extension sets the format (`.png`,
-`.svg`, `.pdf`). Use `--diagrams` to draw only some of the three, for example
-`--diagrams modern` or `--diagrams classic 3d`.
+`.svg`, `.pdf`). Use `--diagrams` to pick any combination of the twelve styles,
+for example `--diagrams modern pharmacophore chord matrix`. Passing `all` draws
+every style (`rdkit` automatically skipped when RDKit is not installed).
 
 ### The three diagrams
 
@@ -225,6 +255,91 @@ PandaMap-Color (`interaction_styles`, `element_colors`, `residue_colors`,
 `background_color`) work unchanged. In Python, pass `color_scheme=` to
 `run_analysis()` or `visualize()`. The summary figure (`--plots`) keeps its
 journal palette, and the HTML viewer its own colours.
+
+### Pharmacophore Feature Map (`--diagrams pharmacophore`)
+
+A LigandScout-style 2D pharmacophore map showing **what each chemical group of
+the ligand actually does** inside the binding site: directional hydrogen-bond
+donor (green) and acceptor (red) arrows, hydrophobic spheres (amber), aromatic
+rings (dashed violet), positive/negative ionisable charge centres, water-mediated
+bridges (`W`), and halogen/metal sites — each tied cleanly to its contacting
+residues. Supports all colour schemes (including dark mode) and vector `.svg`/`.pdf`
+output.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pharmacophore_1m17.png" alt="PandaMap Pharmacophore Feature Map for EGFR bound to erlotinib (1M17)" width="660">
+</p>
+
+```bash
+pandamap example/1m17.pdb --ligand AQ4 --diagrams pharmacophore -o erlotinib_pharmacophore.svg
+```
+
+### Pocket Contour, RDKit, Matrix, Sequence, Flow & Geometry Views
+
+Six additional publication views selectable via `--diagrams` — covering MOE-style
+pocket inspection, native RDKit chemical depictions, and crisp analytical charts
+that stay uncluttered even for dense binding sites:
+
+| Pocket contour (`contour`) | RDKit depiction (`rdkit`) | Contact matrix (`matrix`) |
+|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/contour_1m17.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/rdkit_1m17.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/matrix_1m17.png" width="270"> |
+| MOE-style outline, solvent halos & directional H-bonds | Native RDKit 2D layout with residue annotations | Residue × ligand-atom bubble matrix + marginal counts |
+
+| Contact flow (`flow`) | Geometry check (`geometry`) |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/flow_1m17.png" width="420"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/geometry_1m17.png" width="420"> |
+| Alluvial (Sankey): ligand part → interaction → residue | Contact distances vs. typical ranges & hard cutoffs |
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/sequence_1m17.png" alt="PandaMap collapsed protein sequence track highlighting binding motifs" width="860">
+  <br>
+  <sub><b>Sequence track</b> (<code>--diagrams sequence</code>): binding residues mapped onto the protein primary sequence with non-contacting stretches collapsed (<code>// 17 aa</code>) so motifs like the EGFR kinase hinge (764–772) stand out immediately.</sub>
+</p>
+
+```bash
+# Combine any styles in one command
+pandamap example/1m17.pdb --ligand AQ4 --diagrams pharmacophore contour matrix sequence flow geometry
+
+# RDKit depiction with an explicit CCD SMILES bond-order template
+pandamap example/1m17.pdb --ligand AQ4 --diagrams rdkit \
+    --smiles 'COCCOc1cc2ncnc(Nc3cccc(C#C)c3)c2cc1OCCOC'
+```
+
+### Chord Diagram, Hydration Network & Difference Map
+
+Three specialized views for network-level analysis, structural waters, and
+complex-vs-complex comparisons (WT vs. mutant, docked vs. crystal, wet vs. dry):
+
+| Circos chord (`--diagrams chord`) | Hydration network (`--diagrams hydration`) | Difference map (`--compare FILE`) |
+|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/chord_diagram_1m17.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/hydration_map_1els.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/difference_rism_waters.png" width="270"> |
+| Static figure + offline interactive `_chord.html` | 1st/2nd-shell waters shaded by burial or B-factor | Shared (dark), A-only (blue), B-only (orange) + mutations |
+
+```bash
+# Chord diagram (+ interactive HTML) and hydration network map
+pandamap example/1m17.pdb --ligand AQ4 --diagrams chord hydration
+
+# Compare WT vs mutant (or with vs without waters) on one shared 2D layout
+pandamap wildtype.pdb --compare mutant.pdb --diagrams none
+```
+
+### Web, LaTeX/TikZ & 3D Molecular-Viewer Exports (`--export`)
+
+Export detected contacts directly into editable publication formats, interactive
+dashboards, or ray-traced 3D molecular viewers:
+
+```bash
+pandamap example/1m17.pdb --ligand AQ4 --diagrams modern --export network tikz chimerax pymol vega plotly
+```
+
+| Format | Files | What it writes |
+|---|---|---|
+| `network` | `_network.html` | Self-contained **offline** interactive 2D network: **drag residue cards** to tidy the layout, hover to highlight contacts, click legend chips to filter, and download SVG/PNG |
+| `tikz` | `_tikz.tex` | Editable **LaTeX/TikZ** `tikzpicture` with named `\definecolor` styles (`\usepackage{tikz}` + `\input{...}`) typeset in your manuscript's exact fonts |
+| `chimerax` | `_chimerax.cxc` | Ready-to-run **ChimeraX** scene script (transparent cartoon, labelled sticks, ring centroid markers, water spheres, coloured dashed contacts, supersampled PNG render) |
+| `pymol` | `_pymol.pml` | Ready-to-run **PyMOL** scene script (`pymol <file>.pml`) with ring pseudoatoms, coloured dashes, and `ray=1` PNG export |
+| `vega` | `_vega.vl.json`, `_vega.html` | Declarative **Vega-Lite v5** spec (bubble matrix + distance strip with linked legend) for Observable, JupyterLab, or Altair |
+| `plotly` | `_plotly.json`, `_plotly.html` | Interactive **Plotly** figure JSON + standalone viewer page |
 
 ### Text report (`--report`)
 
@@ -356,14 +471,44 @@ connection; PandaMap downloads the library once and caches it.
 
 ![Interactive 3D viewer](https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/viewer_3d_1m17.png)
 
-## MD trajectory analysis (Rust engine)
+## Publication Plates, AF3/Boltz/Chai Confidence & Interactive Studio
 
-PandaMap includes a zero-dependency Rust spatial-hash + parallel trajectory engine (`rust/pandamap-engine`) with a built-in GROMACS `.xtc` decoder (no GROMACS, C libraries, or MDAnalysis required). It fingerprints **every frame** across all CPU cores (10,000 frames of 1M17 in ~0.14 s; a 1.6 GB, 686k-atom explicit-solvent membrane trajectory in ~1.0 s) and automatically generates full PandaMap interaction diagrams, reports, CSV, and JSON snapshots at any simulation interval (`--every 10ns`, `--every 1ns`, `--every 500ps`, or `--stride N`).
+> **Illustrated Manual & Interactive Notebook:** See [docs/manual.md](docs/manual.md) for the full visual gallery, or launch the upload-and-run [PandaMap Interactive Studio Notebook](notebooks/PandaMap_Interactive_Studio.ipynb) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pritampanda15/PandaMap/blob/main/notebooks/PandaMap_Interactive_Studio.ipynb).
+
+- **Journal-ready Publication Plates (`--pub-figure`, `--journal nature|jmc|acs|science|cell`)**: Four-panel figure sized to exact journal double-column width with vector-editable SVG/PDF text, a smooth **binding-pocket pharmacophore contour** (`--pocket-contour`), a crisp residue × interaction-type distance matrix, contact-distance geometry validation, context-adaptive X-ray B-factor / AF3 pLDDT-PAE / Vina diagnostics, and an auto-generated manuscript caption (`*_caption.txt`).
+- **AlphaFold 3 / Boltz / Chai-1 confidence overlays (`--plddt`, `--confidence PATH`)**: Reads pLDDT directly from structure B-factors (`--plddt`) or full pLDDT + interface PAE + ipTM/pTM from AF3 `full_data_*.json`, Boltz `.npz`/JSON directories, or Chai-1 `scores.*.npz` files.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pub_plate_1m17.png" alt="PandaMap Nature double-column Publication Plate for EGFR-erlotinib (1M17)" width="820">
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/af3_confidence_1m17.png" alt="AlphaFold 3 pLDDT and interface PAE overlay on 2D interaction diagram" width="640">
+</p>
 
 ```bash
-# Fingerprint every frame in Rust + render occupancy map, timeline, movie & 10 ns snapshots
-pandamap topol.gro --traj prod.xtc --every 10ns --movie --outdir md_out \
+# X-ray / docked complex -> Nature double-column Publication Plate + caption
+pandamap example/1m17.pdb --ligand AQ4 --pub-figure fig1_nature.svg --journal nature
+
+# AlphaFold 3 / Boltz / Chai-1 pLDDT + interface PAE overlay
+pandamap model_0.cif --plddt --diagrams modern
+pandamap model_0.cif --confidence fold_full_data_0.json --pub-figure af3_plate.svg --json
+```
+
+## MD trajectory analysis (Rust engine: GROMACS & AMBER)
+
+PandaMap includes a zero-dependency Rust spatial-hash + parallel trajectory engine (`rust/pandamap-engine`) with native pure-Rust decoders for **GROMACS `.xtc`** and **AMBER NetCDF-3 (`.nc`/`.ncdf`/`.ncrst`), `.prmtop`/`.parm7`, `.mdcrd`/`.crd`, and `.rst7`/`.inpcrd`** (no GROMACS, AMBER, `libnetcdf`, C libraries, or MDAnalysis required). It fingerprints **every frame** across all CPU cores (10,000 frames of 1M17 in ~0.14 s; a 1.6 GB, 686k-atom explicit-solvent membrane trajectory in ~1.0 s) and automatically generates the Dynamic 2D Occupancy Map, optional animated `.gif`/`.mp4` movie, timeline, ML fingerprints, and interval snapshots (`--every 10ns`, `--every 1ns`, `--every 500ps`, or `--stride N`).
+
+```bash
+# GROMACS: fingerprint every frame + occupancy map, animated chord HTML, movies & 10 ns snapshots
+pandamap topol.gro --traj prod.xtc --every 10ns --movie --chord-movie --outdir md_out \
     --diagrams modern 3d --report --csv --json
+
+# AMBER: coordinate-free .prmtop + NetCDF (.nc/.ncdf) with O(1) snapshot seek & chord movie
+pandamap complex.prmtop --traj prod.nc --every 10ns --chord-movie --outdir amber_out
+
+# AMBER legacy ASCII .mdcrd (with explicit timestep)
+pandamap complex.prmtop --traj prod.mdcrd --dt-ps 10 --stride 50 --outdir amber_mdcrd
 
 # High-resolution window: every 1 ns between 20 ns and 50 ns, dark theme + MP4 movie
 pandamap topol.pdb -x prod.xtc --ligand LIG --every 1ns \
@@ -379,6 +524,8 @@ Outputs written to `--outdir`:
 | File / folder | Contents |
 |---|---|
 | `trajectory_occupancy_map.png` | **Dynamic 2D Interaction Occupancy Map** (open-source Maestro SID style): 2D ligand with persistence-scaled line thickness, occupancy pill badges (`π 80%`, `Aπ 88%`, `W 20%`), and highlighted persistent residues (≥70%) |
+| `trajectory_chord.png` + `.html` | **Occupancy-Weighted & Animated MD Chord Diagram** (auto-generated; disable with `--no-chord`): static occupancy chord plus an offline interactive HTML player with Play/Pause, timeline sparkline scrubber, speed control, and instant `Animate MD` ↔ `Occupancy` switching |
+| `trajectory_chord_movie.gif` / `.mp4` | **Animated MD Chord Movie** (`--chord-movie`): locked Circos occupancy scaffold with active ribbons, 2-frame smooth decay trails, and a live contact timeline sparkline |
 | `trajectory_movie.gif` / `.mp4` | **Animated 2D Contact Movie** (`--movie`): fixed ligand & residue seats showing contacts forming/breaking live with a synced timeline cursor (`.gif` built-in, `.mp4` via `ffmpeg`) |
 | `trajectory_timeline.png` | Three-panel summary: top residue occupancy (%), contacts vs time (ns) with snapshot markers, and interaction score vs time |
 | `trajectory_summary.csv` | Every frame: `frame_idx`, `step`, `time_ps`, `time_ns`, `score`, total contacts, and per-type counts |
@@ -396,6 +543,11 @@ Example run on a 67.4 ns, 686,591-atom CHARMM-GUI membrane MD trajectory (`step5
 <p align="center">
   <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_trajectory_movie.gif" alt="PandaMap Animated 2D Contact Movie showing interactions forming and breaking over 67.4 ns with a live timeline playhead" width="640">
 </p>
+
+| Occupancy-weighted MD chord (`trajectory_chord.png`) | Animated MD chord movie (`--chord-movie`) |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_trajectory_chord.png" width="420"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_trajectory_chord_movie.gif" width="420"> |
+| Ribbon width & opacity scale with occupancy; companion `.html` animates all frames | Exportable `.gif`/`.mp4` with locked scaffold, smooth trails & live playhead |
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_trajectory_timeline.png" alt="PandaMap MD trajectory timeline showing residue occupancy, contact counts and score over 67.4 ns" width="860">
@@ -452,12 +604,25 @@ Output location:
 
 Diagrams:
   -d, --diagrams STYLE [STYLE ...]
-                          modern, classic, 3d, all or none (default: all for
-                          one structure, modern in batch mode). The first is
-                          written to --output; the others get a _classic / _3d
-                          suffix
+                          modern, classic, 3d, chord, hydration, contour,
+                          pharmacophore, rdkit, matrix, sequence, flow,
+                          geometry, all or none (default: modern, classic and
+                          3d for one structure, modern in batch mode). The
+                          first is written to --output; the others get a
+                          _<style> suffix
+  --smiles SMILES         Ligand SMILES bond-order template for --diagrams rdkit
+  -e, --export FORMAT [...]
+                          network (offline draggable HTML), tikz (LaTeX),
+                          chimerax (.cxc), pymol (.pml), vega, plotly
+  --compare FILE          Difference diagram against a second complex
   --show-nearby           Also show binding-site residues that have no specific
                           interaction (modern diagram)
+  --pocket-contour        Draw the smooth binding-pocket pharmacophore contour
+                          envelope on the modern 2D diagram
+  --plddt                 Overlay AlphaFold 3 / Boltz / Chai-1 pLDDT confidence
+                          from structure B-factors onto the modern 2D diagram
+  --confidence PATH       Overlay pLDDT, interface PAE, ipTM & pTM from an AF3
+                          JSON, Boltz NPZ/JSON/dir, or Chai-1 scores NPZ
   -c, --color-scheme NAME Colours of the diagrams: default, colorblind,
                           monochrome, dark, publication, or a JSON file
   --no-3d-cues            Disable depth cues in the classic diagram
@@ -469,6 +634,8 @@ Reports and data:
   --report-file FILE      Path for the text report
   --plots [FILE]          Five-panel summary figure built around the 2D map
                           (.png, .pdf or .svg)
+  --pub-figure [FILE]     Journal-ready 4-panel Publication Plate + caption
+  --journal PRESET        Column-width preset: nature, jmc, acs, science, cell
   --csv [FILE]            Every interaction as a CSV row
   --json [FILE]           The whole analysis as JSON (adds the interaction
                           score when --score is given)
@@ -490,8 +657,9 @@ Detection:
                           test at the water)
 
 MD trajectory / docking ensemble (Rust engine):
-  -x, --traj FILE         GROMACS XTC trajectory file to analyse with the
-                          structure file as topology (PDB, GRO or PDBQT)
+  -x, --traj FILE         MD trajectory file (GROMACS .xtc, AMBER NetCDF
+                          .nc/.ncdf/.ncrst, AMBER .mdcrd/.rst7) analysed with
+                          PDB, GRO, AMBER PRMTOP/PARM7, or PDBQT topology
   --every INTERVAL        Render snapshot maps at a simulation time interval
                           (e.g. 1ns, 10ns, 500ps)
   --stride N              Render snapshots every Nth frame/pose (also runs
@@ -503,12 +671,16 @@ MD trajectory / docking ensemble (Rust engine):
   --no-fingerprints       Skip writing trajectory_fingerprints.csv
   --no-timeline           Skip drawing trajectory_timeline.png
   --min-occupancy PCT     Minimum contact occupancy (%) shown on
-                          trajectory_occupancy_map.png (default: 10.0)
+                          trajectory_occupancy_map.png & trajectory_chord.png
+                          (default: 10.0)
   --no-occupancy-map      Skip drawing trajectory_occupancy_map.png
+  --no-chord              Skip drawing trajectory_chord.png / animated .html
   --movie [FILE]          Render an animated 2D contact movie (.gif or .mp4;
                           default: <outdir>/trajectory_movie.gif)
-  --movie-fps FPS         Frames per second for --movie (default: 8)
-  --movie-frames N        Maximum frames sampled across trajectory (default: 80)
+  --chord-movie [FILE]    Render an animated MD chord movie (.gif or .mp4;
+                          default: <outdir>/trajectory_chord_movie.gif)
+  --movie-fps FPS         Frames per second for --movie / --chord-movie (default: 8)
+  --movie-frames N        Maximum frames sampled for --movie / --chord-movie (default: 80)
 
 Other:
   --debug                 Print the full traceback when an error occurs
@@ -558,9 +730,26 @@ Or step by step:
 mapper.detect_interactions()
 
 # One diagram at a time; use a .svg or .pdf path for vector output
-mapper.visualize("site.png")                      # modern (default)
+mapper.visualize("site.png")                              # modern (default)
 mapper.visualize("site_classic.png", style="classic")
 mapper.visualize("site_3d.png", style="3d")
+mapper.visualize("site_pharm.svg", style="pharmacophore") # LigandScout-style pharmacophore
+mapper.visualize("site_contour.png", style="contour")     # MOE-style pocket contour
+mapper.visualize("site_chord.png", style="chord")         # Circos chord (+ site_chord.html)
+mapper.visualize("site_water.png", style="hydration")     # hydration network map
+mapper.visualize("site_rdkit.png", style="rdkit", smiles="Oc1ccccc1")
+mapper.visualize("site_matrix.png", style="matrix")       # contact bubble matrix
+mapper.visualize("site_seq.svg", style="sequence")        # collapsed sequence track
+mapper.visualize("site_flow.png", style="flow")           # alluvial contact flow
+mapper.visualize("site_qc.png", style="geometry")         # distance geometry check
+
+# Exporters (network HTML, LaTeX/TikZ, PyMOL, ChimeraX, Vega-Lite, Plotly)
+from pandamap import (write_network_html, write_tikz, write_pymol_script,
+                      write_chimerax_script, write_vega_lite, write_plotly_html)
+write_network_html(mapper, "site_network.html")
+write_tikz(mapper, "site_map.tex")
+write_chimerax_script(mapper, "site.cxc")
+write_pymol_script(mapper, "site.pml")
 
 # Data
 mapper.export_interactions_csv("site.csv")
@@ -743,6 +932,16 @@ penalty for rotatable bonds:
 same number (also under the old key `dG_estimated`).
 
 ## What's new
+
+### 4.8.0
+
+- **9 New Diagram Styles (`--diagrams`)**: LigandScout-style **Pharmacophore Feature Map** (`pharmacophore`), MOE-style **Pocket Contour Map** (`contour`), **Circos Chord Diagram** (`chord`, static + offline interactive HTML), **Hydration Network Map** (`hydration`), **Interaction Difference Diagram** (`--compare FILE`), **RDKit 2D Contact Depiction** (`rdkit`, optional `--smiles`), **Contact Bubble Matrix** (`matrix`), **Collapsed Protein Sequence Track** (`sequence`), **Alluvial Contact Flow** (`flow`), and **Contact Geometry Check** (`geometry`).
+- **Animated MD Chord Diagrams (`trajectory_chord.html` + `--chord-movie`)**: Every MD run automatically writes an interactive animated Circos chord player (Play/Pause, sparkline scrubber, speed selector, `Animate MD` ↔ `Occupancy` toggle) alongside static `trajectory_chord.png`; `--chord-movie` / `create_chord_movie()` exports `.gif`/`.mp4` animations with smooth contact trails and a live timeline playhead.
+- **6 New Exporters (`--export`)**: Offline draggable **Interactive Network** (`network`), editable **LaTeX/TikZ** (`tikz`), **ChimeraX** (`.cxc`) & **PyMOL** (`.pml`) ray-traced scene scripts, plus **Vega-Lite** (`vega`) and **Plotly** (`plotly`) specs.
+- **Native AMBER MD support (pure Rust, zero external C libraries)**: Zero-dependency Rust decoders for **AMBER NetCDF-3 Classic & 64-bit Offset (`.nc`/`.ncdf`/`.ncrst`)** with O(1) random-access snapshot seeking, **AMBER `.prmtop`/`.parm7`** coordinate-free topologies, plus legacy **`.mdcrd`/`.crd`** and **`.rst7`/`.inpcrd`** files.
+- **AlphaFold 3 / Boltz / Chai-1 confidence overlays (`--plddt`, `--confidence PATH`, `load_confidence_data()`)**: Maps per-atom ligand pLDDT halos, AlphaFold 4-band residue cards, symmetric interface PAE (Å) with PAE-weighted line opacity, and summary `ipTM`/`pTM` headers onto the modern 2D diagram and `--json` output.
+- **Journal-Ready Publication Plates (`--pub-figure`, `--journal nature|jmc|acs|science|cell`, `--pocket-contour`, `draw_publication_plate()`)**: Four-panel figure sized to exact journal column widths with vector-editable SVG/PDF text, smooth binding-pocket pharmacophore contour, contact distance matrix, crystallographic validation, X-ray B-factor / AF3 pLDDT-PAE / Vina diagnostics, and auto-generated manuscript caption.
+- **New Stacked Vector Brand Identity, Interactive Colab Studio & Illustrated Manual**: Updated pure-vector light/dark stacked logo (`logo/pandamap-logo*.svg`), upload-and-run [notebooks/PandaMap_Interactive_Studio.ipynb](notebooks/PandaMap_Interactive_Studio.ipynb), and visual manual [docs/manual.md](docs/manual.md).
 
 ### 4.7.1
 

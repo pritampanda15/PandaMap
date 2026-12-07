@@ -7,6 +7,7 @@ use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::thread;
 
+use crate::amber_nc::DecodedCoordFrame;
 use crate::geometry::{angle_deg, Vec3};
 use crate::spatial_hash::SpatialGrid;
 use crate::topology::{
@@ -851,6 +852,54 @@ pub fn analyze_xtc_batch_parallel(
         out.extend(part?);
     }
     Ok(out)
+}
+
+/// Parallel analysis of a batch of already-decoded coordinate frames (AMBER NetCDF / MDCRD / RST7).
+pub fn analyze_coord_batch_parallel(
+    sys: &PreparedSystem,
+    batch: &[DecodedCoordFrame],
+    cfg: &DetectConfig,
+) -> Vec<FrameAnalysis> {
+    if batch.is_empty() {
+        return Vec::new();
+    }
+    let n_threads = if cfg.threads > 0 {
+        cfg.threads
+    } else {
+        thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+    }
+    .min(batch.len())
+    .max(1);
+
+    let chunk_size = batch.len().div_ceil(n_threads);
+    let parts: Vec<Vec<FrameAnalysis>> = thread::scope(|scope| {
+        let handles: Vec<_> = batch
+            .chunks(chunk_size)
+            .map(|chunk| {
+                scope.spawn(move || {
+                    let mut local = Vec::with_capacity(chunk.len());
+                    for frame in chunk {
+                        local.push(analyze_frame(
+                            sys,
+                            &frame.coords_angstrom,
+                            frame.frame_idx,
+                            frame.step,
+                            frame.time_ps,
+                            cfg,
+                        ));
+                    }
+                    local
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+
+    let mut out = Vec::with_capacity(batch.len());
+    for p in parts {
+        out.extend(p);
+    }
+    out
 }
 
 /// Parallel analysis of in-memory coordinate frames (multi-MODEL PDB / multi-pose PDBQT).

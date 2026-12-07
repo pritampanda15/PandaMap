@@ -368,9 +368,11 @@ def analyze_md_trajectory(
     write_fingerprints=True,
     write_timeline=True,
     write_occupancy_map=True,
+    write_chord=True,
     min_occupancy=10.0,
     max_occupancy_residues=24,
     movie=False,
+    chord_movie=False,
     movie_fps=8,
     movie_frames=80,
     threads=0,
@@ -398,6 +400,7 @@ def analyze_md_trajectory(
         ``<output_dir>/trajectory_occupancy_map.png``.
     """
     from .core import HybridProtLigMapper
+    from .chord_diagram import create_chord_movie, draw_occupancy_chord
     from .create_3d_view import create_pandamap_3d_viz
     from .movie import create_trajectory_movie
     from .occupancy_map import draw_occupancy_map
@@ -408,7 +411,7 @@ def analyze_md_trajectory(
     wants_snapshot_outputs = bool(
         diagrams or report or plots or csv_export or json_export or use_3d or offline_3d
     )
-    need_fingerprints = bool(write_fingerprints or movie)
+    need_fingerprints = bool(write_fingerprints or movie or chord_movie)
 
     manifest = run_rust_trajectory(
         topology_file=topology_file,
@@ -546,8 +549,39 @@ def analyze_md_trajectory(
         except Exception as exc:
             logger.warning("Could not draw trajectory occupancy map: %s", exc)
 
-    movie_file = None
     fp_csv = manifest.get('fingerprints_csv')
+    chord_png = None
+    chord_html = None
+    if (
+        write_chord
+        and contact_occ_csv
+        and ligand_ref_pdb
+        and os.path.isfile(contact_occ_csv)
+        and os.path.isfile(ligand_ref_pdb)
+    ):
+        try:
+            span = float(manifest.get('time_end_ns', 0.0)) - float(manifest.get('time_start_ns', 0.0))
+            chord_png = draw_occupancy_chord(
+                contact_occ_csv,
+                ligand_ref_pdb,
+                output_file=os.path.join(output_dir, 'trajectory_chord.png'),
+                min_occupancy=min_occupancy,
+                max_residues=max_occupancy_residues,
+                ligand_name=lig_name,
+                n_frames=manifest['n_frames'],
+                time_span_ns=span if span > 1e-6 else None,
+                color_scheme=color_scheme,
+                dpi=max(150, min(dpi, 300)),
+                fingerprints_csv=fp_csv if (fp_csv and os.path.isfile(fp_csv)) else None,
+                summary_csv=manifest.get('summary_csv'),
+            )
+            html_candidate = os.path.splitext(chord_png)[0] + '.html'
+            if os.path.isfile(html_candidate):
+                chord_html = html_candidate
+        except Exception as exc:
+            logger.warning("Could not draw trajectory chord diagram: %s", exc)
+
+    movie_file = None
     if (
         movie
         and fp_csv
@@ -575,6 +609,34 @@ def analyze_md_trajectory(
             color_scheme=color_scheme,
         )
 
+    chord_movie_file = None
+    if (
+        chord_movie
+        and fp_csv
+        and contact_occ_csv
+        and ligand_ref_pdb
+        and os.path.isfile(fp_csv)
+        and os.path.isfile(contact_occ_csv)
+        and os.path.isfile(ligand_ref_pdb)
+    ):
+        chord_movie_out = (
+            chord_movie if isinstance(chord_movie, str)
+            else os.path.join(output_dir, 'trajectory_chord_movie.gif')
+        )
+        chord_movie_file = create_chord_movie(
+            fingerprints_csv=fp_csv,
+            contact_occupancy_csv=contact_occ_csv,
+            ligand_pdb=ligand_ref_pdb,
+            summary_csv=manifest['summary_csv'],
+            output_file=chord_movie_out,
+            fps=movie_fps,
+            max_frames=movie_frames,
+            min_occupancy=min_occupancy,
+            max_residues=max_occupancy_residues,
+            ligand_name=lig_name,
+            color_scheme=color_scheme,
+        )
+
     return {
         'engine': manifest['engine'],
         'n_frames': manifest['n_frames'],
@@ -589,7 +651,10 @@ def analyze_md_trajectory(
         'manifest_json': manifest['manifest_json'],
         'timeline_png': timeline_png,
         'occupancy_map_png': occupancy_map_png,
+        'chord_png': chord_png,
+        'chord_html': chord_html,
         'movie_file': movie_file,
+        'chord_movie_file': chord_movie_file,
         'snapshots': rendered_snapshots,
         'output_dir': output_dir,
     }

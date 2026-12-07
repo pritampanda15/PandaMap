@@ -4,6 +4,7 @@ use std::env;
 use std::io;
 use std::process;
 
+use pandamap_engine::amber_nc::write_amber_netcdf;
 use pandamap_engine::interactions::DetectConfig;
 use pandamap_engine::topology::load_topology;
 use pandamap_engine::xtc::XtcWriter;
@@ -14,11 +15,12 @@ fn print_usage() {
         "pandamap-engine: high-performance Rust trajectory & pose engine for PandaMap\n\
          \n\
          Usage:\n\
-           pandamap-engine analyze --topology <PDB|GRO|PDBQT> [options]\n\
+           pandamap-engine analyze --topology <PDB|GRO|PRMTOP|PDBQT> [options]\n\
            pandamap-engine make-xtc --topology <PDB|GRO> --output <OUT.xtc> [--frames N] [--dt-ps PS]\n\
+           pandamap-engine make-nc  --topology <PDB|GRO> --output <OUT.nc>  [--frames N] [--dt-ps PS]\n\
          \n\
          Options for analyze:\n\
-           --traj <FILE.xtc>        GROMACS XTC trajectory file\n\
+           --traj <FILE>            Trajectory file (GROMACS .xtc, AMBER NetCDF .nc/.ncdf/.ncrst, AMBER .mdcrd/.rst7)\n\
            --outdir <DIR>           Output directory (default: pandamap_traj)\n\
            --ligand <NAME>          Ligand residue name\n\
            --chain <ID>             Ligand chain ID\n\
@@ -27,7 +29,7 @@ fn print_usage() {
            --stride <N>             Snapshot frame stride (used when --every-ps is not set)\n\
            --start-ps <PS>          Start time window in picoseconds\n\
            --end-ps <PS>            End time window in picoseconds\n\
-           --dt-ps <PS>             Timestep for multi-MODEL PDB/PDBQT without timestamps (default: 0)\n\
+           --dt-ps <PS>             Timestep for trajectories/models without timestamps (default: 0)\n\
            --water-shell <A>        Water shell radius around ligand in snapshot PDBs (default: 10.0)\n\
            --threads <N>            Worker threads (default: 0 = auto)\n\
            --strict-halogens        Restrict halogens to Cl/Br/I\n\
@@ -234,6 +236,86 @@ fn run_analyze(args: &[String]) -> io::Result<()> {
     Ok(())
 }
 
+fn run_make_nc(args: &[String]) -> io::Result<()> {
+    let mut topo_path = String::new();
+    let mut out_path = String::new();
+    let mut n_frames: usize = 100;
+    let mut dt_ps: f32 = 100.0;
+    let mut jitter: f32 = 0.25;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--topology" | "-s" => {
+                i += 1;
+                topo_path = args.get(i).cloned().unwrap_or_default();
+            }
+            "--output" | "-o" => {
+                i += 1;
+                out_path = args.get(i).cloned().unwrap_or_default();
+            }
+            "--frames" => {
+                i += 1;
+                n_frames = args.get(i).and_then(|s| s.parse().ok()).unwrap_or(100);
+            }
+            "--dt-ps" => {
+                i += 1;
+                dt_ps = args.get(i).and_then(|s| s.parse().ok()).unwrap_or(100.0);
+            }
+            "--jitter" => {
+                i += 1;
+                jitter = args.get(i).and_then(|s| s.parse().ok()).unwrap_or(0.25);
+            }
+            other => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("Unknown make-nc option: {}", other),
+                ));
+            }
+        }
+        i += 1;
+    }
+
+    if topo_path.is_empty() || out_path.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "make-nc requires --topology and --output",
+        ));
+    }
+
+    let topo = load_topology(&topo_path)?;
+    let base: Vec<[f32; 3]> = topo
+        .atoms
+        .iter()
+        .map(|a| [a.coord.x as f32, a.coord.y as f32, a.coord.z as f32])
+        .collect();
+    let mut frames = Vec::with_capacity(n_frames);
+    let mut times = Vec::with_capacity(n_frames);
+    for f in 0..n_frames {
+        let phase = (f as f32) * 0.15;
+        let mut coords = base.clone();
+        for (idx, (dst, src)) in coords.iter_mut().zip(base.iter()).enumerate() {
+            let a = &topo.atoms[idx];
+            let amp = if a.is_hetatm { jitter } else { jitter * 0.25 };
+            let fi = (idx as f32) * 0.37;
+            dst[0] = src[0] + amp * (phase + fi).sin();
+            dst[1] = src[1] + amp * (phase * 0.8 + fi * 1.3).cos();
+            dst[2] = src[2] + amp * (phase * 0.6 + fi * 0.7).sin();
+        }
+        frames.push(coords);
+        times.push(f as f32 * dt_ps);
+    }
+    write_amber_netcdf(&out_path, &times, &frames)?;
+    println!(
+        "Wrote {} AMBER NetCDF frames ({} atoms, dt={} ps) to {}",
+        n_frames,
+        base.len(),
+        dt_ps,
+        out_path
+    );
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() || matches!(args[0].as_str(), "-h" | "--help") {
@@ -244,9 +326,10 @@ fn main() {
     let result = match args[0].as_str() {
         "analyze" => run_analyze(&args[1..]),
         "make-xtc" => run_make_xtc(&args[1..]),
+        "make-nc" => run_make_nc(&args[1..]),
         other => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            format!("Unknown subcommand '{}'. Use 'analyze' or 'make-xtc'.", other),
+            format!("Unknown subcommand '{}'. Use 'analyze', 'make-xtc', or 'make-nc'.", other),
         )),
     };
 

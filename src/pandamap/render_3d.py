@@ -61,7 +61,8 @@ def _rotation(tilt_x, tilt_y):
 
 def render_contacts_3d(mapper, output_file='contacts_3d.png', figsize=(11, 11.6),
                        dpi=300, title=None, tilt=(-10, 6), residue_alpha=0.38,
-                       label_atoms=True, show_distances=True, theme=None):
+                       label_atoms=True, show_distances=True, theme=None, ax=None,
+                       max_residues=None):
     """
     Draw the 3D contact view: solid ligand, transparent contacting residues
     arranged around it, and the contacting atoms highlighted and labelled.
@@ -150,13 +151,21 @@ def render_contacts_3d(mapper, output_file='contacts_3d.png', figsize=(11, 11.6)
 
     # ---- place the residues on a ring, next to the atoms they touch ---------
     keys = sorted(residues, key=lambda k: (k[0], k[1][1]))
+    if max_residues is not None and len(keys) > max_residues:
+        # Rank by interaction specificity (H-bond / water / ionic / halogen / pi first), then closest distance
+        def _res_rank(rkey):
+            best_prio = min(_PRIORITY.get(t, 99) for l in links[rkey].values() for t in l['types'])
+            best_dist = min(l['distance'] for l in links[rkey].values())
+            return (best_prio, best_dist, rkey[0], rkey[1][1])
+        keys = sorted(sorted(keys, key=_res_rank)[:max_residues], key=lambda k: (k[0], k[1][1]))
     preferred = []
     for rkey in keys:
         v = np.mean([l['end'][:2] for l in links[rkey].values()], axis=0)
         preferred.append(math.atan2(v[1], v[0]))
     lig_radius = float(np.linalg.norm(lig[:, :2], axis=1).max())
-    inner = max(lig_radius + _GAP, len(keys) * _SLOT / (2 * math.pi) - 2.5)
-    order, angles = _spread_angles(preferred, _SLOT / (inner + 2.5))
+    slot = _SLOT * (1.22 if ax is not None else 1.0)
+    inner = max(lig_radius + _GAP, len(keys) * slot / (2 * math.pi) - 2.0)
+    order, angles = _spread_angles(preferred, slot / (inner + 2.5))
     angle_of = {keys[i]: a for i, a in zip(order, angles)}
 
     placed = {}                                   # residue key -> drawing data
@@ -199,13 +208,15 @@ def render_contacts_3d(mapper, output_file='contacts_3d.png', figsize=(11, 11.6)
         return theme.get('colours', {}).get(itype, default)
 
     # ---- draw ---------------------------------------------------------------
-    fig, ax = plt.subplots(figsize=figsize, facecolor=paper)
-    ax.set_facecolor(paper)
+    own_figure = ax is None
+    if own_figure:
+        fig, ax = plt.subplots(figsize=figsize, facecolor=paper)
+        ax.set_facecolor(paper)
     ax.set_aspect('equal')
     ax.axis('off')
-    limit = outer + 3.6
-    scale = min(1.0, 21.0 / limit)                # keep text and sticks in proportion
-    halo = [path_effects.withStroke(linewidth=2.6, foreground=paper)]
+    limit = outer + (4.2 if ax is not None else 3.8)
+    scale = min(1.0, 21.0 / limit) * theme.get('scale', 1.0)
+    halo = [path_effects.withStroke(linewidth=max(1.2, 2.6 * scale), foreground=paper)]
 
     # residues: transparent sticks in the colour of their class, back to front
     used_classes = []
@@ -223,11 +234,17 @@ def render_contacts_3d(mapper, output_file='contacts_3d.png', figsize=(11, 11.6)
         for i, j in sticks:
             ax.plot([pos[i][0], pos[j][0]], [pos[i][1], pos[j][1]], color=colour,
                     lw=5 * scale, alpha=residue_alpha, solid_capstyle='round', zorder=3)
-        spot = data['out'] * (data['far'] + 2.0)
+        # Push residue label cleanly beyond both the sticks and any outer contacting atom
+        max_atom_proj = max(
+            (float(np.dot(pos[i, :2], data['out'])) for i in range(len(pos))),
+            default=data['far'],
+        )
+        spot = data['out'] * (max(data['far'], max_atom_proj) + 3.2)
         text = f"{res.resname.strip()} {res.id[1]}" + (f" {rkey[0]}" if multi_chain else "")
-        ax.text(spot[0], spot[1], text, ha='center', va='center', fontsize=11.5 * scale,
+        ax.text(spot[0], spot[1], text, ha='center', va='center', fontsize=11.0 * scale,
                 fontweight='bold', color=ink, zorder=9,
-                bbox=dict(boxstyle='round,pad=0.35', fc=fill, ec=colour, lw=1.4))
+                bbox=dict(boxstyle='round,pad=0.28', fc=fill, ec=colour,
+                          lw=max(0.8, 1.4 * scale)))
 
     # ligand: solid sticks, each half coloured by its atom, back to front
     for i, j in sorted(bonds, key=lambda b: lig[b[0]][2] + lig[b[1]][2]):
@@ -267,8 +284,9 @@ def render_contacts_3d(mapper, output_file='contacts_3d.png', figsize=(11, 11.6)
                        edgecolors=colour, color=atom_colours.get(link['element'], '#868e96'))
             if label_atoms:
                 side = np.array([-data['out'][1], data['out'][0]])
+                off = max(0.55, scale)
                 ax.annotate(link['atom_name'].strip(), (p[0], p[1]),
-                            xytext=tuple(side * 11 + data['out'] * 4),
+                            xytext=tuple((side * 11 + data['out'] * 4) * off),
                             textcoords='offset points', ha='center', va='center',
                             fontsize=9 * scale, fontweight='bold', color=ink,
                             zorder=8, path_effects=halo)
@@ -297,6 +315,10 @@ def render_contacts_3d(mapper, output_file='contacts_3d.png', figsize=(11, 11.6)
                 fontsize=12, color='#868e96')
     ax.set_xlim(-limit, limit)
     ax.set_ylim(-limit, limit)
+
+    if not own_figure:
+        return {'used_types': used_types, 'used_classes': used_classes,
+                'limit': limit, 'n_residues': len(keys)}
 
     # ---- title, note and legend ---------------------------------------------
     if not title:

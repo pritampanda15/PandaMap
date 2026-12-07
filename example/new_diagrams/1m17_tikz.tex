@@ -1,0 +1,146 @@
+% PandaMap TikZ export: Interaction map: 1m17 · AQ4
+% Needs \usepackage{tikz}; include it with \input{this file}.
+\begin{tikzpicture}[x=0.5cm, y=0.5cm, font=\sffamily\scriptsize,
+  bond/.style={line width=0.9pt, line cap=round},
+  contact/.style={line width=1.1pt, line cap=round},
+  residue/.style={draw, rounded corners=2pt, line width=0.5pt, minimum width=1.15cm,
+    minimum height=0.42cm, inner sep=1.5pt, font=\sffamily\scriptsize\bfseries},
+  atom/.style={fill=pmpaper, inner sep=0.6pt, font=\sffamily\small\bfseries}]
+\definecolor{pmpaper}{HTML}{FFFFFF}
+\definecolor{pmink}{HTML}{343A40}
+\definecolor{pmedge}{HTML}{495057}
+\definecolor{pmhydrogenbonds}{HTML}{1A8F3C}
+\definecolor{pmwaterbridges}{HTML}{0B7285}
+\definecolor{pmionic}{HTML}{E8590C}
+\definecolor{pmpication}{HTML}{C2255C}
+\definecolor{pmdonorpi}{HTML}{E64980}
+\definecolor{pmamidepi}{HTML}{A0522D}
+\definecolor{pmalkylpi}{HTML}{4C7FB0}
+\definecolor{pmhydrophobic}{HTML}{868E96}
+\definecolor{pmfillHydrophobicresidue}{HTML}{E6F4D7}
+\definecolor{pmfillPolarresidue}{HTML}{E3EEFB}
+\definecolor{pmfillPositiveresidue}{HTML}{DCDCFF}
+\definecolor{pmfillNegativeresidue}{HTML}{FFDEDE}
+\definecolor{pmatomN}{HTML}{2845C7}
+\definecolor{pmatomO}{HTML}{D62828}
+% contacts (drawn first, under the ligand and the residues)
+\coordinate (r0) at (-7.68,2.37);
+\coordinate (r1) at (-8.94,-0.61);
+\coordinate (r2) at (-8.28,-3.84);
+\coordinate (r3) at (-5.95,-6.14);
+\coordinate (r4) at (-2.86,-6.69);
+\coordinate (r5) at (-0.26,-7.13);
+\coordinate (r6) at (2.31,-6.75);
+\coordinate (r7) at (4.69,-5.61);
+\coordinate (r8) at (6.68,-3.72);
+\coordinate (r9) at (7.64,-1.09);
+\coordinate (r10) at (7.40,1.69);
+\coordinate (r11) at (5.97,4.01);
+\coordinate (r12) at (4.10,5.83);
+\coordinate (r13) at (1.77,7.05);
+\coordinate (r14) at (-4.35,6.77);
+\draw[contact, solid, pmhydrogenbonds] (r14) -- (-1.26,3.63);  % LEU 694, 3.27 A
+\draw[contact, solid, pmhydrogenbonds] (r1) -- (-4.52,-1.90);  % PRO 770, 3.21 A
+\draw[contact, solid, pmhydrogenbonds] (r2) -- (-4.52,-1.90);  % GLY 772, 3.24 A
+\draw[contact, solid, pmhydrogenbonds] (r3) -- (0.06,-1.94);  % MET 769, 2.70 A
+\draw[contact, solid, pmwaterbridges] (r8) -- (1.44,-1.16);  % THR 766, 3.10 A
+\draw[contact, solid, pmionic] (r13) -- (1.46,0.42);  % ASP 831, 5.43 A
+\draw[contact, dashed, pmpication] (r10) -- (3.29,0.41);  % LYS 721, 3.70 A
+\fill[pmpication] (3.29,0.41) circle (2pt);
+\draw[contact, dashed, pmdonorpi] (r11) -- (3.29,0.41);  % GLU 738, 3.81 A
+\fill[pmdonorpi] (3.29,0.41) circle (2pt);
+\draw[contact, dashed, pmdonorpi] (r13) -- (3.29,0.41);  % ASP 831, 3.11 A
+\fill[pmdonorpi] (3.29,0.41) circle (2pt);
+\draw[contact, dashed, pmamidepi] (r4) -- (0.53,-1.15);  % GLN 767, 3.15 A
+\fill[pmamidepi] (0.53,-1.15) circle (2pt);
+\draw[contact, dashed, pmalkylpi] (r12) -- (3.29,0.41);  % MET 742, 5.23 A
+\fill[pmalkylpi] (3.29,0.41) circle (2pt);
+\draw[contact, dashed, pmalkylpi] (r5) -- (0.53,-1.15);  % ALA 719, 3.31 A
+\fill[pmalkylpi] (0.53,-1.15) circle (2pt);
+\draw[contact, dashed, pmalkylpi] (r0) -- (-0.84,-0.35);  % VAL 702, 4.38 A
+\fill[pmalkylpi] (-0.84,-0.35) circle (2pt);
+\draw[contact, dashed, pmalkylpi] (r6) -- (0.53,-1.15);  % LEU 820, 3.52 A
+\fill[pmalkylpi] (0.53,-1.15) circle (2pt);
+\draw[contact, dashed, pmalkylpi] (r14) -- (-0.84,-0.35);  % LEU 694, 3.56 A
+\fill[pmalkylpi] (-0.84,-0.35) circle (2pt);
+\draw[contact, dashed, pmalkylpi] (r3) -- (0.53,-1.15);  % MET 769, 3.78 A
+\fill[pmalkylpi] (0.53,-1.15) circle (2pt);
+\draw[contact, dashed, pmalkylpi] (r7) -- (0.53,-1.15);  % LEU 768, 3.75 A
+\fill[pmalkylpi] (0.53,-1.15) circle (2pt);
+\draw[contact, dashed, pmalkylpi] (r1) -- (-0.84,-0.35);  % PRO 770, 4.98 A
+\fill[pmalkylpi] (-0.84,-0.35) circle (2pt);
+\draw[contact, dotted, pmhydrophobic] (r9) -- (3.73,-1.98);  % LEU 764, 3.43 A
+% ligand
+\draw[bond, pmink] (3.73,-1.98) -- (4.19,-1.19);
+\draw[bond, pmink, line width=0.7pt] (3.66,-1.79) -- (4.00,-1.22);
+\draw[bond, pmink] (4.19,-1.19) -- (3.74,-0.39);
+\draw[bond, pmink] (3.74,-0.39) -- (2.83,-0.38);
+\draw[bond, pmink] (3.74,-0.39) -- (4.21,0.40);
+\draw[bond, pmink] (2.83,-0.38) -- (2.38,0.42);
+\draw[bond, pmink] (2.38,0.42) -- (1.46,0.42);
+\draw[bond, pmink] (2.38,0.42) -- (2.84,1.21);
+\draw[bond, pmink] (1.46,0.42) -- (0.99,-0.36);
+\draw[bond, pmink] (0.99,-0.36) -- (0.08,-0.36);
+\draw[bond, pmink] (0.99,-0.36) -- (1.44,-1.16);
+\draw[bond, pmink] (0.08,-0.36) -- (-0.38,0.44);
+\draw[bond, pmink] (0.08,-0.36) -- (-0.39,-1.15);
+\draw[bond, pmink] (-0.38,0.44) -- (-1.29,0.45);
+\draw[bond, pmink] (-1.29,0.45) -- (-1.74,1.25);
+\draw[bond, pmink] (-1.29,0.45) -- (-1.76,-0.34);
+\draw[bond, pmink] (-1.74,1.25) -- (-1.28,2.04);
+\draw[bond, pmink] (-1.28,2.04) -- (-1.73,2.84);
+\draw[bond, pmink] (-1.73,2.84) -- (-1.26,3.63);
+\draw[bond, pmink] (-1.26,3.63) -- (-1.71,4.42);
+\draw[bond, pmink] (-1.76,-0.34) -- (-2.67,-0.33);
+\draw[bond, pmink] (-1.76,-0.34) -- (-1.31,-1.14);
+\draw[bond, pmink] (-2.67,-0.33) -- (-3.14,-1.12);
+\draw[bond, pmink] (-3.14,-1.12) -- (-4.06,-1.11);
+\draw[bond, pmink] (-4.06,-1.11) -- (-4.52,-1.90);
+\draw[bond, pmink] (-4.52,-1.90) -- (-5.44,-1.89);
+\draw[bond, pmink] (-1.31,-1.14) -- (-0.39,-1.15);
+\draw[bond, pmink] (-0.39,-1.15) -- (0.06,-1.94);
+\draw[bond, pmink] (0.06,-1.94) -- (0.98,-1.95);
+\draw[bond, pmink] (0.98,-1.95) -- (1.44,-1.16);
+\draw[bond, pmink] (2.84,1.21) -- (3.76,1.20);
+\draw[bond, pmink] (3.76,1.20) -- (4.21,0.40);
+\draw[pmink, line width=0.6pt] (3.29,0.41) circle (0.53);
+\draw[pmink, line width=0.6pt] (0.53,-1.15) circle (0.53);
+\draw[pmink, line width=0.6pt] (-0.84,-0.35) circle (0.53);
+\node[atom, text=pmatomN] at (1.46,0.42) {N};
+\node[atom, text=pmatomO] at (-1.74,1.25) {O};
+\node[atom, text=pmatomO] at (-1.26,3.63) {O};
+\node[atom, text=pmatomO] at (-2.67,-0.33) {O};
+\node[atom, text=pmatomO] at (-4.52,-1.90) {O};
+\node[atom, text=pmatomN] at (0.06,-1.94) {N};
+\node[atom, text=pmatomN] at (1.44,-1.16) {N};
+% residues
+\node[residue, fill=pmfillHydrophobicresidue, draw=pmedge] at (r0) {VAL 702};
+\node[residue, fill=pmfillHydrophobicresidue, draw=pmedge] at (r1) {PRO 770};
+\node[residue, fill=pmfillPolarresidue, draw=pmedge] at (r2) {GLY 772};
+\node[residue, fill=pmfillHydrophobicresidue, draw=pmedge] at (r3) {MET 769};
+\node[residue, fill=pmfillPolarresidue, draw=pmedge] at (r4) {GLN 767};
+\node[residue, fill=pmfillHydrophobicresidue, draw=pmedge] at (r5) {ALA 719};
+\node[residue, fill=pmfillHydrophobicresidue, draw=pmedge] at (r6) {LEU 820};
+\node[residue, fill=pmfillHydrophobicresidue, draw=pmedge] at (r7) {LEU 768};
+\node[residue, fill=pmfillPolarresidue, draw=pmedge] at (r8) {THR 766};
+\node[residue, fill=pmfillHydrophobicresidue, draw=pmedge] at (r9) {LEU 764};
+\node[residue, fill=pmfillPositiveresidue, draw=pmedge] at (r10) {LYS 721};
+\node[residue, fill=pmfillNegativeresidue, draw=pmedge] at (r11) {GLU 738};
+\node[residue, fill=pmfillHydrophobicresidue, draw=pmedge] at (r12) {MET 742};
+\node[residue, fill=pmfillNegativeresidue, draw=pmedge] at (r13) {ASP 831};
+\node[residue, fill=pmfillHydrophobicresidue, draw=pmedge] at (r14) {LEU 694};
+\node[font=\sffamily\normalsize] at (-0.65,8.65) {Interaction map: 1m17 $\cdot$ AQ4};
+% legend
+\begin{scope}[shift={(-9.94,-9.33)}] \draw[contact, solid, pmhydrogenbonds] (0,0) -- (1.4,0); \node[right] at (1.6,0) {Hydrogen bond}; \end{scope}
+\begin{scope}[shift={(-3.74,-9.33)}] \draw[contact, solid, pmwaterbridges] (0,0) -- (1.4,0); \node[right] at (1.6,0) {Water bridge}; \end{scope}
+\begin{scope}[shift={(2.45,-9.33)}] \draw[contact, solid, pmionic] (0,0) -- (1.4,0); \node[right] at (1.6,0) {Ionic}; \end{scope}
+\begin{scope}[shift={(-9.94,-10.28)}] \draw[contact, dashed, pmpication] (0,0) -- (1.4,0); \node[right] at (1.6,0) {$\pi$--cation}; \end{scope}
+\begin{scope}[shift={(-3.74,-10.28)}] \draw[contact, dashed, pmdonorpi] (0,0) -- (1.4,0); \node[right] at (1.6,0) {Donor--$\pi$}; \end{scope}
+\begin{scope}[shift={(2.45,-10.28)}] \draw[contact, dashed, pmamidepi] (0,0) -- (1.4,0); \node[right] at (1.6,0) {Amide--$\pi$}; \end{scope}
+\begin{scope}[shift={(-9.94,-11.23)}] \draw[contact, dashed, pmalkylpi] (0,0) -- (1.4,0); \node[right] at (1.6,0) {Alkyl--$\pi$}; \end{scope}
+\begin{scope}[shift={(-3.74,-11.23)}] \draw[contact, dotted, pmhydrophobic] (0,0) -- (1.4,0); \node[right] at (1.6,0) {Hydrophobic}; \end{scope}
+\begin{scope}[shift={(2.45,-11.23)}] \node[residue, fill=pmfillHydrophobicresidue, draw=pmedge, minimum width=0.5cm] at (0.7,0) {}; \node[right] at (1.6,0) {Hydrophobic residue}; \end{scope}
+\begin{scope}[shift={(-9.94,-12.18)}] \node[residue, fill=pmfillPolarresidue, draw=pmedge, minimum width=0.5cm] at (0.7,0) {}; \node[right] at (1.6,0) {Polar residue}; \end{scope}
+\begin{scope}[shift={(-3.74,-12.18)}] \node[residue, fill=pmfillPositiveresidue, draw=pmedge, minimum width=0.5cm] at (0.7,0) {}; \node[right] at (1.6,0) {Positive residue}; \end{scope}
+\begin{scope}[shift={(2.45,-12.18)}] \node[residue, fill=pmfillNegativeresidue, draw=pmedge, minimum width=0.5cm] at (0.7,0) {}; \node[right] at (1.6,0) {Negative residue}; \end{scope}
+\end{tikzpicture}

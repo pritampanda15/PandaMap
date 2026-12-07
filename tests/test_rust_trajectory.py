@@ -416,3 +416,35 @@ def test_animated_contact_movie_gif_and_cli(tmp_path, monkeypatch):
             ligand_pdb=str(outdir / "ligand_reference.pdb"),
             output_file=str(tmp_path / "bad.avi"),
         )
+
+    # Animated trajectory_chord.html was auto-generated with embedded MD timeline
+    chord_html = outdir / "trajectory_chord.html"
+    assert chord_html.is_file()
+    html_text = chord_html.read_text(encoding="utf-8")
+    assert 'id="md-data"' in html_text and "Animate MD" in html_text
+
+    # CLI --chord-movie generates animated chord GIF
+    chord_outdir = tmp_path / "chord_movie_out"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "pandamap",
+            EXAMPLE_1M17,
+            "--traj", str(xtc_path),
+            "--ligand", "AQ4",
+            "--outdir", str(chord_outdir),
+            "--diagrams", "none",
+            "--no-timeline",
+            "--no-occupancy-map",
+            "--chord-movie",
+            "--movie-fps", "6",
+            "--movie-frames", "6",
+            "--quiet",
+        ],
+    )
+    assert main() == 0
+    chord_gif = chord_outdir / "trajectory_chord_movie.gif"
+    assert chord_gif.is_file() and chord_gif.stat().st_size > 10_000
+    with Image.open(chord_gif) as im:
+        assert im.format == "GIF" and getattr(im, "n_frames", 1) == 6

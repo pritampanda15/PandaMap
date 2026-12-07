@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 550" width="560" height="550" role="img" aria-label="PandaMap">
+  <defs>
+    <linearGradient id="ear-d" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="pocket-d" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="hex-d" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14b88a"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <radialGradient id="glow-gd" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#10b981" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-bd" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-od" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#f97316" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="face-clip-d">
+      <path d="M 280 78 C 344 78, 386 114, 405 178 C 416 216, 421 244, 408 269 C 392 298, 360 315, 326 322 C 309 326, 300 342, 280 342 C 260 342, 251 326, 234 322 C 200 315, 168 298, 152 269 C 139 244, 144 216, 155 178 C 174 114, 216 78, 280 78 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Radiating dashed molecular interaction vectors (exact 2 clean dashes each) -->
+  <g fill="none" stroke="#94a3b8" stroke-width="5.2" stroke-linecap="round" stroke-dasharray="8.5 9">
+    <line x1="160" y1="328" x2="141.6" y2="346.4"/>
+    <line x1="280" y1="372" x2="280" y2="398"/>
+    <line x1="400" y1="328" x2="418.4" y2="346.4"/>
+  </g>
+
+  <!-- Glowing molecular residue nodes -->
+  <circle cx="122" cy="364" r="36" fill="url(#glow-gd)"/>
+  <circle cx="122" cy="364" r="14" fill="#10b981"/>
+  <circle cx="280" cy="416" r="36" fill="url(#glow-bd)"/>
+  <circle cx="280" cy="416" r="14" fill="#38bdf8"/>
+  <circle cx="438" cy="364" r="36" fill="url(#glow-od)"/>
+  <circle cx="438" cy="364" r="14" fill="#f97316"/>
+
+  <!-- Ears -->
+  <circle cx="177" cy="112" r="41" fill="url(#ear-d)"/>
+  <circle cx="383" cy="112" r="41" fill="url(#ear-d)"/>
+
+  <!-- Binding-pocket jaw bowl -->
+  <path d="M 145 244 C 151 318, 206 360, 280 360 C 354 360, 409 318, 415 244 C 414 256, 412 264, 408 269 C 392 298, 360 315, 326 322 C 309 326, 300 342, 280 342 C 260 342, 251 326, 234 322 C 200 315, 168 298, 152 269 C 148 264, 146 256, 145 244 Z" fill="url(#pocket-d)"/>
+
+  <!-- Sculptural pear-shaped panda face with geometric cheek facets -->
+  <path d="M 280 78 C 344 78, 386 114, 405 178 C 416 216, 421 244, 408 269 C 392 298, 360 315, 326 322 C 309 326, 300 342, 280 342 C 260 342, 251 326, 234 322 C 200 315, 168 298, 152 269 C 139 244, 144 216, 155 178 C 174 114, 216 78, 280 78 Z" fill="#ffffff"/>
+
+  <g clip-path="url(#face-clip-d)">
+    <path d="M 140 116 C 198 118, 246 154, 260 206 C 254 234, 238 258, 224 286 L 144 254 Z" fill="#edf2f7"/>
+    <path d="M 420 116 C 362 118, 314 154, 300 206 C 306 234, 322 258, 336 286 L 416 254 Z" fill="#edf2f7"/>
+    <polygon points="142,240 180,270 162,314 136,280" fill="#dbe3ec"/>
+    <polygon points="180,270 232,262 248,328 162,314" fill="#cbd5e1"/>
+    <polygon points="418,240 380,270 398,314 424,280" fill="#dbe3ec"/>
+    <polygon points="380,270 328,262 312,328 398,314" fill="#cbd5e1"/>
+    <path d="M 224 312 L 336 312 L 322 346 L 238 346 Z" fill="#cbd5e1"/>
+    <path d="M 260 198 C 256 218, 242 238, 234 260 C 224 286, 230 308, 252 318 C 264 323, 272 320, 280 315 C 288 320, 296 323, 308 318 C 330 308, 336 286, 326 260 C 318 238, 304 218, 300 198 Z" fill="#f3f6fa"/>
+    <path d="M 262 184 C 258 216, 250 250, 248 274 C 246 296, 260 309, 280 311 C 300 309, 314 296, 312 274 C 310 250, 302 216, 298 184 Z" fill="#ffffff"/>
+  </g>
+
+  <!-- Angled sculptural eye patches -->
+  <path d="M 232 168 C 250 168, 256 189, 248 214 C 240 240, 221 258, 199 253 C 176 248, 171 224, 183 199 C 195 176, 214 168, 232 168 Z" fill="#182234"/>
+  <path d="M 328 168 C 310 168, 304 189, 312 214 C 320 240, 339 258, 361 253 C 384 248, 389 224, 377 199 C 365 176, 346 168, 328 168 Z" fill="#182234"/>
+
+  <!-- Emerald-teal aromatic benzene hexagon ligand nose anchor -->
+  <polygon points="280,264 295.6,273 295.6,291 280,300 264.4,291 264.4,273" fill="#ffffff" stroke="url(#hex-d)" stroke-width="7.8" stroke-linejoin="round"/>
+
+  <!-- Two-tone stacked wordmark -->
+  <text x="280" y="512" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-2.4"><tspan fill="#f8fafc">Panda</tspan><tspan fill="#10b981">Map</tspan></text>
+</svg>

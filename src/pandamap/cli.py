@@ -7,11 +7,24 @@ import logging
 import os
 import sys
 
-from pandamap.core import HybridProtLigMapper, list_ligands
+from pandamap.core import DIAGRAM_STYLES, EXTRA_STYLES, HybridProtLigMapper, list_ligands
 from pandamap.create_3d_view import create_pandamap_3d_viz
 from pandamap.batch import analyze_batch, expand_structure_paths
 from pandamap.colorschemes import load_color_scheme
+from pandamap.difference_diagram import draw_difference_diagram
 from pandamap.trajectory import analyze_md_trajectory
+from pandamap.interactive_network import write_network_html
+from pandamap.scene_scripts import write_chimerax_script, write_pymol_script
+from pandamap.tikz_export import write_tikz
+from pandamap.web_specs import write_plotly_html, write_vega_lite
+
+# --export format -> (writer, file suffix after the output stem)
+EXPORTS = {'network': (write_network_html, '_network.html'),
+           'vega': (write_vega_lite, '_vega.vl.json'),
+           'plotly': (write_plotly_html, '_plotly.html'),
+           'tikz': (write_tikz, '_tikz.tex'),
+           'chimerax': (write_chimerax_script, '_chimerax.cxc'),
+           'pymol': (write_pymol_script, '_pymol.pml')}
 
 
 def _make_console_safe():
@@ -91,20 +104,50 @@ def build_parser(version):
     parser.add_argument('--no-3d-cues', action='store_true',
         help='Disable depth cues in the classic diagram')
     parser.add_argument('--diagrams', '-d', nargs='+', default=None,
-        choices=['modern', 'classic', '3d', 'all', 'none'], metavar='STYLE',
+        choices=list(DIAGRAM_STYLES + EXTRA_STYLES) + ['all', 'none'],
+        metavar='STYLE',
         help="Which diagrams to draw: 'modern' (2D, residues placed next to the "
              "ligand atoms they contact), 'classic' (the original circular "
              "PandaMap diagram), '3d' (transparent residues around the ligand "
-             "with each contacting atom highlighted), 'all' or 'none'. "
-             "Default: all for one structure, modern in batch mode. Several "
-             "can be given, e.g. --diagrams modern 3d. The first is written to "
-             "--output; the others get a _classic / _3d suffix")
+             "with each contacting atom highlighted), 'chord' (circos-style chord "
+             "diagram of the contacts, with an interactive .html page), "
+             "'hydration' (the water network around the ligand), 'contour' "
+             "(MOE-style pocket contour map), 'pharmacophore' (LigandScout-style "
+             "feature map), 'rdkit' (RDKit depiction with highlighted contacts; "
+             "needs RDKit, see --smiles), 'matrix' (residue x ligand-atom bubble "
+             "matrix), 'sequence' (binding residues along the sequence), 'flow' "
+             "(alluvial ligand part -> type -> residue), 'geometry' (contact "
+             "distances against typical ranges), 'all' or 'none'. "
+             "Default: modern, classic and 3d for one structure, modern in batch "
+             "mode. Several can be given, e.g. --diagrams modern pharmacophore. The first "
+             "is written to --output; the others get a _<style> suffix")
+    parser.add_argument('--smiles', metavar='SMILES',
+        help="SMILES of the ligand for the 'rdkit' diagram: bond orders are taken "
+             "from it instead of being perceived from the 3D structure")
+    parser.add_argument('--export', '-e', nargs='+', choices=list(EXPORTS), metavar='FORMAT',
+        help="Also write the contacts in other formats: 'network' (interactive network "
+             "page, offline HTML: drag residues, hover, filter, download SVG/PNG), 'vega' "
+             "(Vega-Lite spec .vl.json + page), 'plotly' (Plotly figure .json + page), "
+             "'tikz' (editable TikZ picture for LaTeX), 'chimerax' (.cxc scene script) "
+             "and 'pymol' (.pml scene script); the scripts save a ray-traced PNG when "
+             "run. Files are named <output>_<format>.<ext>")
     parser.add_argument('--color-scheme', '-c', default=None, metavar='SCHEME',
         help="Colours of the diagrams: default, colorblind, monochrome, "
              "dark, publication, or a JSON file of colours")
+    parser.add_argument('--compare', metavar='FILE',
+        help='Also draw a difference diagram against a second complex in the same '
+             'frame (mutant, other pose, MD frame): contacts in both, only in this '
+             'structure, only in FILE. Written to <name>_vs_<other>_difference.<ext>')
     parser.add_argument('--show-nearby', action='store_true',
         help='Also show binding-site residues without a specific interaction '
              '(modern diagram)')
+    parser.add_argument('--plddt', action='store_true',
+        help='Overlay AlphaFold 3 / Boltz / Chai-1 pLDDT confidence (from '
+             'structure B-factors) onto the modern 2D diagram and JSON export')
+    parser.add_argument('--confidence', metavar='PATH', default=None,
+        help='Overlay pLDDT, interface PAE, ipTM & pTM from an AlphaFold 3 '
+             'full_data_*.json, Boltz .npz/JSON/directory, Chai-1 scores .npz, '
+             'or generic PAE JSON/NPZ onto the modern 2D diagram and JSON export')
     parser.add_argument('--score', '--deltaG', dest='deltaG', action='store_true',
         help='Print the empirical interaction score and its breakdown. It is on a '
              'kcal/mol scale but is not calibrated against measured affinities '
@@ -121,6 +164,17 @@ def build_parser(version):
         metavar='FILE',
         help='Draw the five-panel summary figure, built around the 2D interaction '
              'map (.png, .pdf or .svg)')
+    parser.add_argument('--pub-figure', nargs='?', const=True, default=False,
+        metavar='FILE',
+        help='Draw a journal-ready 4-panel PandaMap Publication Plate (2D map '
+             'with pocket contour, 3D contacts, distance validation, and '
+             'B-factor/pLDDT/Vina diagnostics) plus a manuscript caption')
+    parser.add_argument('--journal', default='nature',
+        choices=['nature', 'jmc', 'acs', 'science', 'cell'],
+        help='Journal column-width preset for --pub-figure (default: nature)')
+    parser.add_argument('--pocket-contour', action='store_true',
+        help='Draw the smooth binding-pocket pharmacophore contour envelope on '
+             'the modern 2D diagram')
     parser.add_argument('--strict-hbond-geometry', action='store_true',
         dest='strict_hbond_geometry',
         help='Also apply the heavy-atom angular proxy when the structure has '
@@ -137,8 +191,9 @@ def build_parser(version):
 
     # MD trajectory / docking ensemble options (Rust engine)
     parser.add_argument('--traj', '-x', metavar='FILE',
-        help='MD trajectory file (.xtc) to analyse with the input structure as '
-             'topology using PandaMap\'s parallel Rust spatial-hash engine')
+        help='MD trajectory file (GROMACS .xtc, AMBER NetCDF .nc/.ncdf/.ncrst, '
+             'or AMBER .mdcrd/.rst7) analysed with the input structure (PDB, '
+             'GRO, AMBER PRMTOP/PARM7, or PDBQT) via PandaMap\'s parallel Rust engine')
     parser.add_argument('--every', metavar='INTERVAL',
         help='Generate full PandaMap interaction maps at this simulation time '
              'interval, e.g. 1ns, 10ns, 500ps (requires --traj or --dt-ps)')
@@ -159,16 +214,22 @@ def build_parser(version):
         help='Skip drawing trajectory_timeline.png in trajectory mode')
     parser.add_argument('--min-occupancy', type=float, default=10.0, metavar='PCT',
         help='Minimum contact occupancy (%%) shown on trajectory_occupancy_map.png '
-             '(default: 10.0)')
+             'and trajectory_chord.png (default: 10.0)')
     parser.add_argument('--no-occupancy-map', action='store_true',
         help='Skip drawing the 2D trajectory_occupancy_map.png summary diagram')
+    parser.add_argument('--no-chord', action='store_true',
+        help='Skip drawing trajectory_chord.png/.html (animated occupancy chord diagram)')
     parser.add_argument('--movie', nargs='?', const=True, default=False, metavar='FILE',
         help='Render an animated 2D contact movie (.gif or .mp4; default: '
              '<outdir>/trajectory_movie.gif)')
+    parser.add_argument('--chord-movie', nargs='?', const=True, default=False, metavar='FILE',
+        help='Render an animated MD chord movie (.gif or .mp4; default: '
+             '<outdir>/trajectory_chord_movie.gif)')
     parser.add_argument('--movie-fps', type=int, default=8, metavar='FPS',
-        help='Frames per second for --movie (default: 8)')
+        help='Frames per second for --movie and --chord-movie (default: 8)')
     parser.add_argument('--movie-frames', type=int, default=80, metavar='N',
-        help='Maximum frames sampled across the trajectory for --movie (default: 80)')
+        help='Maximum frames sampled across the trajectory for --movie and '
+             '--chord-movie (default: 80)')
     return parser
 
 
@@ -178,7 +239,9 @@ def _selected_diagrams(choice, default):
     if 'none' in choice:
         return []
     if 'all' in choice:
-        return ['modern', 'classic', '3d']
+        import importlib.util
+        has_rdkit = importlib.util.find_spec('rdkit') is not None
+        return [s for s in DIAGRAM_STYLES + EXTRA_STYLES if s != 'rdkit' or has_rdkit]
     return list(dict.fromkeys(choice))
 
 
@@ -217,8 +280,10 @@ def _run_trajectory(args, topology_file, say):
         write_fingerprints=not args.no_fingerprints,
         write_timeline=not args.no_timeline,
         write_occupancy_map=not args.no_occupancy_map,
+        write_chord=not args.no_chord,
         min_occupancy=args.min_occupancy,
         movie=args.movie,
+        chord_movie=args.chord_movie,
         movie_fps=args.movie_fps,
         movie_frames=args.movie_frames,
         threads=args.threads,
@@ -235,8 +300,14 @@ def _run_trajectory(args, topology_file, say):
         say(f"  Timeline figure:  {result['timeline_png']}")
     if result.get('occupancy_map_png'):
         say(f"  Occupancy map:    {result['occupancy_map_png']}")
+    if result.get('chord_png'):
+        say(f"  Chord diagram:    {result['chord_png']}")
+    if result.get('chord_html'):
+        say(f"  Animated chord:   {result['chord_html']}")
     if result.get('movie_file'):
         say(f"  Contact movie:    {result['movie_file']}")
+    if result.get('chord_movie_file'):
+        say(f"  Chord movie:      {result['chord_movie_file']}")
     if result['snapshots']:
         ok = sum(1 for s in result['snapshots'] if s.get('status') == 'ok')
         say(f"  Snapshots:        {ok}/{len(result['snapshots'])} rendered under "
@@ -246,12 +317,13 @@ def _run_trajectory(args, topology_file, say):
 
 def _run_batch(args, files, say):
     outdir = args.outdir or 'pandamap_batch'
+    confidence = args.confidence if args.confidence else (True if args.plddt else None)
     result = analyze_batch(
         files, output_dir=outdir, ligand_resname=args.ligand,
         ligand_chain=args.chain, ligand_resnum=args.resnum,
         diagrams=_selected_diagrams(args.diagrams, ['modern']),
         report=args.report, plots=bool(args.plots), json_export=bool(args.json),
-        dpi=args.dpi, color_scheme=args.color_scheme,
+        dpi=args.dpi, color_scheme=args.color_scheme, confidence=confidence,
         strict_halogens=args.strict_halogens,
         strict_hbond_geometry=args.strict_hbond_geometry,
         water_angle_check=args.water_angle_check)
@@ -289,6 +361,7 @@ def _run_single(args, structure_file, say):
     report_file = args.report_file or f"{base}_interactions_report.txt"
     out_stem = os.path.splitext(output_file)[0]
 
+    confidence = args.confidence if args.confidence else (True if args.plddt else None)
     mapper = HybridProtLigMapper(structure_file, ligand_resname=args.ligand,
                                  ligand_chain=args.chain,
                                  ligand_resnum=args.resnum,
@@ -304,13 +377,35 @@ def _run_single(args, structure_file, say):
         show_3d_cues=not args.no_3d_cues,
         diagrams=diagrams,
         show_nearby_residues=args.show_nearby,
-        color_scheme=args.color_scheme
+        color_scheme=args.color_scheme,
+        confidence=confidence,
+        show_pocket_contour=args.pocket_contour,
+        smiles=args.smiles
     )
+
+    if args.compare:
+        other = HybridProtLigMapper(args.compare, ligand_resname=args.ligand,
+                                    ligand_chain=args.chain, ligand_resnum=args.resnum,
+                                    strict_halogens=args.strict_halogens,
+                                    strict_hbond_geometry=args.strict_hbond_geometry,
+                                    water_angle_check=args.water_angle_check)
+        other.detect_interactions()
+        other_stem = os.path.splitext(os.path.basename(args.compare))[0]
+        diff_ext = os.path.splitext(output_file)[1] or '.png'
+        mapper.diagram_files['difference'] = draw_difference_diagram(
+            mapper, other, output_file=f"{base}_vs_{other_stem}_difference{diff_ext}",
+            labels=(stem, other_stem), dpi=args.dpi, title=args.title,
+            theme=load_color_scheme(args.color_scheme))
+
+    theme = load_color_scheme(args.color_scheme)
+    for fmt in dict.fromkeys(args.export or ()):
+        write, suffix = EXPORTS[fmt]
+        mapper.diagram_files[fmt] = write(mapper, f"{out_stem}{suffix}", theme=theme)
 
     if mapper.diagram_files:
         say("Analysis complete. Diagrams saved:")
         for style, path in mapper.diagram_files.items():
-            say(f"  {style:<8}{path}")
+            say(f"  {style:<15}{path}")
     else:
         say("Analysis complete (no diagrams requested).")
 
@@ -337,6 +432,18 @@ def _run_single(args, structure_file, say):
         mapper.generate_interaction_plots(
             args.plots if isinstance(args.plots, str) else f"{out_stem}_report.png",
             dpi=args.dpi)
+    if args.pub_figure:
+        pub = mapper.generate_publication_figure(
+            args.pub_figure if isinstance(args.pub_figure, str) else f"{out_stem}_pub_{args.journal}.png",
+            journal=args.journal,
+            dpi=args.dpi,
+            title=args.title,
+            color_scheme=args.color_scheme,
+            confidence=mapper.confidence_data,
+        )
+        say(f"Publication plate ({args.journal}) saved to: {pub['image_path']}")
+        if pub.get('caption_path'):
+            say(f"Figure caption saved to: {pub['caption_path']}")
 
     if args.report:
         if os.path.exists(report_file):
@@ -371,6 +478,8 @@ def main():
     checker = check_for_updates_in_background()
 
     missing = [p for p in args.structures if not os.path.exists(p)]
+    if args.compare and not os.path.exists(args.compare):
+        missing.append(args.compare)
     if missing:
         print(f"Error: File not found: {', '.join(missing)}")
         return 1
@@ -384,11 +493,18 @@ def main():
                   + ", ".join(args.structures))
             return 1
         is_traj = bool(
-            args.traj or args.every is not None or args.stride is not None or args.movie
+            args.traj or args.every is not None or args.stride is not None
+            or args.movie or args.chord_movie
         )
+        if args.compare and (batch or is_traj):
+            print("Error: --compare works on a single structure file.")
+            return 1
+        if args.export and (batch or is_traj):
+            print("Error: --export works on a single structure file.")
+            return 1
         if is_traj:
             if len(args.structures) != 1 or os.path.isdir(args.structures[0]):
-                print("Error: Trajectory mode expects a single topology file (PDB, GRO or PDBQT).")
+                print("Error: Trajectory mode expects a single topology file (PDB, GRO, PRMTOP/PARM7, or PDBQT).")
                 return 1
             code = _run_trajectory(args, args.structures[0], say)
         elif batch and args.list_ligands:

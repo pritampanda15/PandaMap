@@ -100,22 +100,23 @@ def _spread_angles(preferred, min_gap):
     return order, angles
 
 
-def _box_edge(centre, target, pad=0.08):
+def _box_edge(centre, target, pad=0.08, box_w=_BOX_W, box_h=_BOX_H):
     """Point where the segment centre->target leaves the residue box."""
     d = np.asarray(target, dtype=float) - centre
     norm = np.linalg.norm(d)
     if norm == 0:
         return np.array(centre, dtype=float)
     d /= norm
-    tx = (_BOX_W / 2 + pad) / abs(d[0]) if abs(d[0]) > 1e-9 else float('inf')
-    ty = (_BOX_H / 2 + pad) / abs(d[1]) if abs(d[1]) > 1e-9 else float('inf')
+    tx = (box_w / 2 + pad) / abs(d[0]) if abs(d[0]) > 1e-9 else float('inf')
+    ty = (box_h / 2 + pad) / abs(d[1]) if abs(d[1]) > 1e-9 else float('inf')
     return centre + d * min(tx, ty)
 
 
 def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.png',
                              figsize=(11, 11.6), dpi=300, title=None,
                              show_distances=True, show_nearby_residues=False,
-                             ax=None, theme=None):
+                             ax=None, theme=None, confidence=None,
+                             show_pocket_contour=False):
     """
     Draw the 2D protein-ligand interaction diagram for an analysed mapper.
 
@@ -132,6 +133,13 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
     show_nearby_residues : bool
         Also show binding-site residues that have no specific interaction
         (drawn with a dashed outline and no line).
+    confidence : bool, str, or dict, optional
+        Overlay AlphaFold 3 / Boltz / Chai-1 confidence metrics (pLDDT & PAE)
+        onto the 2D diagram:
+        - ``True``: read per-atom/per-residue pLDDT from structure B-factors.
+        - ``str``: path to an AF3 JSON, Boltz NPZ/JSON/dir, Chai-1 scores NPZ,
+          or generic PAE JSON/NPZ.
+        - ``dict``: pre-loaded confidence dict from ``load_confidence_data()``.
 
     ax, theme :
         For embedding the diagram in a larger figure: draw on ``ax`` instead
@@ -146,6 +154,13 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
 
     Returns the path written.
     """
+    conf = None
+    if confidence is not None and confidence is not False:
+        from .confidence import load_confidence_data, pae_colour, plddt_style, PLDDT_BANDS
+        conf = load_confidence_data(mapper, None if confidence is True else confidence)
+    has_pae = bool(conf and conf.get('has_pae'))
+    box_w = 3.10 if has_pae else (2.52 if conf else _BOX_W)
+    box_h = 1.16 if conf else _BOX_H
     # ---- ligand layout ---------------------------------------------------
     all_atoms = list(mapper.ligand_atoms)
     heavy = [a for a in all_atoms if _element(a) != 'H'] or all_atoms
@@ -241,9 +256,10 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
 
     # ---- place residues on a ring, near the atoms they touch --------------
     n = len(everyone)
-    radius = max(_R_RESIDUES, n * (_BOX_W + 0.45) / (2 * math.pi))
-    limit = radius + 1.7
-    font = (_R_RESIDUES + 1.7) / limit            # keep text in step with the boxes
+    min_ring = (_R_RESIDUES + 0.9) if has_pae else ((_R_RESIDUES + 0.5) if conf else _R_RESIDUES)
+    radius = max(min_ring, n * (box_w + 0.65) / (2 * math.pi))
+    limit = radius + (2.2 if conf else 1.7)
+    font = (min_ring + (2.2 if conf else 1.7)) / limit  # keep text in step with the boxes
     theme = dict(theme or {})
     font *= theme.get('scale', 1.0)
     fs = lambda size: max(theme.get('min_font', 0), size * font)
@@ -251,12 +267,14 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
     ink = theme.get('ink', '#343a40')
     atom_colours = {**ATOM_COLOURS, **theme.get('atom_colours', {})}
     paper = theme.get('paper', 'white')
+    is_dark = paper.lower() in ('#16181b', '#111111', '#000000', 'black')
     fills = theme.get('residue_fills', {})
 
     def colour_of(itype):
         default = INTERACTION_STYLE.get(itype, (itype, '#495057', '-', '?'))[1]
         return (theme.get('colours') or {}).get(itype, default)
-    order, angles = _spread_angles(preferred, math.radians(18))
+    min_gap = max(math.radians(18), (box_w + 0.55) / radius) if conf else math.radians(18)
+    order, angles = _spread_angles(preferred, min_gap)
     centre = {everyone[i]: np.array([math.cos(a), math.sin(a)]) * radius
               for i, a in zip(order, angles)}
 
@@ -288,7 +306,91 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
     ax.set_aspect('equal')
     ax.axis('off')
 
+    # ---- optional smooth binding-pocket pharmacophore contour --------------
+    if show_pocket_contour and len(pts) >= 2 and residues:
+        _CONTOUR_COLOURS = {
+            'Hydrophobic residue': '#74B816',
+            'Polar residue': '#228BE6',
+            'Positive residue': '#7048E8',
+            'Negative residue': '#FA5252',
+            'Other residue': '#868E96',
+        }
+        n_ang = 180
+        thetas = np.linspace(0.0, 2.0 * math.pi, n_ang, endpoint=False)
+        dirs = np.column_stack([np.cos(thetas), np.sin(thetas)])
+        # Smooth silhouette radius hugging ligand heavy atoms
+        proj = dirs @ pts.T  # (n_ang, n_atoms)
+        raw_r = np.maximum(1.35, proj.max(axis=1)) + 1.05
+        # Circular Gaussian smoothing (~26 deg window) for an organic pocket contour
+        ang_diff = np.angle(np.exp(1j * (thetas[:, None] - thetas[None, :])))
+        kern = np.exp(-0.5 * (ang_diff / math.radians(24.0)) ** 2)
+        kern /= kern.sum(axis=1, keepdims=True)
+        smooth_r = np.minimum(radius - box_w * 0.65, kern @ raw_r)
+        cx = smooth_r * np.cos(thetas)
+        cy = smooth_r * np.sin(thetas)
+
+        # Map each angular sample to its nearest contacting residue (open gap on solvent side)
+        res_info = []
+        for rkey in residues:
+            rc = centre[rkey]
+            rang = math.atan2(rc[1], rc[0])
+            cls_lbl, _ = _RESIDUE_CLASS.get(rkey[0], _OTHER_RESIDUE)
+            col = _CONTOUR_COLOURS.get(cls_lbl, '#868E96')
+            if conf is not None:
+                rp = (conf.get('residue_plddt') or {}).get(rkey)
+                if rp is not None:
+                    col = plddt_style(rp, dark=is_dark)['edge']
+            is_solv = (
+                mapper.is_residue_solvent_accessible((rkey[2], rkey[0], rkey[1]))
+                if hasattr(mapper, 'is_residue_solvent_accessible')
+                else (rkey[0], rkey[1]) in set(getattr(mapper, 'solvent_accessible', ()) or ())
+            )
+            res_info.append((rang, col, is_solv))
+
+        seg_cols = []
+        for th in thetas:
+            best_d = 999.0
+            best_col = None
+            best_solv = False
+            for rang, col, is_solv in res_info:
+                d = abs(math.atan2(math.sin(th - rang), math.cos(th - rang)))
+                if d < best_d:
+                    best_d, best_col, best_solv = d, col, is_solv
+            if best_d <= math.radians(26.0):
+                seg_cols.append((best_col, best_solv))
+            else:
+                seg_cols.append((None, True))
+
+        for k in range(n_ang):
+            kn = (k + 1) % n_ang
+            col, is_solv = seg_cols[k]
+            if col is None:
+                # Open solvent-facing channel: subtle cyan dashed guide
+                ax.plot([cx[k], cx[kn]], [cy[k], cy[kn]],
+                        color='#4DBBD5', ls=(0, (2, 3)), lw=0.9 * font,
+                        alpha=0.40, zorder=1.3)
+            else:
+                ax.plot([cx[k], cx[kn]], [cy[k], cy[kn]],
+                        color=col, lw=4.8 * font, alpha=0.18 if not is_solv else 0.11,
+                        solid_capstyle='round', zorder=1.2)
+                ax.plot([cx[k], cx[kn]], [cy[k], cy[kn]],
+                        color=col, ls='--' if is_solv else '-',
+                        lw=1.25 * font, alpha=0.62 if not is_solv else 0.48,
+                        solid_capstyle='round', zorder=1.4)
+
     # ---- ligand ------------------------------------------------------------
+    if conf is not None:
+        lig_plddts = conf.get('ligand_atom_plddt') or {}
+        halo_r = 0.34 * min(1.0, max(0.75, unit))
+        for i, atom in enumerate(heavy):
+            sc = lig_plddts.get(id(atom))
+            if sc is not None:
+                st = plddt_style(sc, dark=is_dark)
+                ax.add_patch(Circle(
+                    pts[i], halo_r, fc=st['halo'], ec=st['edge'],
+                    lw=0.85 * font, alpha=0.42, zorder=2.4,
+                ))
+
     ring_centres = [pts[ring].mean(axis=0) for ring in layout['rings']]
     for i, j in bonds:
         ax.plot([pts[i][0], pts[j][0]], [pts[i][1], pts[j][1]], color=ink,
@@ -318,7 +420,8 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
             ax.text(pts[i][0], pts[i][1], element.capitalize(), ha='center', va='center',
                     fontsize=fs(13), fontweight='bold', zorder=5,
                     color=atom_colours.get(element, ink),
-                    bbox=dict(boxstyle='circle,pad=0.12', fc=paper, ec='none'))
+                    bbox=dict(boxstyle='circle,pad=0.12', fc=paper, ec='none',
+                              alpha=0.82 if conf is not None else 1.0))
 
     for symbol, xy in partners.values():
         ax.text(xy[0], xy[1], symbol, ha='center', va='center', fontsize=fs(11),
@@ -334,27 +437,61 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
     for key in everyone:
         resname, resnum, chain = key
         c = centre[key]
-        label, fill = _RESIDUE_CLASS.get(resname, _OTHER_RESIDUE)
-        fill = fills.get(label, fill)
-        if (label, fill) not in used_classes:
-            used_classes.append((label, fill))
-        if hasattr(mapper, 'is_residue_solvent_accessible'):
-            accessible = mapper.is_residue_solvent_accessible((chain, resname, resnum))
+        res_plddt = (conf.get('residue_plddt') or {}).get(key) if conf else None
+        res_pae = (conf.get('residue_pae') or {}).get(key) if conf else None
+
+        if conf is not None and res_plddt is not None:
+            st = plddt_style(res_plddt, dark=is_dark)
+            box_fc = st['fill']
+            box_ec = st['edge']
+            box_lw = 2.2 * font
         else:
-            accessible = (resname, resnum) in solvent
-        any_solvent = any_solvent or accessible
+            label, fill = _RESIDUE_CLASS.get(resname, _OTHER_RESIDUE)
+            fill = fills.get(label, fill)
+            if (label, fill) not in used_classes:
+                used_classes.append((label, fill))
+            if hasattr(mapper, 'is_residue_solvent_accessible'):
+                accessible = mapper.is_residue_solvent_accessible((chain, resname, resnum))
+            else:
+                accessible = (resname, resnum) in solvent
+            any_solvent = any_solvent or accessible
+            box_fc = theme.get('box_fill', fill)
+            box_ec = (theme.get('solvent_edge', _SOLVENT_EDGE) if accessible
+                      else theme.get('box_edge', '#495057'))
+            box_lw = (3.2 if accessible else 1.3) * font
+
         ax.add_patch(FancyBboxPatch(
-            (c[0] - _BOX_W / 2, c[1] - _BOX_H / 2), _BOX_W, _BOX_H,
+            (c[0] - box_w / 2, c[1] - box_h / 2), box_w, box_h,
             boxstyle='round,pad=0.02,rounding_size=0.22', zorder=6,
-            fc=theme.get('box_fill', fill),
-            ec=theme.get('solvent_edge', _SOLVENT_EDGE) if accessible
-            else theme.get('box_edge', '#495057'),
-            lw=(3.2 if accessible else 1.3) * font,
+            fc=box_fc, ec=box_ec, lw=box_lw,
             ls='-' if key in contacts else (0, (3, 2))))
         text = f"{resname} {resnum}" + (f" {chain}" if multi_chain else "")
-        ax.text(c[0], c[1], text, ha='center', va='center',
-                fontsize=fs(10.8 if multi_chain else 12.5),
-                fontweight=weight, color=theme.get('ink', '#212529'), zorder=7)
+
+        if conf is not None and (res_plddt is not None or res_pae is not None):
+            ax.text(c[0], c[1] + box_h * 0.17, text, ha='center', va='center',
+                    fontsize=fs(10.4 if multi_chain else 11.4),
+                    fontweight=weight, color=theme.get('ink', '#212529'), zorder=7)
+            if res_plddt is not None and res_pae is not None:
+                sub_txt = (
+                    f"{res_plddt:.0f} · {res_pae:.1f} Å"
+                    if font < 0.65 else f"pLDDT {res_plddt:.0f} · PAE {res_pae:.1f} Å"
+                )
+                sub_col = pae_colour(res_pae, dark=is_dark)
+                sub_fs = fs(7.6 if font < 0.65 else 6.8)
+            elif res_plddt is not None:
+                sub_txt = f"pLDDT {res_plddt:.0f}"
+                sub_col = plddt_style(res_plddt, dark=is_dark)['text']
+                sub_fs = fs(8.6)
+            else:
+                sub_txt = f"PAE {res_pae:.1f} Å"
+                sub_col = pae_colour(res_pae, dark=is_dark)
+                sub_fs = fs(8.4)
+            ax.text(c[0], c[1] - box_h * 0.24, sub_txt, ha='center', va='center',
+                    fontsize=sub_fs, fontweight='bold', color=sub_col, zorder=7)
+        else:
+            ax.text(c[0], c[1], text, ha='center', va='center',
+                    fontsize=fs(10.8 if multi_chain else 12.5),
+                    fontweight=weight, color=theme.get('ink', '#212529'), zorder=7)
 
         groups = sorted(contacts.get(key, {}).items(),
                         key=lambda kv: min(_PRIORITY.get(t, 99) for t, _ in kv[1]))
@@ -362,10 +499,15 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
         # its lines, so they never sit on top of each other
         n_badges = sum(len({t for t, _ in members}) for _, members in groups)
         shortest = min((np.linalg.norm(np.asarray(targets[t]) - c) for t, _ in groups),
-                       default=0.0) - _BOX_W / 2
+                       default=0.0) - box_w / 2
         step = min(theme.get('badge_step', 0.62), max(0.0, shortest - 1.2) / max(1, n_badges))
         first = theme.get('badge_start', 0.55)
         slot = 0
+        # Modulate interaction line opacity subtly by interface PAE when present
+        line_alpha = 0.90
+        if res_pae is not None:
+            line_alpha = 0.96 if res_pae < 5.0 else (0.72 if res_pae <= 10.0 else 0.46)
+
         for g, (tkey, members) in enumerate(groups):
             by_type = defaultdict(list)
             for itype, contact in members:
@@ -377,7 +519,7 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
             colour = colour_of(types[0])
 
             end = np.asarray(targets[tkey], dtype=float)
-            start = _box_edge(c, end)
+            start = _box_edge(c, end, box_w=box_w, box_h=box_h)
             direction = end - start
             length = np.linalg.norm(direction)
             if length < 1e-6:
@@ -389,9 +531,9 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
             end = end - direction * {'atom': 0.30, 'partner': 0.42}.get(tkey[0], 0.0)
             length = np.linalg.norm(end - start)
             ax.plot([start[0], end[0]], [start[1], end[1]], color=colour, ls=linestyle,
-                    lw=(2.0 if linestyle == '-' else 1.6) * font, alpha=0.9, zorder=2)
+                    lw=(2.0 if linestyle == '-' else 1.6) * font, alpha=line_alpha, zorder=2)
             if tkey[0] == 'ring':
-                ax.plot(end[0], end[1], 'o', ms=5 * font, color=colour, zorder=4)
+                ax.plot(end[0], end[1], 'o', ms=5 * font, color=colour, alpha=line_alpha, zorder=4)
 
             for itype in types:
                 badge = INTERACTION_STYLE.get(itype, (itype, '#495057', '-', '?'))[3]
@@ -426,13 +568,29 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
     handles = [Line2D([0], [0], color=colour_of(t), ls=INTERACTION_STYLE[t][2],
                       lw=2, label=INTERACTION_STYLE[t][0])
                for t in INTERACTION_STYLE if t in used_types]
-    for label, fill in used_classes:
-        handles.append(Line2D([0], [0], marker='s', ls='', ms=13, mfc=fill,
-                              mec=box_edge, label=label))
-    if any_solvent:
-        handles.append(Line2D([0], [0], marker='s', ls='', ms=13, mfc=paper,
-                              mec=theme.get('solvent_edge', _SOLVENT_EDGE), mew=3,
-                              label='Solvent accessible'))
+    if conf is not None:
+        for _, blabel, bhalo, bedge, lfill, dfill, _, _ in PLDDT_BANDS:
+            handles.append(Line2D([0], [0], marker='s', ls='', ms=12,
+                                  mfc=dfill if is_dark else lfill,
+                                  mec=bedge, mew=2.0, label=blabel))
+        handles.append(Line2D([0], [0], marker='o', ls='', ms=11,
+                              mfc='#65CBF3', mec='#0053D6', mew=1.2, alpha=0.65,
+                              label='Ligand atom halo = pLDDT'))
+        if has_pae:
+            handles.append(Line2D([0], [0], color=pae_colour(2.0, dark=is_dark), lw=2.2,
+                                  label='PAE <5 Å (high)'))
+            handles.append(Line2D([0], [0], color=pae_colour(7.5, dark=is_dark), lw=2.0, alpha=0.75,
+                                  label='PAE 5–10 Å (mod.)'))
+            handles.append(Line2D([0], [0], color=pae_colour(14.0, dark=is_dark), lw=1.8, alpha=0.50,
+                                  label='PAE >10 Å (low)'))
+    else:
+        for label, fill in used_classes:
+            handles.append(Line2D([0], [0], marker='s', ls='', ms=13, mfc=fill,
+                                  mec=box_edge, label=label))
+        if any_solvent:
+            handles.append(Line2D([0], [0], marker='s', ls='', ms=13, mfc=paper,
+                                  mec=theme.get('solvent_edge', _SOLVENT_EDGE), mew=3,
+                                  label='Solvent accessible'))
     if nearby:
         handles.append(Line2D([0], [0], marker='s', ls='', ms=13, mfc=paper,
                               mec=box_edge, label='Nearby, no specific contact'))
@@ -443,13 +601,35 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
         base = os.path.splitext(os.path.basename(str(mapper.structure_file)))[0]
         ligand = getattr(mapper.ligand_residue, 'resname', '').strip()
         title = f"Protein–ligand interactions: {base}" + (f" · {ligand}" if ligand else "")
-    ax.set_title(title, fontsize=17, pad=6, color=theme.get('ink', 'black'))
-    rows = math.ceil(len(handles) / 4) if handles else 0
+    ax.set_title(title, fontsize=16.5 if conf else 17,
+                 fontweight='bold' if conf else 'normal',
+                 pad=22 if conf else 6, color=theme.get('ink', 'black'))
+
+    if conf is not None:
+        sub_parts = [conf.get('source') or 'Model confidence']
+        if conf.get('mean_ligand_plddt') is not None:
+            sub_parts.append(f"Ligand pLDDT {conf['mean_ligand_plddt']:.1f}")
+        if conf.get('mean_pocket_plddt') is not None:
+            sub_parts.append(f"Pocket pLDDT {conf['mean_pocket_plddt']:.1f}")
+        if conf.get('mean_interface_pae') is not None:
+            sub_parts.append(f"Interface PAE {conf['mean_interface_pae']:.1f} Å")
+        if conf.get('iptm') is not None:
+            sub_parts.append(f"ipTM {conf['iptm']:.2f}")
+        if conf.get('ptm') is not None:
+            sub_parts.append(f"pTM {conf['ptm']:.2f}")
+        ax.text(0.5, 1.008, "  ·  ".join(sub_parts), transform=ax.transAxes,
+                ha='center', va='bottom', fontsize=10.2,
+                color='#9aa5b1' if is_dark else '#495057')
+
+    ncol = 4
+    rows = math.ceil(len(handles) / ncol) if handles else 0
     if handles:
-        fig.legend(handles=handles, loc='lower center', ncol=4, frameon=False,
-                   fontsize=11, bbox_to_anchor=(0.5, 0.005), handlelength=2.6,
-                   columnspacing=1.6, labelcolor=theme.get('ink', 'black'))
-    fig.subplots_adjust(left=0.01, right=0.99, top=0.95, bottom=0.03 + 0.024 * rows)
+        fig.legend(handles=handles, loc='lower center', ncol=ncol, frameon=False,
+                   fontsize=10.2 if conf else 11, bbox_to_anchor=(0.5, 0.006),
+                   handlelength=2.4, columnspacing=1.4,
+                   labelcolor=theme.get('ink', 'black'))
+    top_margin = 0.92 if conf else 0.95
+    fig.subplots_adjust(left=0.01, right=0.99, top=top_margin, bottom=0.035 + 0.025 * rows)
     fig.savefig(output_file, dpi=dpi, facecolor=paper)
     plt.close(fig)
 

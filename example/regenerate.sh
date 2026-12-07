@@ -40,6 +40,32 @@ for scheme in default colorblind monochrome dark publication; do
     --output "example/color_schemes/1m17_$scheme.png" --dpi 150 --quiet
 done
 
+# Chord diagram, hydration network map and difference diagram
+rm -rf example/new_diagrams; mkdir -p example/new_diagrams
+pandamap example/1m17.pdb --ligand AQ4 --diagrams chord \
+  --output example/new_diagrams/1m17_chord.png --dpi 150 --quiet
+pandamap example/1els.pdb --ligand PAH --diagrams hydration \
+  --output example/new_diagrams/1els_hydration.png --dpi 150 --quiet
+pandamap example/water_bridge/complex_rism_waters.pdb --ligand UNK --diagrams hydration \
+  --output example/new_diagrams/complex_rism_waters_hydration.png --dpi 150 --quiet
+# the RISM complex with and without its waters: which contacts need them?
+tmp=$(mktemp -d)
+cp example/water_bridge/complex_rism_waters.pdb "$tmp/with_waters.pdb"
+grep -v ' HOH ' example/water_bridge/complex_rism_waters.pdb > "$tmp/no_waters.pdb"
+pandamap "$tmp/with_waters.pdb" --ligand UNK --diagrams none --compare "$tmp/no_waters.pdb" \
+  --outdir example/new_diagrams --dpi 150 --quiet
+rm -rf "$tmp"
+# Seven more views of the same contacts (rdkit needs RDKit; the SMILES fixes its bond orders)
+ERLOTINIB='COCCOc1cc2ncnc(Nc3cccc(C#C)c3)c2cc1OCCOC'
+for style in contour pharmacophore rdkit matrix sequence flow geometry; do
+  pandamap example/1m17.pdb --ligand AQ4 --diagrams "$style" --smiles "$ERLOTINIB" \
+    --output "example/new_diagrams/1m17_$style.png" --dpi 150 --quiet
+  cp "example/new_diagrams/1m17_$style.png" "docs/images/${style}_1m17.png"
+done
+# Interactive network page and TikZ picture (the scene scripts hold absolute paths, so not kept here)
+pandamap example/1m17.pdb --ligand AQ4 --diagrams none --export network tikz \
+  --output example/new_diagrams/1m17.png --quiet
+
 # Real MD trajectory example (Rust spatial-hash + XTC engine, snapshots every 10 ns)
 if [ -f example/step5_input.gro ] && [ -f example/step7_1.xtc ]; then
   pandamap example/step5_input.gro --traj example/step7_1.xtc \

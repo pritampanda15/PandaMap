@@ -50,6 +50,15 @@ HBOND_DON_ANGLE_MIN = 100.0
 # The 2D/3D diagrams PandaMap can draw; run_analysis() writes all of them
 # unless told otherwise.
 DIAGRAM_STYLES = ('modern', 'classic', '3d')
+EXTRA_STYLES = ('chord', 'hydration', 'contour', 'pharmacophore', 'rdkit', 'matrix',
+                'sequence', 'flow', 'geometry')            # drawn only when asked for
+_EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
+               'pharmacophore': ('ligand_maps', 'draw_pharmacophore_map'),
+               'rdkit': ('rdkit_view', 'draw_rdkit_depiction'),
+               'matrix': ('contact_plots', 'draw_contact_matrix'),
+               'sequence': ('contact_plots', 'draw_sequence_track'),
+               'flow': ('contact_plots', 'draw_contact_flow'),
+               'geometry': ('contact_plots', 'draw_geometry_check')}
 _DIAGRAM_SUFFIX = {'modern': '_modern', 'classic': '_classic', '3d': '_3d'}
 
 # Water bridges: both hydrogen bonds within this distance window (Angstrom) and
@@ -431,6 +440,14 @@ class HybridProtLigMapper:
         """
         Detect all interactions between protein and ligand with PLIP-like thresholds.
         """
+        # the distance cutoff each type was detected with (drawn by the geometry check)
+        pi = dict.fromkeys(('pi_pi_stacking', 'pi_cation', 'cation_pi', 'donor_pi', 'amide_pi',
+                            'carbon_pi', 'alkyl_pi'), pi_stack_cutoff)
+        self.detection_cutoffs = {
+            **pi, 'hydrogen_bonds': h_bond_cutoff, 'water_bridges': WATER_BRIDGE_MAX,
+            'hydrophobic': hydrophobic_cutoff, 'ionic': ionic_cutoff, 'salt_bridge': ionic_cutoff,
+            'attractive_charge': ionic_cutoff, 'halogen_bonds': halogen_bond_cutoff,
+            'metal_coordination': metal_coord_cutoff, 'covalent': covalent_cutoff, 'repulsion': 4.0}
         # Use neighbor search for efficiency
         ns = NeighborSearch(self.protein_atoms)
         max_cutoff = max(h_bond_cutoff, pi_stack_cutoff, hydrophobic_cutoff, 
@@ -1639,7 +1656,8 @@ class HybridProtLigMapper:
 
     def visualize(self, output_file='protein_ligand_interactions.png', figsize=None,
                   dpi=300, title=None, show_3d_cues=True, style='modern',
-                  show_distances=True, show_nearby_residues=False, color_scheme=None):
+                  show_distances=True, show_nearby_residues=False, color_scheme=None,
+                  confidence=None, show_pocket_contour=False, smiles=None):
         """
         Generate a complete 2D visualization of protein-ligand interactions.
 
@@ -1662,11 +1680,31 @@ class HybridProtLigMapper:
             All styles: 'default', 'colorblind', 'monochrome', 'dark',
             'publication', or a JSON file of colours (see
             ``pandamap.colorschemes``).
+        confidence : bool, str, or dict, optional
+            Modern style only: overlay AlphaFold 3 / Boltz / Chai-1 pLDDT & PAE
+            confidence data (``True`` reads B-factor pLDDT; a path loads AF3
+            JSON, Boltz NPZ/JSON/dir, Chai-1 scores NPZ, or generic PAE JSON).
         """
         from .colorschemes import load_color_scheme
-        if style not in DIAGRAM_STYLES:
+        if style not in DIAGRAM_STYLES + EXTRA_STYLES:
             raise ValueError(f"Unknown diagram style '{style}'. "
-                             f"Use one of: {', '.join(DIAGRAM_STYLES)}.")
+                             f"Use one of: {', '.join(DIAGRAM_STYLES + EXTRA_STYLES)}.")
+        if style in _EXTRA_DRAW:
+            import importlib
+            module, name = _EXTRA_DRAW[style]
+            draw = getattr(importlib.import_module(f'.{module}', __package__), name)
+            return draw(self, output_file=output_file, dpi=dpi, title=title,
+                        theme=load_color_scheme(color_scheme),
+                        **({'smiles': smiles} if style == 'rdkit' else {}))
+        if style == 'chord':
+            from .chord_diagram import draw_chord_diagram
+            return draw_chord_diagram(self, output_file=output_file, dpi=dpi, title=title,
+                                      theme=load_color_scheme(color_scheme))
+        if style == 'hydration':
+            from .hydration_map import draw_hydration_map
+            return draw_hydration_map(self, output_file=output_file, dpi=dpi, title=title,
+                                      show_distances=show_distances,
+                                      theme=load_color_scheme(color_scheme))
         if style == '3d':
             return self.render_contacts_3d(output_file=output_file, dpi=dpi, title=title,
                                            show_distances=show_distances,
@@ -1677,7 +1715,9 @@ class HybridProtLigMapper:
                 self, output_file=output_file, figsize=figsize or (11, 11.6),
                 dpi=dpi, title=title, show_distances=show_distances,
                 show_nearby_residues=show_nearby_residues,
-                theme=load_color_scheme(color_scheme))
+                theme=load_color_scheme(color_scheme),
+                confidence=confidence,
+                show_pocket_contour=show_pocket_contour)
         return self._visualize_classic(output_file=output_file,
                                        figsize=figsize or (12, 12), dpi=dpi,
                                        title=title, show_3d_cues=show_3d_cues,
@@ -2450,12 +2490,14 @@ class HybridProtLigMapper:
         }
 
     def export_interactions_json(self, json_file='interactions.json', include_score=False,
-                                 include_affinity=False):
+                                 include_affinity=False, confidence=None):
         """
         Write the analysis as JSON (see ``interactions_as_dict`` for the
         layout).  With ``include_score`` the empirical interaction score is
         added under ``interaction_score`` (``include_affinity`` is the older
-        name for the same switch).  Returns the path written.
+        name for the same switch).  When ``confidence`` (or
+        ``self.confidence_data``) is set, a ``confidence`` block with pLDDT /
+        PAE / ipTM / pTM metrics is also included.  Returns the path written.
         """
         import json as _json
 
@@ -2466,6 +2508,17 @@ class HybridProtLigMapper:
                     _json.dumps(self.estimate_binding_affinity(), default=float))
             except Exception as exc:
                 data['interaction_score'] = {'error': str(exc)}
+        conf_src = confidence if confidence is not None else getattr(self, 'confidence_data', None)
+        if conf_src is not None and conf_src is not False:
+            from .confidence import load_confidence_data, summarize_confidence_for_json
+            conf_dict = load_confidence_data(self, None if conf_src is True else conf_src)
+            contacting = set()
+            for items in (self.interactions or {}).values():
+                for hit in items:
+                    res = hit.get('protein_residue')
+                    if res is not None:
+                        contacting.add((res.resname.strip(), int(res.id[1]), res.get_parent().id))
+            data['confidence'] = summarize_confidence_for_json(conf_dict, contacting_keys=contacting)
         with open(json_file, 'w', encoding='utf-8') as fh:
             _json.dump(data, fh, indent=2, ensure_ascii=False)
             fh.write('\n')
@@ -2550,10 +2603,34 @@ class HybridProtLigMapper:
         from .report_figure import draw_report_figure
         return draw_report_figure(self, output_file=output_file, dpi=dpi)
 
+    def generate_publication_figure(self, output_file='publication_plate.png',
+                                    journal='nature', dpi=300, title=None,
+                                    color_scheme=None, confidence=None,
+                                    write_caption=True):
+        """
+        Draw a journal-ready 4-panel PandaMap Publication Plate (2D map with
+        binding-pocket pharmacophore contour, 3D contacts, distance validation,
+        and X-ray B-factor / AF3 pLDDT-PAE / docking diagnostics) plus an
+        auto-generated manuscript caption.
+        """
+        from .pub_figure import draw_publication_plate
+        conf = confidence if confidence is not None else getattr(self, 'confidence_data', None)
+        return draw_publication_plate(
+            self,
+            output_file=output_file,
+            journal=journal,
+            dpi=dpi,
+            title=title,
+            color_scheme=color_scheme,
+            confidence=conf,
+            write_caption=write_caption,
+        )
+
     def run_analysis(self, output_file=None, use_dssp=True, generate_report=False,
                      report_file=None, dpi=300, title=None, show_3d_cues=True,
                      diagrams=DIAGRAM_STYLES, show_nearby_residues=False,
-                     color_scheme=None):
+                     color_scheme=None, confidence=None, show_pocket_contour=False,
+                     smiles=None):
         """
         Run the complete analysis pipeline.
         
@@ -2624,6 +2701,14 @@ class HybridProtLigMapper:
             # Keep only 40% max of interacting residues as solvent accessible
             self.calculate_realistic_solvent_accessibility(exposure_threshold=0.3, max_percent=0.4)
         
+        # Load optional AlphaFold 3 / Boltz / Chai confidence data
+        self.confidence_data = None
+        if confidence is not None and confidence is not False:
+            from .confidence import load_confidence_data
+            self.confidence_data = load_confidence_data(
+                self, None if confidence is True else confidence
+            )
+
         # Generate visualization
         logger.info("Generating visualization...")
         # --dpi / --title / --no-3d-cues were accepted by the CLI but never
@@ -2642,7 +2727,8 @@ class HybridProtLigMapper:
             self.diagram_files[style] = self.visualize(
                 output_file=path, dpi=dpi, title=title, show_3d_cues=show_3d_cues,
                 style=style, show_nearby_residues=show_nearby_residues,
-                color_scheme=color_scheme)
+                color_scheme=color_scheme, confidence=self.confidence_data,
+                show_pocket_contour=show_pocket_contour, smiles=smiles)
         viz_file = self.diagram_files[diagrams[0]] if diagrams else None
         
         # Generate text report if requested
