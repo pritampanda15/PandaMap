@@ -368,6 +368,7 @@ def analyze_md_trajectory(
     write_fingerprints=True,
     write_timeline=True,
     write_occupancy_map=True,
+    write_chord=True,
     min_occupancy=10.0,
     max_occupancy_residues=24,
     movie=False,
@@ -394,10 +395,12 @@ def analyze_md_trajectory(
     Stage 2 (PandaMap Python renderers):
         Runs full PandaMap visualization/reporting on each selected snapshot
         inside ``<output_dir>/snapshots/<label>/``, draws
-        ``<output_dir>/trajectory_timeline.png``, and draws the Maestro SID-style
-        ``<output_dir>/trajectory_occupancy_map.png``.
+        ``<output_dir>/trajectory_timeline.png``, draws the Maestro SID-style
+        ``<output_dir>/trajectory_occupancy_map.png``, and the occupancy chord
+        diagram ``trajectory_chord.png`` with its interactive ``.html``.
     """
     from .core import HybridProtLigMapper
+    from .chord_diagram import draw_occupancy_chord
     from .create_3d_view import create_pandamap_3d_viz
     from .movie import create_trajectory_movie
     from .occupancy_map import draw_occupancy_map
@@ -546,6 +549,22 @@ def analyze_md_trajectory(
         except Exception as exc:
             logger.warning("Could not draw trajectory occupancy map: %s", exc)
 
+    chord_png = None
+    if write_chord and contact_occ_csv and ligand_ref_pdb and os.path.isfile(contact_occ_csv) \
+            and os.path.isfile(ligand_ref_pdb):
+        try:
+            span = float(manifest.get('time_end_ns', 0.0)) - float(manifest.get('time_start_ns', 0.0))
+            chord_png = draw_occupancy_chord(
+                contact_occ_csv, ligand_ref_pdb,
+                output_file=os.path.join(output_dir, 'trajectory_chord.png'),
+                min_occupancy=min_occupancy, max_residues=max_occupancy_residues,
+                ligand_name=lig_name, n_frames=manifest['n_frames'],
+                time_span_ns=span if span > 1e-6 else None, color_scheme=color_scheme,
+                dpi=max(150, min(dpi, 300)),
+            )
+        except Exception as exc:
+            logger.warning("Could not draw trajectory chord diagram: %s", exc)
+
     movie_file = None
     fp_csv = manifest.get('fingerprints_csv')
     if (
@@ -589,6 +608,7 @@ def analyze_md_trajectory(
         'manifest_json': manifest['manifest_json'],
         'timeline_png': timeline_png,
         'occupancy_map_png': occupancy_map_png,
+        'chord_png': chord_png,
         'movie_file': movie_file,
         'snapshots': rendered_snapshots,
         'output_dir': output_dir,

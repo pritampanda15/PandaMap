@@ -192,6 +192,12 @@ pandamap example/step5_input.gro --traj example/step7_1.xtc \
 
 [<img src="outputs/md_trajectory/trajectory_timeline.png" width="760">](outputs/md_trajectory/trajectory_timeline.png)
 
+The occupancy chord diagram (`trajectory_chord.png`; open `trajectory_chord.html`
+for the interactive version): ribbon width and opacity are how often each contact
+is present.
+
+[<img src="outputs/md_trajectory/trajectory_chord.png" width="480">](outputs/md_trajectory/trajectory_chord.png)
+
 | `t = 0 ns` (Modern 2D) | `t = 30 ns` (Modern 2D) | `t = 60 ns` (Modern 2D) | `t = 0 ns` (3D contacts) |
 |:---:|:---:|:---:|:---:|
 | [<img src="outputs/md_trajectory/snapshots/t_00000ns/t_00000ns_interactions.png" width="200">](outputs/md_trajectory/snapshots/t_00000ns/t_00000ns_interactions.png) | [<img src="outputs/md_trajectory/snapshots/t_00030ns/t_00030ns_interactions.png" width="200">](outputs/md_trajectory/snapshots/t_00030ns/t_00030ns_interactions.png) | [<img src="outputs/md_trajectory/snapshots/t_00060ns/t_00060ns_interactions.png" width="200">](outputs/md_trajectory/snapshots/t_00060ns/t_00060ns_interactions.png) | [<img src="outputs/md_trajectory/snapshots/t_00000ns/t_00000ns_interactions_3d.png" width="200">](outputs/md_trajectory/snapshots/t_00000ns/t_00000ns_interactions_3d.png) |

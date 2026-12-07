@@ -250,7 +250,11 @@ and the residues that touch it in several ways stand out. Next to the image
 PandaMap writes an interactive page (`_chord.html`, self-contained, works
 offline): hover an arc to trace its contacts and partners, hover a ribbon
 for the atoms, type and distance, click the legend to hide interaction
-types, and download the current view as SVG or PNG for a figure.
+types, and download the current view as SVG or PNG for a figure. For an MD
+trajectory, PandaMap draws the same diagram from contact occupancy, with
+ribbon width and opacity set by the share of frames each contact is present
+(`trajectory_chord.png`, see [MD trajectory analysis](#md-trajectory-analysis-rust-engine);
+in Python, `draw_occupancy_chord(contact_occupancy_csv, ligand_reference_pdb)`).
 
 **Hydration network map** (`--diagrams hydration`). The waters around the
 ligand as nodes: first-shell waters (hydrogen-bonded to the ligand) and the
@@ -431,6 +435,7 @@ Outputs written to `--outdir`:
 | File / folder | Contents |
 |---|---|
 | `trajectory_occupancy_map.png` | **Dynamic 2D Interaction Occupancy Map** (open-source Maestro SID style): 2D ligand with persistence-scaled line thickness, occupancy pill badges (`π 80%`, `Aπ 88%`, `W 20%`), and highlighted persistent residues (≥70%) |
+| `trajectory_chord.png` / `.html` | **Occupancy chord diagram**: every persistent contact as a ribbon whose width and opacity are its occupancy (% of frames), residue labels with their total occupancy, plus an interactive page (hover to trace contacts, click the legend to filter, export SVG/PNG); `--no-chord` skips it |
 | `trajectory_movie.gif` / `.mp4` | **Animated 2D Contact Movie** (`--movie`): fixed ligand & residue seats showing contacts forming/breaking live with a synced timeline cursor (`.gif` built-in, `.mp4` via `ffmpeg`) |
 | `trajectory_timeline.png` | Three-panel summary: top residue occupancy (%), contacts vs time (ns) with snapshot markers, and interaction score vs time |
 | `trajectory_summary.csv` | Every frame: `frame_idx`, `step`, `time_ps`, `time_ns`, `score`, total contacts, and per-type counts |
@@ -443,6 +448,10 @@ Example run on a 67.4 ns, 686,591-atom CHARMM-GUI membrane MD trajectory (`step5
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_trajectory_occupancy_map.png" alt="PandaMap Dynamic 2D Interaction Occupancy Map summarizing 675 frames (67.4 ns) with persistence-scaled lines and occupancy pills" width="680">
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_trajectory_chord.png" alt="PandaMap occupancy chord diagram of 675 frames (67.4 ns): ribbon width and opacity show how often each ligand atom or ring contacts each residue" width="640">
 </p>
 
 <p align="center">
@@ -557,8 +566,10 @@ MD trajectory / docking ensemble (Rust engine):
   --no-fingerprints       Skip writing trajectory_fingerprints.csv
   --no-timeline           Skip drawing trajectory_timeline.png
   --min-occupancy PCT     Minimum contact occupancy (%) shown on
-                          trajectory_occupancy_map.png (default: 10.0)
+                          trajectory_occupancy_map.png and trajectory_chord.png
+                          (default: 10.0)
   --no-occupancy-map      Skip drawing trajectory_occupancy_map.png
+  --no-chord              Skip drawing trajectory_chord.png / .html
   --movie [FILE]          Render an animated 2D contact movie (.gif or .mp4;
                           default: <outdir>/trajectory_movie.gif)
   --movie-fps FPS         Frames per second for --movie (default: 8)

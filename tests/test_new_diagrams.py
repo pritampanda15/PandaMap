@@ -61,6 +61,42 @@ def test_chord_html_is_self_contained_and_interactive(tmp_path):
     assert only.endswith("only.html") and not (tmp_path / "only.png").exists()
 
 
+BENZENE_PHENOL = """
+HETATM    1  C1  LIG A   1       1.390   0.000   0.000  1.00 20.00           C
+HETATM    2  C2  LIG A   1       0.695   1.204   0.000  1.00 20.00           C
+HETATM    3  C3  LIG A   1      -0.695   1.204   0.000  1.00 20.00           C
+HETATM    4  C4  LIG A   1      -1.390   0.000   0.000  1.00 20.00           C
+HETATM    5  C5  LIG A   1      -0.695  -1.204   0.000  1.00 20.00           C
+HETATM    6  C6  LIG A   1       0.695  -1.204   0.000  1.00 20.00           C
+HETATM    7  O1  LIG A   1       2.750   0.000   0.000  1.00 20.00           O
+END
+"""
+
+OCCUPANCY_CSV = """chain,residue,resnum,label,interaction_type,ligand_atom,ligand_element,protein_atom,n_frames,occupancy_pct,residue_occupancy_pct,mean_dist_A
+A,PHE,10,PHE10:A,pi_pi_stacking,C2,C,CG,80,80.0,85.0,3.90
+A,LEU,20,LEU20:A,alkyl_pi,C5,C,CD1,40,40.0,40.0,4.10
+A,SER,30,SER30:A,hydrogen_bonds,O1,O,OG,90,90.0,90.0,2.80
+A,GLY,40,GLY40:A,hydrophobic,C4,C,CA,5,5.0,5.0,4.40
+"""
+
+
+def test_occupancy_chord_weights_and_rings(tmp_path):
+    from pandamap import draw_occupancy_chord, occupancy_chord_data
+    lig = _write(tmp_path, "lig.pdb", BENZENE_PHENOL)
+    occ = tmp_path / "contact_occupancy.csv"
+    occ.write_text(OCCUPANCY_CSV)
+    nodes, links = occupancy_chord_data(str(occ), lig, min_occupancy=10)
+    assert sorted(ln["weight"] for ln in links) == [0.4, 0.8, 0.9]     # GLY 40 (5%) dropped
+    ring = [n for n in nodes if n["label"] == "Ring 1"]
+    assert len(ring) == 1 and ring[0]["n"] == pytest.approx(1.2)        # C2 and C5: one ring
+    labels = {n["label"] for n in nodes if n["side"] == "protein"}
+    assert labels == {"PHE 10 · 85%", "LEU 20 · 40%", "SER 30 · 90%"}
+    out = draw_occupancy_chord(str(occ), lig, str(tmp_path / "traj_chord.png"), dpi=40,
+                               n_frames=100, time_span_ns=10)
+    page = (tmp_path / "traj_chord.html").read_text(encoding="utf-8")
+    assert (tmp_path / out).stat().st_size > 1000 and "90.0% of frames" in page
+
+
 def test_new_diagrams_render(tmp_path):
     waters = _mapper(tmp_path, "w2.pdb", TWO_WATER_BRIDGE)
     good, bad = _mapper(tmp_path, "g.pdb", GOOD_HBOND), _mapper(tmp_path, "b.pdb", BAD_HBOND)

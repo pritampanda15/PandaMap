@@ -36,85 +36,156 @@ _GAP, _CHAIN_GAP, _SIDE_GAP = 1.2, 5.0, 12.0          # degrees
 _CHAIN_COLOURS = ('#4c6ef5', '#f59f00', '#12b886', '#e64980', '#7950f2', '#fd7e14')
 
 
+class _Builder:
+    """Collects nodes and links; contacts with one ligand ring share a node."""
+
+    def __init__(self, heavy, lig_name):
+        self.heavy, self.lig_name = heavy, lig_name
+        self.neighbours = [[] for _ in heavy]
+        for i, j in find_bonds(heavy):
+            self.neighbours[i].append(j)
+            self.neighbours[j].append(i)
+        self.nodes, self.links, self.where = [], [], {}
+
+    def _node(self, key, weight, **info):
+        if key not in self.where:
+            self.where[key] = len(self.nodes)
+            self.nodes.append(dict(info, n=0.0, count=0))
+        node = self.nodes[self.where[key]]
+        node['n'] += weight
+        node['count'] += 1
+        return self.where[key]
+
+    def ligand(self, i, itype, weight):
+        """Node of ligand heavy atom ``i`` (of its ring, for ring interactions)."""
+        name = self.lig_name
+        ring = smallest_ring(i, self.neighbours) if itype in _RING_TYPES else []
+        if ring:
+            names = '·'.join(self.heavy[k].get_name() for k in sorted(ring))
+            return self._node(('ring', tuple(sorted(ring))), weight, side='ligand', label='ring',
+                              group=name, order=(min(ring), ''), element='C',
+                              detail=f"{name} ring {names}"), f"{name} ring"
+        atom = self.heavy[i].get_name()
+        return self._node(('atom', i), weight, side='ligand', label=atom, group=name,
+                          order=(i, ''), element=_element(self.heavy[i]),
+                          detail=f"{name} {atom}"), f"{name} {atom}"
+
+    def partner(self, label, element, weight):
+        """A metal ion (or other partner) between protein and ligand."""
+        return self._node(('partner', label), weight, side='ligand', label=label,
+                          group=self.lig_name, order=(len(self.heavy), label),
+                          element=element, detail=label), label
+
+    def residue(self, chain, resnum, resname, weight, suffix='', detail=None):
+        label = f"{resname} {resnum}"
+        return self._node(('res', chain, resnum), weight, side='protein', label=label,
+                          group=chain, order=(chain, resnum), resname=resname, suffix=suffix,
+                          detail=detail or f"{label} {chain}")
+
+    def link(self, lig, res, itype, weight, distance, text, alpha=0.62):
+        self.links.append({'ligand': lig, 'residue': res, 'type': itype, 'weight': weight,
+                           'distance': distance, 'text': text, 'alpha': alpha})
+
+    def finish(self):
+        rings = sorted((n for n in self.nodes if n['label'] == 'ring'), key=lambda n: n['order'])
+        for k, n in enumerate(rings, 1):
+            n['label'] = f"Ring {k}"
+        multi_chain = len({n['group'] for n in self.nodes if n['side'] == 'protein'}) > 1
+        for n in self.nodes:
+            if n['side'] == 'protein':
+                n['label'] += (f" {n['group']}" if multi_chain else '') + n['suffix']
+        self.links.sort(key=lambda ln: -_PRIORITY.get(ln['type'], 99))   # strongest drawn last
+        return self.nodes, self.links
+
+
 def chord_data(mapper):
     """
-    Nodes and links of the chord diagram.
+    Nodes and links of the chord diagram of one analysed mapper.
 
     Returns ``(nodes, links)``.  Each node is a dict with ``side`` ('ligand'
     or 'protein'), ``label``, ``group`` (ligand name or chain), ``order``,
-    ``n`` (number of contacts) and ``detail``; ligand nodes also carry
-    ``element``, residue nodes ``resname``.  Each link is a dict with
-    ``ligand`` and ``residue`` (node indices), ``type``, ``distance`` and
-    ``text`` (a one-line description).
+    ``n`` (arc size: sum of its link weights), ``count`` (number of links)
+    and ``detail``; ligand nodes also carry ``element``, residue nodes
+    ``resname``.  Each link is a dict with ``ligand`` and ``residue`` (node
+    indices), ``type``, ``weight`` (1 per contact), ``distance``, ``alpha``
+    and ``text`` (a one-line description).
     """
     ligand_atoms = list(mapper.ligand_atoms)
     heavy = [a for a in ligand_atoms if _element(a) != 'H'] or ligand_atoms
     index = {id(a): i for i, a in enumerate(heavy)}
     xyz = np.array([a.coord for a in heavy], dtype=float)
-    neighbours = [[] for _ in heavy]
-    for i, j in find_bonds(heavy):
-        neighbours[i].append(j)
-        neighbours[j].append(i)
     ligand_ids = {id(a) for a in ligand_atoms}
-    lig_name = getattr(mapper.ligand_residue, 'resname', 'LIG').strip()
-
-    nodes, links, where = [], [], {}
-
-    def node(key, **info):
-        if key not in where:
-            where[key] = len(nodes)
-            nodes.append(dict(info, n=0))
-        nodes[where[key]]['n'] += 1
-        return where[key]
+    build = _Builder(heavy, getattr(mapper.ligand_residue, 'resname', 'LIG').strip())
 
     for itype, items in mapper.interactions.items():
         for contact in items:
             res, atom = contact.get('protein_residue'), contact.get('ligand_atom')
             if res is None or atom is None:
                 continue
-            if id(atom) not in ligand_ids:      # a metal ion between protein and ligand
+            if id(atom) not in ligand_ids:
                 parent = atom.get_parent()
-                label = f"{parent.resname.strip()} {parent.id[1]}"
-                lig = node(('partner', id(atom)), side='ligand', label=label, group=lig_name,
-                           order=(len(heavy), label), element=_element(atom), detail=label)
-                lig_text = label
+                lig, lig_text = build.partner(f"{parent.resname.strip()} {parent.id[1]}",
+                                              _element(atom), 1)
             else:
                 i = index.get(id(atom))
                 if i is None:                   # a hydrogen: its heavy atom
                     i = int(np.argmin(np.linalg.norm(xyz - atom.coord, axis=1)))
-                ring = smallest_ring(i, neighbours) if itype in _RING_TYPES else []
-                if ring:
-                    names = '·'.join(heavy[k].get_name() for k in sorted(ring))
-                    lig = node(('ring', tuple(sorted(ring))), side='ligand', label='ring',
-                               group=lig_name, order=(min(ring), ''), element='C',
-                               detail=f"{lig_name} ring {names}")
-                    lig_text = f"{lig_name} ring"
-                else:
-                    name = heavy[i].get_name()
-                    lig = node(('atom', i), side='ligand', label=name, group=lig_name,
-                               order=(i, ''), element=_element(heavy[i]),
-                               detail=f"{lig_name} {name}")
-                    lig_text = f"{lig_name} {name}"
-            chain, resname = res.get_parent().id, res.resname.strip()
-            label = f"{resname} {res.id[1]}"
-            dst = node(('res', chain, res.id[1]), side='protein', label=label, group=chain,
-                       order=(chain, res.id[1]), resname=resname, detail=f"{label} {chain}")
-            style = INTERACTION_STYLE.get(itype, (itype, '#495057', '-', '?'))
+                lig, lig_text = build.ligand(i, itype, 1)
+            resname = res.resname.strip()
+            dst = build.residue(res.get_parent().id, res.id[1], resname, 1)
             partner = contact.get('protein_atom')
-            links.append({'ligand': lig, 'residue': dst, 'type': itype,
-                          'distance': contact['distance'],
-                          'text': f"{lig_text} – {label} {partner.get_name() if partner is not None else ''}"
-                                  f" · {style[0]} · {contact['distance']:.2f} Å"})
+            build.link(lig, dst, itype, 1, contact['distance'],
+                       f"{lig_text} – {resname} {res.id[1]} "
+                       f"{partner.get_name() if partner is not None else ''} · "
+                       f"{_style(itype)[0]} · {contact['distance']:.2f} Å")
+    return build.finish()
 
-    rings = sorted((n for n in nodes if n['label'] == 'ring'), key=lambda n: n['order'])
-    for k, n in enumerate(rings, 1):
-        n['label'] = f"Ring {k}"
-    if len({n['group'] for n in nodes if n['side'] == 'protein'}) > 1:
-        for n in nodes:
-            if n['side'] == 'protein':
-                n['label'] += f" {n['group']}"
-    links.sort(key=lambda ln: -_PRIORITY.get(ln['type'], 99))   # strongest drawn last
-    return nodes, links
+
+def occupancy_chord_data(contact_occupancy_csv, ligand_pdb, min_occupancy=10.0,
+                         max_residues=24, ligand_name=None):
+    """
+    Nodes and links of a trajectory's chord diagram, from the
+    ``contact_occupancy.csv`` and ``ligand_reference.pdb`` the trajectory
+    analysis writes.  Same format as ``chord_data``, with each link weighted
+    by its occupancy (fraction of frames).  Contacts under ``min_occupancy``
+    percent are dropped, and only the ``max_residues`` most persistent
+    residues are kept.
+    """
+    from .occupancy_map import _load_contact_occupancy, _load_ligand_heavy_atoms
+    heavy = _load_ligand_heavy_atoms(ligand_pdb)
+    by_name = {a.get_name(): i for i, a in enumerate(heavy)}
+    rows = [r for r in _load_contact_occupancy(contact_occupancy_csv)
+            if r['occupancy_pct'] >= float(min_occupancy)]
+    persistence = {}
+    for r in rows:
+        key = (r['chain'], r['resnum'])
+        persistence[key] = max(persistence.get(key, 0.0), r['residue_occupancy_pct'])
+    keep = set(sorted(persistence, key=lambda k: -persistence[k])[:max_residues])
+    build = _Builder(heavy, ligand_name or heavy[0].get_parent().resname.strip())
+
+    for r in rows:
+        key = (r['chain'], r['resnum'])
+        if key not in keep:
+            continue
+        weight = r['occupancy_pct'] / 100
+        i = by_name.get(r['ligand_atom'])
+        if i is None:
+            lig, lig_text = build.partner(r['ligand_atom'] or '?', r['ligand_element'], weight)
+        else:
+            lig, lig_text = build.ligand(i, r['interaction_type'], weight)
+        label = f"{r['residue']} {r['resnum']}"
+        dst = build.residue(r['chain'], r['resnum'], r['residue'], weight,
+                            suffix=f" · {persistence[key]:.0f}%",
+                            detail=f"{label} {r['chain']} · in contact {persistence[key]:.1f}% of frames")
+        build.link(lig, dst, r['interaction_type'], weight, r['mean_dist_A'],
+                   f"{lig_text} – {label} {r['protein_atom']} · {_style(r['interaction_type'])[0]}"
+                   f" · {r['occupancy_pct']:.1f}% of frames · mean {r['mean_dist_A']:.2f} Å",
+                   alpha=0.3 + 0.55 * weight)
+    return build.finish()
+
+
+def _style(itype):
+    return INTERACTION_STYLE.get(itype, (itype, '#495057', '-', '?'))
 
 
 def _polar(angle, r):
@@ -157,9 +228,12 @@ def _layout(nodes, links):
         mine = [k for k, ln in enumerate(links) if i in (ln['ligand'], ln['residue'])]
         other = lambda k: links[k]['residue'] if links[k]['ligand'] == i else links[k]['ligand']
         mine.sort(key=lambda k: -((mid[i] - mid[other(k)]) % (2 * math.pi)))
-        step = (a2 - a1) / max(1, len(mine))
-        for slot, k in enumerate(mine):
-            ends[(k, i)] = (a1 + step * slot, a1 + step * (slot + 1))
+        total = sum(links[k]['weight'] for k in mine) or 1.0
+        edge = a1
+        for k in mine:                  # slot width follows the link's weight
+            nxt = edge + (a2 - a1) * links[k]['weight'] / total
+            ends[(k, i)] = (edge, nxt)
+            edge = nxt
     return arcs, ends
 
 
@@ -179,6 +253,12 @@ def _geometry(nodes, links):
         lo, hi = groups.get(g, (a2, a1))
         groups[g] = (min(lo, a2), max(hi, a1))
     return arcs, arc_shapes, ribbons, groups
+
+
+def _extent(nodes):
+    """Half-width of the plot: room for the longest label."""
+    longest = max((len(n['label']) for n in nodes), default=0)
+    return 1.6 + 0.03 * _font_scale(nodes) * max(0, longest - 9)
 
 
 def _font_scale(nodes):
@@ -212,7 +292,7 @@ def _group_colours(c, groups):
 def draw_chord_diagram(mapper, output_file='chord_diagram.png', figsize=(11, 11.6), dpi=300,
                        title=None, theme=None, interactive=True):
     """
-    Draw the chord diagram (see module docstring).
+    Draw the chord diagram of one analysed mapper (see module docstring).
 
     ``output_file`` ending in .html writes only the interactive page; any
     other extension writes the static figure and, with ``interactive``
@@ -220,13 +300,46 @@ def draw_chord_diagram(mapper, output_file='chord_diagram.png', figsize=(11, 11.
 
     Returns the path of the figure (or of the page, for .html).
     """
-    c = colours(theme)
     nodes, links = chord_data(mapper)
-    title = title or default_title(mapper, 'Contact chord diagram')
+    n_lig = sum(n['side'] == 'ligand' for n in nodes)
+    note = (f"{len(links)} contacts between {n_lig} ligand atoms or rings and "
+            f"{len(nodes) - n_lig} residues; arc length = number of contacts.")
+    return _render(nodes, links, output_file, theme,
+                   title or default_title(mapper, 'Contact chord diagram'), note,
+                   figsize, dpi, interactive)
+
+
+def draw_occupancy_chord(contact_occupancy_csv, ligand_pdb, output_file='trajectory_chord.png',
+                         min_occupancy=10.0, max_residues=24, ligand_name=None, n_frames=None,
+                         time_span_ns=None, color_scheme=None, figsize=(11, 11.6), dpi=300,
+                         title=None, interactive=True):
+    """
+    Chord diagram of a trajectory: ribbon width and opacity are the
+    occupancy of each contact (% of frames), and each residue label carries
+    the share of frames in which it touches the ligand.  Inputs are the
+    ``contact_occupancy.csv`` and ``ligand_reference.pdb`` written by
+    ``analyze_md_trajectory``; outputs as for ``draw_chord_diagram``.
+    """
+    from .colorschemes import load_color_scheme
+    nodes, links = occupancy_chord_data(contact_occupancy_csv, ligand_pdb, min_occupancy,
+                                        max_residues, ligand_name)
+    name = ligand_name or (nodes[0]['group'] if nodes else '')
+    run = ' · '.join(x for x in (f"{n_frames} frames" if n_frames else '',
+                                 f"{time_span_ns:.1f} ns" if time_span_ns else '') if x)
+    note = (f"{run + '. ' if run else ''}Ribbon width and opacity = occupancy (% of frames); "
+            f"contacts under {min_occupancy:g}% are not shown.")
+    return _render(nodes, links, output_file, load_color_scheme(color_scheme),
+                   title or f"Contact occupancy chord diagram: {name}", note, figsize, dpi,
+                   interactive)
+
+
+def _render(nodes, links, output_file, theme, title, note, figsize, dpi, interactive):
+    """Static figure and/or interactive page of one chord layout."""
+    c = colours(theme)
     stem, ext = os.path.splitext(output_file)
     if interactive or ext.lower() == '.html':
         page = output_file if ext.lower() == '.html' else stem + '.html'
-        _write_html(page, nodes, links, c, theme, title)
+        _write_html(page, nodes, links, c, theme, title, note)
         logger.info(f"Interactive chord diagram saved to {page}")
         if ext.lower() == '.html':
             return page
@@ -240,8 +353,8 @@ def draw_chord_diagram(mapper, output_file='chord_diagram.png', figsize=(11, 11.
     ax.axis('off')
     for ln, points in zip(links, ribbons):
         colour = type_colour(c, ln['type'])
-        ax.add_patch(Polygon(points, closed=True, fc=colour, ec=colour, lw=0.4, alpha=0.62,
-                             zorder=2))
+        ax.add_patch(Polygon(points, closed=True, fc=colour, ec=colour, lw=0.4,
+                             alpha=ln['alpha'], zorder=2))
     for i, points in arc_shapes.items():
         ax.add_patch(Polygon(points, closed=True, fc=node_colours[i], ec=c['paper'], lw=0.6,
                              zorder=3))
@@ -256,8 +369,8 @@ def draw_chord_diagram(mapper, output_file='chord_diagram.png', figsize=(11, 11.
         ax.add_patch(Polygon(band, closed=True, fc=group_colours[g], ec='none', zorder=3))
     if not links:
         ax.text(0, 0, 'No interactions detected', ha='center', fontsize=12, color=c['muted'])
-    ax.set_xlim(-1.6, 1.6)
-    ax.set_ylim(-1.6, 1.6)
+    ax.set_xlim(-_extent(nodes), _extent(nodes))
+    ax.set_ylim(-_extent(nodes), _extent(nodes))
 
     used = {ln['type'] for ln in links}
     handles = [Patch(fc=type_colour(c, t), alpha=0.75, label=INTERACTION_STYLE[t][0])
@@ -267,9 +380,6 @@ def draw_chord_diagram(mapper, output_file='chord_diagram.png', figsize=(11, 11.
     handles += [Patch(fc=sticks[k], label=k) for k in sticks if k in classes]
     handles += [Patch(fc=group_colours[g], label=f"Ligand {g[1]}" if g[0] == 'ligand'
                       else f"Chain {g[1]}") for g in sorted(groups)]
-    n_lig = sum(n['side'] == 'ligand' for n in nodes)
-    note = (f"{len(links)} contacts between {n_lig} ligand atoms or rings and "
-            f"{len(nodes) - n_lig} residues; arc length = number of contacts.")
     return save(fig, ax, output_file, dpi, title, handles, c, note=note)
 
 
@@ -277,7 +387,7 @@ def _svg_points(points):
     return 'M' + 'L'.join(f"{x:.4f},{-y:.4f}" for x, y in points) + 'Z'
 
 
-def _write_html(path, nodes, links, c, theme, title):
+def _write_html(path, nodes, links, c, theme, title, note):
     """Self-contained interactive page (inline SVG and script, no downloads)."""
     arcs, arc_shapes, ribbons, groups = _geometry(nodes, links)
     node_colours = _colours(c, theme, nodes)
@@ -288,7 +398,7 @@ def _write_html(path, nodes, links, c, theme, title):
         colour = type_colour(c, ln['type'])
         parts.append(f'<path id="c{k}" class="chord t-{ln["type"]} n{ln["ligand"]} n{ln["residue"]}" '
                      f'd="{_svg_points(points)}" fill="{colour}" stroke="{colour}" '
-                     f'stroke-width="0.002" fill-opacity="0.62" data-tip="{esc(ln["text"])}" '
+                     f'stroke-width="0.002" fill-opacity="{ln["alpha"]:.2f}" data-tip="{esc(ln["text"])}" '
                      f'data-focus="#c{k},.n{ln["ligand"]}.node,.n{ln["residue"]}.node,'
                      f'.n{ln["ligand"]}.label,.n{ln["residue"]}.label"/>')
     for g, (lo, hi) in groups.items():
@@ -300,7 +410,7 @@ def _write_html(path, nodes, links, c, theme, title):
         n = nodes[i]
         types = sorted({INTERACTION_STYLE.get(ln['type'], (ln['type'],))[0] for ln in links
                         if i in (ln['ligand'], ln['residue'])})
-        tip = f"{n['detail']}: {n['n']} contact{'s' if n['n'] > 1 else ''} ({', '.join(types)})"
+        tip = f"{n['detail']}: {n['count']} contact{'s' if n['count'] > 1 else ''} ({', '.join(types)})"
         partners = {ln['ligand'] + ln['residue'] - i for ln in links if i in (ln['ligand'], ln['residue'])}
         focus = ','.join([f'.n{i}'] + [f'.n{j}.node,.n{j}.label' for j in sorted(partners)])
         parts.append(f'<path class="node n{i}" d="{_svg_points(points)}" fill="{node_colours[i]}" '
@@ -321,13 +431,11 @@ def _write_html(path, nodes, links, c, theme, title):
         f'<button data-type="{t}"><span style="background:{type_colour(c, t)}"></span>'
         f'{esc(INTERACTION_STYLE[t][0])} <small>{counts[t]}</small></button>'
         for t in INTERACTION_STYLE if t in counts)
-    n_lig = sum(n['side'] == 'ligand' for n in nodes)
     page = _PAGE.format(
         title=esc(title), paper=c['paper'], ink=c['title'], muted=c['muted'],
-        weight=c['weight'], font=f"{0.052 * _font_scale(nodes):.4f}", svg=''.join(parts), legend=legend,
-        note=esc(f"{len(links)} contacts between {n_lig} ligand atoms or rings and "
-                 f"{len(nodes) - n_lig} residues. Arc length = number of contacts. "
-                 "Hover an arc or a ribbon; click a legend entry to hide that type."),
+        weight=c['weight'], font=f"{0.052 * _font_scale(nodes):.4f}",
+        lim=f"{_extent(nodes):.3f}", size=f"{2 * _extent(nodes):.3f}", svg=''.join(parts), legend=legend,
+        note=esc(f"{note} Hover an arc or a ribbon; click a legend entry to hide that type."),
         filename=esc(os.path.splitext(os.path.basename(path))[0]))
     with open(path, 'w', encoding='utf-8') as fh:
         fh.write(page)
@@ -367,8 +475,8 @@ _PAGE = """<!DOCTYPE html>
 </style></head>
 <body><main>
 <h1>{title}</h1>
-<svg id="chord" xmlns="http://www.w3.org/2000/svg" viewBox="-1.6 -1.6 3.2 3.2"
-     role="img" aria-label="{title}"><rect x="-1.6" y="-1.6" width="3.2" height="3.2"
+<svg id="chord" xmlns="http://www.w3.org/2000/svg" viewBox="-{lim} -{lim} {size} {size}"
+     role="img" aria-label="{title}"><rect x="-{lim}" y="-{lim}" width="{size}" height="{size}"
      fill="{paper}"/>{svg}</svg>
 <div id="legend">{legend}</div>
 <p>{note}</p>

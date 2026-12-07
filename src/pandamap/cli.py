@@ -167,9 +167,11 @@ def build_parser(version):
         help='Skip drawing trajectory_timeline.png in trajectory mode')
     parser.add_argument('--min-occupancy', type=float, default=10.0, metavar='PCT',
         help='Minimum contact occupancy (%%) shown on trajectory_occupancy_map.png '
-             '(default: 10.0)')
+             'and trajectory_chord.png (default: 10.0)')
     parser.add_argument('--no-occupancy-map', action='store_true',
         help='Skip drawing the 2D trajectory_occupancy_map.png summary diagram')
+    parser.add_argument('--no-chord', action='store_true',
+        help='Skip drawing trajectory_chord.png/.html (occupancy chord diagram)')
     parser.add_argument('--movie', nargs='?', const=True, default=False, metavar='FILE',
         help='Render an animated 2D contact movie (.gif or .mp4; default: '
              '<outdir>/trajectory_movie.gif)')
@@ -225,6 +227,7 @@ def _run_trajectory(args, topology_file, say):
         write_fingerprints=not args.no_fingerprints,
         write_timeline=not args.no_timeline,
         write_occupancy_map=not args.no_occupancy_map,
+        write_chord=not args.no_chord,
         min_occupancy=args.min_occupancy,
         movie=args.movie,
         movie_fps=args.movie_fps,
@@ -243,6 +246,8 @@ def _run_trajectory(args, topology_file, say):
         say(f"  Timeline figure:  {result['timeline_png']}")
     if result.get('occupancy_map_png'):
         say(f"  Occupancy map:    {result['occupancy_map_png']}")
+    if result.get('chord_png'):
+        say(f"  Chord diagram:    {result['chord_png']} (+ .html)")
     if result.get('movie_file'):
         say(f"  Contact movie:    {result['movie_file']}")
     if result['snapshots']:

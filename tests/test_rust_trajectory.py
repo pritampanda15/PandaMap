@@ -274,6 +274,7 @@ def test_draw_occupancy_map_svg_dark_cutoff_and_cli_disable(tmp_path, monkeypatc
         dpi=90,
     )
     assert res["occupancy_map_png"] and os.path.getsize(res["occupancy_map_png"]) > 5000
+    assert res["chord_png"] and os.path.isfile(res["chord_png"].replace(".png", ".html"))
     contact_csv = res["contact_occupancy_csv"]
     lig_pdb = res["ligand_reference_pdb"]
 
