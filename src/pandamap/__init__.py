@@ -26,7 +26,7 @@ from .occupancy_map import draw_occupancy_map
 from .movie import create_trajectory_movie
 from .render_3d import render_contacts_3d
 from .batch import analyze_batch
-from .pocket_globe import draw_pocket_globe
+from .chord_diagram import chord_data, draw_chord_diagram
 from .hydration_map import draw_hydration_map, hydration_network
 from .difference_diagram import draw_difference_diagram, difference_table
 
@@ -39,7 +39,7 @@ check_for_updates_in_background()
 
 __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "analyze_md_trajectory", "draw_occupancy_map", "create_trajectory_movie",
-           "analyze_batch", "list_ligands", "render_contacts_3d", "draw_pocket_globe",
+           "analyze_batch", "list_ligands", "render_contacts_3d", "draw_chord_diagram", "chord_data",
            "draw_hydration_map", "hydration_network", "draw_difference_diagram",
            "difference_table"]
 __version__ = "4.7.1"  # fallback when the package metadata is unavailable

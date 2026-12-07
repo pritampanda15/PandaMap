@@ -92,16 +92,16 @@ def build_parser(version):
     parser.add_argument('--no-3d-cues', action='store_true',
         help='Disable depth cues in the classic diagram')
     parser.add_argument('--diagrams', '-d', nargs='+', default=None,
-        choices=['modern', 'classic', '3d', 'globe', 'hydration', 'all', 'none'],
+        choices=['modern', 'classic', '3d', 'chord', 'hydration', 'all', 'none'],
         metavar='STYLE',
         help="Which diagrams to draw: 'modern' (2D, residues placed next to the "
              "ligand atoms they contact), 'classic' (the original circular "
              "PandaMap diagram), '3d' (transparent residues around the ligand "
-             "with each contacting atom highlighted), 'globe' (the whole pocket "
-             "as seen from the ligand, on an equal-area map), 'hydration' (the "
-             "water network around the ligand), 'all' or 'none'. "
+             "with each contacting atom highlighted), 'chord' (circos-style chord "
+             "diagram of the contacts, with an interactive .html page), "
+             "'hydration' (the water network around the ligand), 'all' or 'none'. "
              "Default: modern, classic and 3d for one structure, modern in batch "
-             "mode. Several can be given, e.g. --diagrams modern globe. The first "
+             "mode. Several can be given, e.g. --diagrams modern chord. The first "
              "is written to --output; the others get a _<style> suffix")
     parser.add_argument('--color-scheme', '-c', default=None, metavar='SCHEME',
         help="Colours of the diagrams: default, colorblind, monochrome, "
@@ -186,7 +186,7 @@ def _selected_diagrams(choice, default):
     if 'none' in choice:
         return []
     if 'all' in choice:
-        return ['modern', 'classic', '3d', 'globe', 'hydration']
+        return ['modern', 'classic', '3d', 'chord', 'hydration']
     return list(dict.fromkeys(choice))
 
 

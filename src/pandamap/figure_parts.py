@@ -1,5 +1,5 @@
 """
-Pieces shared by the pocket globe, hydration map and difference diagram:
+Pieces shared by the chord diagram, hydration map and difference diagram:
 the 2D ligand sketch, residue colours and the legend/save step.
 """
 import math
@@ -119,9 +119,8 @@ def default_title(mapper, kind):
     return f"{kind}: {base}" + (f" · {ligand}" if ligand else "")
 
 
-def save(fig, ax, output_file, dpi, title, handles, c, note=None, ncol=4, on_layout=None):
-    """Title, legend below the plot, optional note, then write the file.
-    ``on_layout(fig, ax)`` runs once the axes are in their final place."""
+def save(fig, ax, output_file, dpi, title, handles, c, note=None, ncol=4):
+    """Title, legend below the plot, optional note, then write the file."""
     ax.set_title(title, fontsize=17, pad=6, color=c['title'])
     inch = 1 / fig.get_figheight()                    # spacing below is in inches
     rows = math.ceil(len(handles) / ncol) if handles else 0
@@ -134,8 +133,6 @@ def save(fig, ax, output_file, dpi, title, handles, c, note=None, ncol=4, on_lay
         fig.text(0.5, bottom + 0.14 * inch, note, ha='center', fontsize=9.5, color=c['muted'])
         bottom += 0.25 * inch
     fig.subplots_adjust(left=0.01, right=0.99, top=1 - 0.55 * inch, bottom=bottom + 0.2 * inch)
-    if on_layout:
-        on_layout(fig, ax)
     fig.savefig(output_file, dpi=dpi, facecolor=c['paper'])
     plt.close(fig)
     return output_file

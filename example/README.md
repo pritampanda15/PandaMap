@@ -152,19 +152,20 @@ pandamap example/1m17.pdb --ligand AQ4 --color-scheme dark
 | **Classic** | [<img src="color_schemes/1m17_default_classic.png" width="130">](color_schemes/1m17_default_classic.png) | [<img src="color_schemes/1m17_colorblind_classic.png" width="130">](color_schemes/1m17_colorblind_classic.png) | [<img src="color_schemes/1m17_monochrome_classic.png" width="130">](color_schemes/1m17_monochrome_classic.png) | [<img src="color_schemes/1m17_dark_classic.png" width="130">](color_schemes/1m17_dark_classic.png) | [<img src="color_schemes/1m17_publication_classic.png" width="130">](color_schemes/1m17_publication_classic.png) |
 | **3D contacts** | [<img src="color_schemes/1m17_default_3d.png" width="130">](color_schemes/1m17_default_3d.png) | [<img src="color_schemes/1m17_colorblind_3d.png" width="130">](color_schemes/1m17_colorblind_3d.png) | [<img src="color_schemes/1m17_monochrome_3d.png" width="130">](color_schemes/1m17_monochrome_3d.png) | [<img src="color_schemes/1m17_dark_3d.png" width="130">](color_schemes/1m17_dark_3d.png) | [<img src="color_schemes/1m17_publication_3d.png" width="130">](color_schemes/1m17_publication_3d.png) |
 
-## Pocket globe, hydration map and difference diagram
+## Chord diagram, hydration map and difference diagram
 
-In `new_diagrams/`. The commands are in `regenerate.sh`.
+In `new_diagrams/`. The commands are in `regenerate.sh`. Open
+`new_diagrams/1m17_chord.html` in a browser for the interactive chord diagram.
 
 ```bash
-pandamap example/1m17.pdb --ligand AQ4 --diagrams globe
+pandamap example/1m17.pdb --ligand AQ4 --diagrams chord
 pandamap example/1els.pdb --ligand PAH --diagrams hydration
 pandamap with_waters.pdb --ligand UNK --compare no_waters.pdb --diagrams none
 ```
 
-| Pocket globe (1M17) | Hydration map (1ELS) | Hydration map (3D-RISM waters) | With vs without waters |
+| Chord diagram (1M17) | Hydration map (1ELS) | Hydration map (3D-RISM waters) | With vs without waters |
 |:---:|:---:|:---:|:---:|
-| [<img src="new_diagrams/1m17_globe.png" width="200">](new_diagrams/1m17_globe.png) | [<img src="new_diagrams/1els_hydration.png" width="200">](new_diagrams/1els_hydration.png) | [<img src="new_diagrams/complex_rism_waters_hydration.png" width="200">](new_diagrams/complex_rism_waters_hydration.png) | [<img src="new_diagrams/with_waters_vs_no_waters_difference.png" width="200">](new_diagrams/with_waters_vs_no_waters_difference.png) |
+| [<img src="new_diagrams/1m17_chord.png" width="200">](new_diagrams/1m17_chord.png) | [<img src="new_diagrams/1els_hydration.png" width="200">](new_diagrams/1els_hydration.png) | [<img src="new_diagrams/complex_rism_waters_hydration.png" width="200">](new_diagrams/complex_rism_waters_hydration.png) | [<img src="new_diagrams/with_waters_vs_no_waters_difference.png" width="200">](new_diagrams/with_waters_vs_no_waters_difference.png) |
 
 ## Batch mode
 

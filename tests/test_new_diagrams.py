@@ -1,13 +1,10 @@
-"""Pocket globe, hydration network map and difference diagram."""
-import math
+"""Chord diagram, hydration network map and difference diagram."""
 import sys
 
-import numpy as np
 import pytest
 
-from pandamap import (HybridProtLigMapper, difference_table, draw_difference_diagram,
-                      draw_hydration_map, draw_pocket_globe, hydration_network)
-from pandamap.pocket_globe import _lonlat, wall_distance_map
+from pandamap import (HybridProtLigMapper, chord_data, difference_table, draw_chord_diagram,
+                      draw_difference_diagram, draw_hydration_map, hydration_network)
 from test_interaction_regressions import BAD_HBOND, GOOD_HBOND, TWO_WATER_BRIDGE, _write
 
 
@@ -41,36 +38,43 @@ def test_difference_table_matches_renamed_chain_and_mutated_residue(tmp_path):
     assert (row["status"], row["chain"], row["name_a"], row["name_b"]) == ("both", "", "SER", "THR")
 
 
-def test_wall_distance_points_at_the_protein(tmp_path):
-    mapper = _mapper(tmp_path, "g.pdb", GOOD_HBOND)
-    lon_edges, lat_edges, distance, frame, centre = wall_distance_map(mapper)
+def test_chord_data_one_link_per_contact(tmp_path):
+    mapper = _mapper(tmp_path, "w2.pdb", TWO_WATER_BRIDGE)
+    nodes, links = chord_data(mapper)
+    n_contacts = sum(len(v) for v in mapper.interactions.values())
+    assert len(links) == n_contacts
+    assert sum(n["n"] for n in nodes if n["side"] == "ligand") == n_contacts
+    (bridge,) = [ln for ln in links if ln["type"] == "water_bridges"]
+    assert (nodes[bridge["ligand"]]["label"], nodes[bridge["residue"]]["label"]) == ("N1", "GLY 10")
+    assert "2.80 Å" in bridge["text"]
 
-    def cell(xyz):
-        lon, lat = _lonlat(((np.asarray(xyz) - centre) @ frame.T)[None])
-        i = min(np.searchsorted(lat_edges, lat[0]) - 1, len(lat_edges) - 2)
-        j = min(np.searchsorted(lon_edges, lon[0]) - 1, len(lon_edges) - 2)
-        return distance[i, j]
 
-    n_atom = np.array([10.0, 10.0, 10.0])           # SER 39 N, 3.4 A from the ligand centre
-    assert cell(n_atom) == pytest.approx(np.linalg.norm(n_atom - centre), abs=0.2)
-    assert math.isnan(cell(2 * centre - n_atom))    # the opposite side is open
+def test_chord_html_is_self_contained_and_interactive(tmp_path):
+    mapper = _mapper(tmp_path, "w2.pdb", TWO_WATER_BRIDGE)
+    png = draw_chord_diagram(mapper, str(tmp_path / "chord.png"), dpi=40)
+    page = (tmp_path / "chord.html").read_text(encoding="utf-8")
+    assert png.endswith("chord.png") and (tmp_path / "chord.png").stat().st_size > 1000
+    assert page.count('class="chord ') == len(chord_data(mapper)[1])
+    assert 'data-type="water_bridges"' in page and "Download SVG" in page
+    assert "<script src" not in page and "https://" not in page     # works offline
+    only = draw_chord_diagram(mapper, str(tmp_path / "only.html"))
+    assert only.endswith("only.html") and not (tmp_path / "only.png").exists()
 
 
 def test_new_diagrams_render(tmp_path):
     waters = _mapper(tmp_path, "w2.pdb", TWO_WATER_BRIDGE)
     good, bad = _mapper(tmp_path, "g.pdb", GOOD_HBOND), _mapper(tmp_path, "b.pdb", BAD_HBOND)
     outputs = [
-        draw_pocket_globe(waters, str(tmp_path / "globe.png"), dpi=40),
         draw_hydration_map(waters, str(tmp_path / "hyd.png"), dpi=40),
         draw_hydration_map(good, str(tmp_path / "dry.png"), dpi=40, shade_by="bfactor"),
         draw_difference_diagram(good, bad, str(tmp_path / "diff.png"), dpi=40),
-        waters.visualize(str(tmp_path / "v_globe.png"), dpi=40, style="globe"),
+        waters.visualize(str(tmp_path / "v_chord.svg"), style="chord"),
         waters.visualize(str(tmp_path / "v_hyd.png"), dpi=40, style="hydration",
                          color_scheme="dark"),
     ]
     for path in outputs:
         assert (tmp_path / path).stat().st_size > 1000
-    with pytest.raises(ValueError, match="globe"):
+    with pytest.raises(ValueError, match="chord"):
         waters.visualize(str(tmp_path / "x.png"), style="bogus")
 
 

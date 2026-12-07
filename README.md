@@ -158,15 +158,15 @@ to the folder given with `--outdir`:
 | `--3d` | `1m17_3d_visualization.html` | Interactive 3D viewer |
 | `--3d-offline` | `1m17_3d_visualization.html` | The same viewer with 3Dmol.js embedded, for use without internet |
 | `--score` | *(printed)* | Empirical interaction score and its breakdown |
-| `--diagrams ... globe` | `1m17_interactions_globe.png` | Pocket globe |
+| `--diagrams ... chord` | `1m17_interactions_chord.png` + `.html` | Chord diagram, static and interactive |
 | `--diagrams ... hydration` | `1m17_interactions_hydration.png` | Hydration network map |
 | `--compare other.pdb` | `1m17_vs_other_difference.png` | Difference diagram |
 
 Use `-o` to name the main image; its extension sets the format (`.png`,
 `.svg`, `.pdf`). Use `--diagrams` to draw only some of the three, for example
 `--diagrams modern` or `--diagrams classic 3d`, or to add the
-[pocket globe and hydration map](#pocket-globe-hydration-map-and-difference-diagram),
-for example `--diagrams modern globe hydration` (`all` draws all five).
+[chord diagram and hydration map](#chord-diagram-hydration-map-and-difference-diagram),
+for example `--diagrams modern chord hydration` (`all` draws all five).
 
 ### The three diagrams
 
@@ -231,26 +231,26 @@ PandaMap-Color (`interaction_styles`, `element_colors`, `residue_colors`,
 `run_analysis()` or `visualize()`. The summary figure (`--plots`) keeps its
 journal palette, and the HTML viewer its own colours.
 
-### Pocket globe, hydration map and difference diagram
+### Chord diagram, hydration map and difference diagram
 
 Three diagrams that answer questions the classic 2D and 3D views cannot. Each
 supports every colour scheme and vector output.
 
-| Pocket globe | Hydration network map | Difference diagram |
+| Chord diagram | Hydration network map | Difference diagram |
 |:---:|:---:|:---:|
-| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_globe_1m17.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/hydration_map_1els.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/difference_rism_waters.png" width="270"> |
-| The whole pocket, seen from the ligand | Which waters hold the ligand in place | What changes between two complexes |
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/chord_diagram_1m17.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/hydration_map_1els.png" width="270"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/difference_rism_waters.png" width="270"> |
+| Every contact at a glance, interactive | Which waters hold the ligand in place | What changes between two complexes |
 
-**Pocket globe** (`--diagrams globe`). Stand at the centre of the ligand and
-look out in every direction: the whole pocket, including the side a 2D
-diagram or a 3D view hides behind the ligand, is drawn on one equal-area
-(Hammer) map. The background is the distance to the pocket wall in each
-direction, with directions open to solvent in blue, so the mouth of the
-pocket and its sub-pockets stand out. Dots are the protein atoms lining the
-pocket, coloured by residue type; diamonds are ligand atoms, drawn where they
-point; each interaction is an arc to the atom it contacts. Longitude 0 is the
-ligand's long axis. The caption gives the share of directions open to
-solvent.
+**Chord diagram** (`--diagrams chord`). A circos-style view of every
+contact. The circle is split between the ligand (its contacting atoms and
+rings, left) and the residues it contacts (in sequence order, chains apart,
+right). Each contact is a ribbon coloured by interaction type, and each arc
+is as long as its number of contacts, so the atoms that anchor the ligand
+and the residues that touch it in several ways stand out. Next to the image
+PandaMap writes an interactive page (`_chord.html`, self-contained, works
+offline): hover an arc to trace its contacts and partners, hover a ribbon
+for the atoms, type and distance, click the legend to hide interaction
+types, and download the current view as SVG or PNG for a figure.
 
 **Hydration network map** (`--diagrams hydration`). The waters around the
 ligand as nodes: first-shell waters (hydrogen-bonded to the ligand) and the
@@ -504,7 +504,7 @@ Output location:
 
 Diagrams:
   -d, --diagrams STYLE [STYLE ...]
-                          modern, classic, 3d, globe, hydration, all or none
+                          modern, classic, 3d, chord, hydration, all or none
                           (default: modern, classic and 3d for one structure,
                           modern in batch mode). The first is written to
                           --output; the others get a _<style> suffix
@@ -615,7 +615,7 @@ mapper.detect_interactions()
 mapper.visualize("site.png")                      # modern (default)
 mapper.visualize("site_classic.png", style="classic")
 mapper.visualize("site_3d.png", style="3d")
-mapper.visualize("site_globe.png", style="globe")         # pocket globe
+mapper.visualize("site_chord.png", style="chord")         # chord diagram (+ site_chord.html)
 mapper.visualize("site_water.png", style="hydration")     # hydration network map
 
 # Data

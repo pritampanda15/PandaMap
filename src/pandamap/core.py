@@ -50,7 +50,7 @@ HBOND_DON_ANGLE_MIN = 100.0
 # The 2D/3D diagrams PandaMap can draw; run_analysis() writes all of them
 # unless told otherwise.
 DIAGRAM_STYLES = ('modern', 'classic', '3d')
-EXTRA_STYLES = ('globe', 'hydration')         # drawn only when asked for
+EXTRA_STYLES = ('chord', 'hydration')         # drawn only when asked for
 _DIAGRAM_SUFFIX = {'modern': '_modern', 'classic': '_classic', '3d': '_3d'}
 
 # Water bridges: both hydrogen bonds within this distance window (Angstrom) and
@@ -1653,10 +1653,10 @@ class HybridProtLigMapper:
             they contact, boxes are coloured by residue type and the legend
             sits below the plot.  'classic': the original circular PandaMap
             layout.  '3d': the 3D contact view (transparent residues around
-            the ligand, contacting atoms highlighted).  'globe': the pocket
-            seen from the ligand centre on an equal-area map
-            (``pandamap.pocket_globe``).  'hydration': the water network
-            around the ligand (``pandamap.hydration_map``).
+            the ligand, contacting atoms highlighted).  'chord': circos-style
+            chord diagram of the contacts, plus an interactive .html page
+            next to the image (``pandamap.chord_diagram``).  'hydration':
+            the water network around the ligand (``pandamap.hydration_map``).
         show_distances, show_nearby_residues : bool
             Modern style only: print hydrogen-bond distances; also show
             binding-site residues without a specific interaction.
@@ -1671,10 +1671,10 @@ class HybridProtLigMapper:
         if style not in DIAGRAM_STYLES + EXTRA_STYLES:
             raise ValueError(f"Unknown diagram style '{style}'. "
                              f"Use one of: {', '.join(DIAGRAM_STYLES + EXTRA_STYLES)}.")
-        if style == 'globe':
-            from .pocket_globe import draw_pocket_globe
-            return draw_pocket_globe(self, output_file=output_file, dpi=dpi, title=title,
-                                     theme=load_color_scheme(color_scheme))
+        if style == 'chord':
+            from .chord_diagram import draw_chord_diagram
+            return draw_chord_diagram(self, output_file=output_file, dpi=dpi, title=title,
+                                      theme=load_color_scheme(color_scheme))
         if style == 'hydration':
             from .hydration_map import draw_hydration_map
             return draw_hydration_map(self, output_file=output_file, dpi=dpi, title=title,
@@ -2578,7 +2578,7 @@ class HybridProtLigMapper:
             Whether to use DSSP for solvent accessibility (default: True)
         diagrams : sequence of str
             Which diagrams to draw: any of 'modern', 'classic', '3d',
-            'globe', 'hydration' (default: the first three); an empty tuple draws nothing.  The first is
+            'chord', 'hydration' (default: the first three); an empty tuple draws nothing.  The first is
             written to ``output_file``,
             the others next to it with a ``_classic`` / ``_3d`` suffix.  All
             paths are stored in ``self.diagram_files``.

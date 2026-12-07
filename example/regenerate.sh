@@ -40,10 +40,10 @@ for scheme in default colorblind monochrome dark publication; do
     --output "example/color_schemes/1m17_$scheme.png" --dpi 150 --quiet
 done
 
-# Pocket globe, hydration network map and difference diagram
+# Chord diagram, hydration network map and difference diagram
 rm -rf example/new_diagrams; mkdir -p example/new_diagrams
-pandamap example/1m17.pdb --ligand AQ4 --diagrams globe \
-  --output example/new_diagrams/1m17_globe.png --dpi 150 --quiet
+pandamap example/1m17.pdb --ligand AQ4 --diagrams chord \
+  --output example/new_diagrams/1m17_chord.png --dpi 150 --quiet
 pandamap example/1els.pdb --ligand PAH --diagrams hydration \
   --output example/new_diagrams/1els_hydration.png --dpi 150 --quiet
 pandamap example/water_bridge/complex_rism_waters.pdb --ligand UNK --diagrams hydration \
