@@ -134,10 +134,17 @@ def _heading(text):
 
 
 _NB = '\x00'      # a space that _wrap never breaks at
+_STATUS = {'ok': '[ ok ]', 'warn': '[warn]', 'fail': '[FAIL]', 'na': '[ -- ]'}
 
 
 def _nb(text):
     return str(text).replace(' ', _NB)
+
+
+def _nb_pairs(text):
+    """Keep 'MET 769 A', '2.70 Å' and '0.4 Å overlap' from splitting over lines."""
+    text = re.sub(r'\b([A-Z]{2,3}) (\d+) ([A-Z])\b', r'\1' + _NB + r'\2' + _NB + r'\3', text)
+    return re.sub(r'([\d.]+) (Å²?)', r'\1' + _NB + r'\2', text)
 
 
 def _wrap(text, first='  • ', rest='    '):
@@ -245,10 +252,11 @@ def _water_names(row):
                       if hasattr(w, 'resname')) or 'water'
 
 
-def write_text_report(mapper, output_file=None, interactions=None):
+def write_text_report(mapper, output_file=None, interactions=None, validate=False):
     """
     Write the text report of an analysed mapper and return its text.
-    ``interactions`` defaults to ``mapper.interactions``.
+    ``interactions`` defaults to ``mapper.interactions``; ``validate`` adds the
+    validation section (see ``pandamap.validation``).
     """
     rows = _contacts(mapper.interactions if interactions is None else interactions)
     lig = mapper.ligand_residue
@@ -362,6 +370,16 @@ def write_text_report(mapper, output_file=None, interactions=None):
             lead = (f"  {key:<{width}}  {cls:<13}{len(items):>2}  {closest:>6.2f} Å  "
                     f"{'yes' if key in exposed else '·':<9}")
             out += _wrap(kinds, lead, ' ' * len(lead))
+
+    # ---- validation -----------------------------------------------------------------
+    if validate:
+        from .validation import validate as run_checks
+        report = run_checks(mapper)
+        out += _heading('VALIDATION')
+        for check in report['checks']:
+            lead = f"  {_STATUS[check['status']]:<7}{check['name']:<19}"
+            out += _wrap(_nb_pairs(check['detail']), lead, ' ' * len(lead))
+        out += [''] + _wrap(report['verdict'], '  → ', '    ')
 
     # ---- settings and notes -------------------------------------------------------------
     out += _heading('METHOD')

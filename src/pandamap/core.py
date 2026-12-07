@@ -2489,13 +2489,25 @@ class HybridProtLigMapper:
                                key=lambda r: (-r['n_contacts'], r['closest_distance'])),
         }
 
+    def validate_interactions(self):
+        """
+        Run the validity checks on the detected pattern and return them as
+        plain data (see ``pandamap.validation.validate``).  These grade the
+        evidence for the pose - clashes, hydrogen-bond geometry, ligand order,
+        burial, unsatisfied buried polar atoms, model confidence - and say
+        nothing about how active the compound is.
+        """
+        from .validation import validate
+        return validate(self)
+
     def export_interactions_json(self, json_file='interactions.json', include_score=False,
-                                 include_affinity=False, confidence=None):
+                                 include_affinity=False, confidence=None, include_validation=False):
         """
         Write the analysis as JSON (see ``interactions_as_dict`` for the
         layout).  With ``include_score`` the empirical interaction score is
         added under ``interaction_score`` (``include_affinity`` is the older
-        name for the same switch).  When ``confidence`` (or
+        name for the same switch); with ``include_validation`` the checks from
+        ``validate_interactions`` are added under ``validation``.  When ``confidence`` (or
         ``self.confidence_data``) is set, a ``confidence`` block with pLDDT /
         PAE / ipTM / pTM metrics is also included.  Returns the path written.
         """
@@ -2508,6 +2520,12 @@ class HybridProtLigMapper:
                     _json.dumps(self.estimate_binding_affinity(), default=float))
             except Exception as exc:
                 data['interaction_score'] = {'error': str(exc)}
+        if include_validation:
+            try:
+                data['validation'] = _json.loads(
+                    _json.dumps(self.validate_interactions(), default=float))
+            except Exception as exc:
+                data['validation'] = {'error': str(exc)}
         conf_src = confidence if confidence is not None else getattr(self, 'confidence_data', None)
         if conf_src is not None and conf_src is not False:
             from .confidence import load_confidence_data, summarize_confidence_for_json
@@ -2630,7 +2648,7 @@ class HybridProtLigMapper:
                      report_file=None, dpi=300, title=None, show_3d_cues=True,
                      diagrams=DIAGRAM_STYLES, show_nearby_residues=False,
                      color_scheme=None, confidence=None, show_pocket_contour=False,
-                     smiles=None):
+                     smiles=None, validate=False):
         """
         Run the complete analysis pipeline.
         
@@ -2740,7 +2758,8 @@ class HybridProtLigMapper:
             logger.info("Generating interaction report...")
             try:
                 if hasattr(self, 'generate_interaction_report'):
-                    self.generate_interaction_report(output_file=report_file)
+                    self.generate_interaction_report(output_file=report_file,
+                                                     validate=validate)
                 else:
                     logger.warning("Warning: Report generation not available, skipping.")
             except Exception as e:

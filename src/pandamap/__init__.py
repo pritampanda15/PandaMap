@@ -40,6 +40,8 @@ from .web_specs import plotly_figure, vega_lite_spec, write_plotly_html, write_v
 from .tikz_export import write_tikz
 from .scene_scripts import write_chimerax_script, write_pymol_script
 from .difference_diagram import draw_difference_diagram, difference_table
+from .text_report import write_text_report
+from .validation import validate, clashes, burial, unsatisfied_polar
 
 from .utils.versioning import check_for_updates_in_background
 
@@ -59,7 +61,8 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "draw_contact_matrix", "draw_sequence_track", "draw_contact_flow",
            "draw_geometry_check", "write_network_html", "vega_lite_spec", "write_vega_lite",
            "plotly_figure", "write_plotly_html", "write_tikz", "write_chimerax_script",
-           "write_pymol_script"]
+           "write_pymol_script", "write_text_report", "validate", "clashes", "burial",
+           "unsatisfied_polar"]
 __version__ = "4.7.1"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")

@@ -157,6 +157,7 @@ to the folder given with `--outdir`:
 | *(default)* | `1m17_interactions_classic.png` | Classic diagram |
 | *(default)* | `1m17_interactions_3d.png` | 3D contact view |
 | `--report` | `1m17_interactions_report.txt` | Text report |
+| `--validate` | *(section in the text report)* | Validity checks on the contact pattern: clashes, H-bond geometry, ligand order, burial, unsatisfied polar atoms, model confidence |
 | `--plots` | `1m17_interactions_report.png` | Five-panel summary figure, including the 2D map |
 | `--pub-figure` | `1m17_interactions_pub_nature.png` | Journal-ready 4-panel Publication Plate (2D + pocket contour, contact distance matrix, geometry validation, B-factor/pLDDT/Vina) + manuscript caption |
 | `--plddt` / `--confidence` | *(overlay)* | AlphaFold 3 / Boltz / Chai-1 per-atom ligand pLDDT halos, residue pLDDT/PAE cards & ipTM/pTM header |
@@ -408,6 +409,55 @@ cutoffs. Shortened here:
 The report is for reading. To load results into another program, use `--csv`
 or `--json`.
 
+### Validity checks (`--validate`)
+
+Every small molecule makes contacts with something; the question is whether
+*these* contacts are trustworthy. `--validate` adds a section that checks the
+pose and the data behind it, and says so in plain words:
+
+| Check | What it asks |
+|---|---|
+| **Clashes** | Do ligand and protein heavy atoms come closer than they physically can? Over 0.4 Å of van der Waals overlap is a modelling error, not an interaction. Pairs that can hydrogen bond are measured against a 2.4 Å floor instead, and metals against 1.8 Å, because those bonds are *meant* to be short |
+| **H-bond geometry** | How many hydrogen bonds were tested against a true D-H···A angle, and how many rest on the heavy-atom proxy because the donor carries no hydrogen |
+| **Ligand order** | Occupancy, and the ligand's B-factors against those of the pocket it sits in. A ligand far less ordered than its own pocket is weak evidence. One value repeated over every atom is reported as a docking placeholder, not as order |
+| **Burial** | How much of the ligand's surface the protein encloses (Shrake-Rupley, waters excluded). A molecule lying on a flat patch is usually a crystallisation artefact or a secondary site |
+| **Unsatisfied polar** | Buried ligand N/O atoms with no polar partner. Each is a desolvation cost left unpaid |
+| **Model confidence** | For predicted structures, ligand and pocket pLDDT and interface PAE from `--confidence` |
+| **Experimental data** | Method and resolution, so you know how much to read into side-chain positions |
+
+```
+ VALIDATION ────────────────────────────────────────────────────────────────────
+  [FAIL] Clashes            1 over 0.4 Å overlap; worst C1···LYS 345 A NZ at
+                            2.28 Å (0.97 Å overlap)
+  [warn] H-bond geometry    13 of 13 rest on the heavy-atom proxy (no hydrogens
+                            on the donor)
+  [warn] Ligand order       occupancy 1.00 · B-factor 44 Å² vs 20 Å² in the
+                            pocket · less ordered than its own pocket
+  [ ok ] Burial             98% of the ligand surface enclosed (282 of 287 Å²)
+  [ ok ] Unsatisfied polar  every buried N/O has a polar partner
+  [ ok ] Experimental data  x-ray diffraction at 2.40 Å
+
+  → 1 check failed (clashes): check the pose against the density or rebuild it
+    before reading anything into these contacts. This grades the evidence for
+    the pose, not the potency of the compound.
+```
+
+**These checks grade the evidence for the pose, not the potency of the
+compound.** Nothing here predicts activity or affinity, and no addition to
+PandaMap will: a contact map carries almost none of what sets binding free
+energy (desolvation, conformational entropy, ligand strain, protonation,
+water displacement), and whether a compound is *active* depends further on
+selectivity, exposure and permeability. Two complexes with near-identical
+contact patterns routinely differ a thousandfold in affinity. What the
+geometry can tell you is whether the pose is physically sound and whether the
+atoms it rests on were actually resolved — which is what this section reports.
+
+To go further towards activity, compare rather than score: run `--compare`
+against a known active for the same target, or use occupancy over an MD
+trajectory (`--traj`) to separate persistent contacts from transient ones.
+Both say "this resembles things that work", which is a claim the data
+supports.
+
 ### Graphical summary (`--plots`)
 
 One figure that explains the binding site at a glance, built around the 2D
@@ -653,6 +703,8 @@ Diagrams:
 Reports and data:
   -r, --report            Plain-text interaction report
   --report-file FILE      Path for the text report
+  --validate              Add the VALIDATION section to the text report
+                          (implies --report; also lands in --json)
   --plots [FILE]          Five-panel summary figure built around the 2D map
                           (.png, .pdf or .svg)
   --pub-figure [FILE]     Journal-ready 4-panel Publication Plate + caption

@@ -8,7 +8,7 @@ Each structure was run with one command:
 
 ```bash
 pandamap example/1m17.pdb --ligand AQ4 --outdir example/outputs/1m17 \
-    --report --plots --csv --json --score --3d
+    --report --validate --plots --csv --json --score --3d
 ```
 
 To regenerate every file here with your installed version, run
@@ -30,7 +30,7 @@ To regenerate every file here with your installed version, run
 | `<name>_interactions_classic.png` | Classic diagram |
 | `<name>_interactions_3d.png` | 3D contact view |
 | `<name>_interactions_report.png` | Five-panel summary figure |
-| `<name>_interactions_report.txt` | Text report |
+| `<name>_interactions_report.txt` | Text report, including the `--validate` checks on the contact pattern |
 | `<name>_interactions.csv` | One row per contact |
 | `<name>_interactions.json` | The whole analysis, including the interaction score |
 | `<name>_interaction_score.txt` | What `--score` prints |

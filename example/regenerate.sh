@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 run() {  # run <structure> <ligand>
   pandamap "example/$1.pdb" --ligand "$2" --outdir "example/outputs/$1" \
-    --report --plots --csv --json --score --3d --dpi 150 --quiet \
+    --report --validate --plots --csv --json --score --3d --dpi 150 --quiet \
     > "example/outputs/$1/$1_interaction_score.txt"
 }
 
@@ -27,7 +27,7 @@ wb() {  # wb <folder> [extra options]
   local out="example/water_bridge/$1"; shift
   rm -rf "$out"; mkdir -p "$out"
   pandamap example/water_bridge/complex_rism_waters.pdb --ligand UNK --outdir "$out" \
-    --report --plots --csv --json --score --3d --dpi 150 --quiet "$@" \
+    --report --validate --plots --csv --json --score --3d --dpi 150 --quiet "$@" \
     > "$out/complex_rism_waters_interaction_score.txt"
 }
 wb angle_test

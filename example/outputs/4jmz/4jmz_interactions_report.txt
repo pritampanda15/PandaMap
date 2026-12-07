@@ -197,6 +197,19 @@
   LEU 177 A    hydrophobic   1    5.16 Å  ·        alkyl-π
   VAL 47 A     hydrophobic   1    5.21 Å  ·        alkyl-π
 
+ VALIDATION ────────────────────────────────────────────────────────────────────
+  [ ok ] Clashes            none; closest approach 2.09 Å
+  [warn] H-bond geometry    13 of 13 rest on the heavy-atom proxy (no hydrogens
+                            on the donor)
+  [ ok ] Ligand order       occupancy 1.00 · B-factor 13 Å² vs 15 Å² in the
+                            pocket
+  [ ok ] Burial             97% of the ligand surface enclosed (777 of 805 Å²)
+  [ ok ] Unsatisfied polar  every buried N/O has a polar partner
+  [ ok ] Experimental data  x-ray diffraction at 1.82 Å
+
+  → The geometry holds up, with h-bond geometry worth a look. This grades the
+    evidence for the pose, not the potency of the compound.
+
  METHOD ────────────────────────────────────────────────────────────────────────
   Cutoffs        H-bond 3.5 · water bridge 3.5 · halogen 3.5 · ionic 5.5 ·
                  π 5.5 · hydrophobic 4.0 · metal 2.8 · covalent 2.1 Å

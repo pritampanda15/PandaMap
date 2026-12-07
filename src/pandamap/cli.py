@@ -85,6 +85,13 @@ def build_parser(version):
         help='Generate text report')
     parser.add_argument('--report-file',
         help='Output file for the text report (default: based on structure filename)')
+    parser.add_argument('--validate', action='store_true',
+        help='Check that the contact pattern is trustworthy and add a VALIDATION section '
+             'to the text report (implies --report): steric clashes, hydrogen-bond '
+             'geometry, ligand occupancy and B-factors against the pocket, how much of '
+             'the ligand the protein buries, buried polar atoms left without a partner, '
+             'and model confidence. It grades the evidence for the pose, not the potency '
+             'of the compound')
 
     # 3D visualization options
     parser.add_argument('--3d', dest='use_3d', action='store_true',
@@ -370,7 +377,7 @@ def _run_single(args, structure_file, say):
                                  water_angle_check=args.water_angle_check)
     mapper.run_analysis(
         output_file=output_file,
-        generate_report=args.report,
+        generate_report=args.report or args.validate,
         report_file=report_file,
         dpi=args.dpi,
         title=args.title,
@@ -380,7 +387,8 @@ def _run_single(args, structure_file, say):
         color_scheme=args.color_scheme,
         confidence=confidence,
         show_pocket_contour=args.pocket_contour,
-        smiles=args.smiles
+        smiles=args.smiles,
+        validate=args.validate
     )
 
     if args.compare:
@@ -427,7 +435,7 @@ def _run_single(args, structure_file, say):
     if args.json:
         mapper.export_interactions_json(
             args.json if isinstance(args.json, str) else f"{out_stem}.json",
-            include_score=args.deltaG)
+            include_score=args.deltaG, include_validation=args.validate)
     if args.plots:
         mapper.generate_interaction_plots(
             args.plots if isinstance(args.plots, str) else f"{out_stem}_report.png",
@@ -445,7 +453,7 @@ def _run_single(args, structure_file, say):
         if pub.get('caption_path'):
             say(f"Figure caption saved to: {pub['caption_path']}")
 
-    if args.report:
+    if args.report or args.validate:
         if os.path.exists(report_file):
             say(f"Interaction report saved to: {report_file}")
         else:

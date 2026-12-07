@@ -79,6 +79,21 @@
   MET 261 C    hydrophobic   1    5.02 Å  ·        alkyl-π
   ASN 265 C    polar         1    5.21 Å  yes      amide-π
 
+ VALIDATION ────────────────────────────────────────────────────────────────────
+  [ ok ] Clashes            none; closest approach 2.75 Å
+  [warn] H-bond geometry    1 of 1 rest on the heavy-atom proxy (no hydrogens on
+                            the donor)
+  [ -- ] Ligand order       every ligand atom carries occupancy 1.00 and
+                            B-factor 38 Å²: placeholder values from a docked or
+                            modelled pose, not a measurement of order
+  [ ok ] Burial             94% of the ligand surface enclosed (340 of 361 Å²)
+  [ ok ] Unsatisfied polar  every buried N/O has a polar partner
+  [warn] Experimental data  electron microscopy at 2.55 Å · side-chain positions
+                            are uncertain at this resolution
+
+  → The geometry holds up, with h-bond geometry, experimental data worth a look.
+    This grades the evidence for the pose, not the potency of the compound.
+
  METHOD ────────────────────────────────────────────────────────────────────────
   Cutoffs        H-bond 3.5 · water bridge 3.5 · halogen 3.5 · ionic 5.5 ·
                  π 5.5 · hydrophobic 4.0 · metal 2.8 · covalent 2.1 Å

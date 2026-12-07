@@ -118,6 +118,20 @@
   GLN 228 B    polar         1    4.90 Å  yes      amide-π
   VAL 315 A    hydrophobic   1    5.02 Å  yes      alkyl-π
 
+ VALIDATION ────────────────────────────────────────────────────────────────────
+  [ ok ] Clashes            none
+  [ ok ] H-bond geometry    all 1 tested against explicit D-H···A angles
+  [ -- ] Ligand order       every ligand atom carries occupancy 1.00 and
+                            B-factor 0 Å²: placeholder values from a docked or
+                            modelled pose, not a measurement of order
+  [ ok ] Burial             91% of the ligand surface enclosed (519 of 568 Å²)
+  [warn] Unsatisfied polar  1 buried N/O with no polar partner: O1 (13
+                            neighbours)
+  [ -- ] Experimental data  the file records no method or resolution
+
+  → The geometry holds up, with unsatisfied polar worth a look. This grades the
+    evidence for the pose, not the potency of the compound.
+
  METHOD ────────────────────────────────────────────────────────────────────────
   Cutoffs        H-bond 3.5 · water bridge 3.5 · halogen 3.5 · ionic 5.5 ·
                  π 5.5 · hydrophobic 4.0 · metal 2.8 · covalent 2.1 Å

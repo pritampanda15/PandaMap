@@ -519,8 +519,9 @@ def add_interaction_detection_methods(cls):
         
         return self.interactions
     
-    def generate_interaction_report(self, output_file=None):
-        """Write the text report (see ``pandamap.text_report``) and return its text."""
+    def generate_interaction_report(self, output_file=None, validate=False):
+        """Write the text report (see ``pandamap.text_report``) and return its text.
+        ``validate=True`` appends the validation section (``pandamap.validation``)."""
         aromatic = {'PHE', 'TYR', 'TRP', 'HIS'}
         charged = {'ASP', 'GLU', 'LYS', 'ARG', 'HIS'}
         source_interactions = dict(self.interactions)
@@ -542,7 +543,8 @@ def add_interaction_detection_methods(cls):
         ]
         
         from .text_report import write_text_report
-        return write_text_report(self, output_file, interactions=source_interactions)
+        return write_text_report(self, output_file, interactions=source_interactions,
+                                 validate=validate)
 
 
     def generate_enhanced_interaction_report(self, output_file=None):

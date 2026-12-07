@@ -63,6 +63,22 @@
   TYR 89 A     polar         1    3.41 Å  ·        hydrophobic
   TYR 90 A     polar         1    3.61 Å  yes      hydrophobic
 
+ VALIDATION ────────────────────────────────────────────────────────────────────
+  [FAIL] Clashes            1 over 0.4 Å overlap; worst C8···SER 87 A O at
+                            2.71 Å (0.51 Å overlap)
+  [ -- ] H-bond geometry    no hydrogen bonds detected
+  [ -- ] Ligand order       every ligand atom carries occupancy 0.50 and
+                            B-factor 20 Å²: placeholder values from a docked or
+                            modelled pose, not a measurement of order
+  [FAIL] Burial             37% of the ligand surface enclosed (149 of 405 Å²) ·
+                            shallow site, check this is the real pocket
+  [ ok ] Unsatisfied polar  every buried N/O has a polar partner
+  [ -- ] Experimental data  the file records no method or resolution
+
+  → 2 checks failed (clashes, burial): check the pose against the density or
+    rebuild it before reading anything into these contacts. This grades the
+    evidence for the pose, not the potency of the compound.
+
  METHOD ────────────────────────────────────────────────────────────────────────
   Cutoffs        H-bond 3.5 · water bridge 3.5 · halogen 3.5 · ionic 5.5 ·
                  π 5.5 · hydrophobic 4.0 · metal 2.8 · covalent 2.1 Å
