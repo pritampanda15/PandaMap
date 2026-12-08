@@ -349,7 +349,7 @@ cutoffs. Shortened here:
 ```
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ PandaMap · Protein–ligand interaction report                                 │
-│ 1m17.pdb · AQ4 A:999                             PandaMap 4.7.1 · 2026-12-07 │
+│ 1m17.pdb · AQ4 A:999                             PandaMap 4.8.0 · 2026-12-07 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
   Structure      1m17.pdb
@@ -1008,6 +1008,8 @@ same number (also under the old key `dG_estimated`).
 
 ### 4.8.0
 
+- **Pose & Contact Evidence Validation (`--validate`, `validate()`)**: Six structural-evidence checks (MolProbity steric clashes, explicit `D–H···A` vs. proxy H-bond geometry, ligand occupancy/B-factor order vs. pocket, Shrake–Rupley SASA ligand burial, unsatisfied buried polar atoms, and AF3/Boltz/Chai confidence or X-ray resolution) printed in the report and exported in `--json`.
+- **Redesigned 80-Column Text Report (`--report`, `write_text_report()`)**: UTF-8 header card, plain-English Key Findings, eighth-block Interaction Profile bars, `bb`/`sc` + donor side + Jeffrey H-bond strength grades, Ligand N/O atom burial & polar partners table, ranked Residues, and exact Method cutoffs.
 - **9 New Diagram Styles (`--diagrams`)**: LigandScout-style **Pharmacophore Feature Map** (`pharmacophore`), MOE-style **Pocket Contour Map** (`contour`), **Circos Chord Diagram** (`chord`, static + offline interactive HTML), **Hydration Network Map** (`hydration`), **Interaction Difference Diagram** (`--compare FILE`), **RDKit 2D Contact Depiction** (`rdkit`, optional `--smiles`), **Contact Bubble Matrix** (`matrix`), **Collapsed Protein Sequence Track** (`sequence`), **Alluvial Contact Flow** (`flow`), and **Contact Geometry Check** (`geometry`).
 - **Animated MD Chord Diagrams (`trajectory_chord.html` + `--chord-movie`)**: Every MD run automatically writes an interactive animated Circos chord player (Play/Pause, sparkline scrubber, speed selector, `Animate MD` ↔ `Occupancy` toggle) alongside static `trajectory_chord.png`; `--chord-movie` / `create_chord_movie()` exports `.gif`/`.mp4` animations with smooth contact trails and a live timeline playhead.
 - **6 New Exporters (`--export`)**: Offline draggable **Interactive Network** (`network`), editable **LaTeX/TikZ** (`tikz`), **ChimeraX** (`.cxc`) & **PyMOL** (`.pml`) ray-traced scene scripts, plus **Vega-Lite** (`vega`) and **Plotly** (`plotly`) specs.

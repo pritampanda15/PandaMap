@@ -91,9 +91,18 @@ jobs:
           with tempfile.TemporaryDirectory() as td:
               xtc = os.path.join(td, 't.xtc')
               subprocess.run([exe, 'make-xtc', '--topology', pdb, '--output', xtc, '--frames', '5', '--dt-ps', '100', '--jitter', '0.2'], check=True)
-              res = pandamap.analyze_md_trajectory(pdb, traj_file=xtc, output_dir=os.path.join(td, 'out'), ligand_resname='AQ4', diagrams=(), movie=True, movie_frames=4, dpi=72)
+              res = pandamap.analyze_md_trajectory(pdb, traj_file=xtc, output_dir=os.path.join(td, 'out'), ligand_resname='AQ4', diagrams=(), movie=True, chord_movie=True, movie_frames=4, dpi=72)
               assert os.path.isfile(res['occupancy_map_png'])
+              assert os.path.isfile(res['chord_html'])
               assert os.path.isfile(res['movie_file'])
+              assert os.path.isfile(res['chord_movie_file'])
+              nc = os.path.join(td, 't.nc')
+              subprocess.run([exe, 'make-nc', '--topology', pdb, '--output', nc, '--frames', '4', '--dt-ps', '100', '--jitter', '0.2'], check=True)
+              res_nc = pandamap.analyze_md_trajectory(pdb, traj_file=nc, output_dir=os.path.join(td, 'out_nc'), ligand_resname='AQ4', diagrams=(), write_timeline=False, write_occupancy_map=False, write_chord=False)
+              assert res_nc['n_frames'] == 4
+              m = pandamap.HybridProtLigMapper(pdb, ligand_resname='AQ4')
+              m.detect_interactions()
+              assert pandamap.validate(m)['contacts'] > 0
           print('Standalone wheel smoke test passed!')
           "
           rm -rf smoke_venv

@@ -63,7 +63,7 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "plotly_figure", "write_plotly_html", "write_tikz", "write_chimerax_script",
            "write_pymol_script", "write_text_report", "validate", "clashes", "burial",
            "unsatisfied_polar"]
-__version__ = "4.7.1"  # fallback when the package metadata is unavailable
+__version__ = "4.8.0"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:
