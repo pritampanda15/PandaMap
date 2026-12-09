@@ -19,6 +19,28 @@ from .diagram import (ATOM_COLOURS, INTERACTION_STYLE, _BOX_H, _BOX_W, _OTHER_RE
                       _smallest_ring, _spread_angles)
 from .ligand2d import layout_ligand
 
+# Nature Portfolio publication typography applied globally across all PandaMap figures:
+# Arial / Helvetica (complete Unicode Greek/arrow/Angstrom coverage, editable PDF/SVG text).
+NATURE_FONT_RC = {
+    'font.family': 'sans-serif',
+    'font.sans-serif': ['Arial', 'Helvetica', 'Liberation Sans', 'Nimbus Sans', 'DejaVu Sans'],
+    'mathtext.fontset': 'custom',
+    'mathtext.rm': 'Arial',
+    'mathtext.it': 'Arial:italic',
+    'mathtext.bf': 'Arial:bold',
+    'pdf.fonttype': 42,
+    'ps.fonttype': 42,
+    'svg.fonttype': 'none',
+}
+
+
+def apply_nature_typography():
+    """Apply Nature Portfolio sans-serif (Arial/Helvetica) defaults to Matplotlib."""
+    matplotlib.rcParams.update(NATURE_FONT_RC)
+
+
+apply_nature_typography()
+
 
 def colours(theme):
     """Resolved colours of a theme (see ``pandamap.colorschemes``)."""

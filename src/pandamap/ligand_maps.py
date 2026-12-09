@@ -101,7 +101,7 @@ def draw_contour_map(mapper, output_file='contour_map.png', figsize=(11, 11.6), 
             if x['type'] == 'water_bridges':
                 mid = (start + end) / 2
                 ax.add_patch(Circle(mid, 0.4, fc=c['paper'], ec='#1c7ed6', lw=1.2, zorder=5))
-                ax.text(*mid, 'H₂O', ha='center', va='center', fontsize=7.5,
+                ax.text(*mid, r'H$_2$O', ha='center', va='center', fontsize=7.5,
                         fontweight='bold', color=c['text'], zorder=6)
             key = ('backbone' if backbone else 'side chain', colour)
         else:

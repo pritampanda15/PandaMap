@@ -44,6 +44,10 @@ from .text_report import write_text_report
 from .validation import validate, clashes, burial, unsatisfied_polar
 from .pocket_section import draw_pocket_section
 from .pocket_atlas import draw_pocket_atlas
+from .energy_attribution import attribute_energies, draw_energy_attribution
+from .pocket_lattice import draw_pocket_lattice
+from .sar_spectrum import draw_sar_spectrum
+from .figure_parts import NATURE_FONT_RC, apply_nature_typography
 
 from .utils.versioning import check_for_updates_in_background
 
@@ -64,8 +68,11 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "draw_geometry_check", "write_network_html", "vega_lite_spec", "write_vega_lite",
            "plotly_figure", "write_plotly_html", "write_tikz", "write_chimerax_script",
            "write_pymol_script", "write_text_report", "validate", "clashes", "burial",
-           "unsatisfied_polar", "draw_pocket_section", "draw_pocket_atlas"]
-__version__ = "4.9.0"  # fallback when the package metadata is unavailable
+           "unsatisfied_polar", "draw_pocket_section", "draw_pocket_atlas",
+           "attribute_energies", "draw_energy_attribution",
+           "draw_pocket_lattice", "draw_sar_spectrum",
+           "NATURE_FONT_RC", "apply_nature_typography"]
+__version__ = "4.10.0"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:

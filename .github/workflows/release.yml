@@ -105,10 +105,20 @@ jobs:
               assert pandamap.validate(m)['contacts'] > 0
               sec_p = os.path.join(td, 'sec.png')
               atl_p = os.path.join(td, 'atl.png')
+              ene_p = os.path.join(td, 'ene.png')
+              lat_p = os.path.join(td, 'lat.png')
+              spc_p = os.path.join(td, 'spc.png')
               pandamap.draw_pocket_section(m, output_file=sec_p, dpi=72)
               pandamap.draw_pocket_atlas(m, output_file=atl_p, dpi=72)
+              assert pandamap.attribute_energies(m)['totals']['total'] < 0.0
+              pandamap.draw_energy_attribution(m, output_file=ene_p, dpi=72)
+              pandamap.draw_pocket_lattice(m, output_file=lat_p, dpi=72)
+              pandamap.draw_sar_spectrum(m, output_file=spc_p, dpi=72)
               assert os.path.isfile(sec_p) and os.path.isfile(os.path.join(td, 'sec.html'))
               assert os.path.isfile(atl_p) and os.path.isfile(os.path.join(td, 'atl.html'))
+              assert os.path.isfile(ene_p) and os.path.isfile(os.path.join(td, 'ene.html'))
+              assert os.path.isfile(lat_p)
+              assert os.path.isfile(spc_p) and os.path.isfile(os.path.join(td, 'spc.html'))
           print('Standalone wheel smoke test passed!')
           "
           rm -rf smoke_venv

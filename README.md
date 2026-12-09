@@ -43,8 +43,7 @@ pandamap complex.pdb
 ```
 
 > **Already have PandaMap installed?** Upgrade with `pip install --upgrade pandamap`.
-> Now featuring **14 diagram styles** — led by zero-dependency **Tomographic 3D Pocket Cross-Sections** (`--diagrams section`) and **3-View Orthographic Pocket Atlases** (`--diagrams atlas`), alongside LigandScout-style **Pharmacophore Feature Maps**, MOE-style **Pocket Contours**, **Circos Chord** diagrams, **Animated MD Chord** movies, **RDKit** depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**, and **Difference Maps** — plus **6 exporters** (draggable offline **Network HTML**, **LaTeX/TikZ**, **PyMOL**, **ChimeraX**, **Vega-Lite**, **Plotly**), **AMBER NetCDF/`prmtop`** + **GROMACS `.xtc`** Rust MD engine, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and journal-ready **Publication Plates**.
-> See [What's new](#whats-new).
+> Now featuring **17 diagram styles** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) — led by zero-dependency **Atomic Energy Attribution** (`--diagrams energy`, powered by [AtomicDockExplain](https://github.com/pritampanda15/AtomicDockExplain)), **Pocket-Grid Cavity Lattice** (`--diagrams lattice`), **SAR Biophysical Spectrum** (`--diagrams spectrum`), **Tomographic 3D Pocket Cross-Sections** (`--diagrams section`), and **3-View Orthographic Pocket Atlases** (`--diagrams atlas`), alongside LigandScout-style **Pharmacophore Feature Maps**, MOE-style **Pocket Contours**, **Circos Chord** diagrams, **Animated MD Chord** movies, **RDKit** depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**, and **Difference Maps** — plus **6 exporters** (draggable offline **Network HTML**, **LaTeX/TikZ**, **PyMOL**, **ChimeraX**, **Vega-Lite**, **Plotly**), **AMBER NetCDF/`prmtop`** + **GROMACS `.xtc`** Rust MD engine, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and journal-ready **Publication Plates**.
 
 That one command writes three diagrams of the same binding site:
 
@@ -67,6 +66,13 @@ Slice straight through the 3D binding pocket in ~1 second (pure NumPy + Matplotl
   <br>
   <sub><b>Tomographic pocket cross-section</b> (<code>--diagrams section</code>): PCA ligand-plane Connolly SES slice, lifted front lid, 2 Å depth contours, back-wall vs. front-lid contact badges, and a 1:1 Å-locked longitudinal canyon depth profile (+ offline interactive <code>.html</code>).</sub>
 </p>
+
+Decompose per-atom binding energetics, trace 1 Å LIGSITE cavity lattices, and profile atom-resolved SAR burial vs. growth vectors on exact 183 mm Nature Portfolio plates with `--diagrams energy lattice spectrum`:
+
+| Atomic energy attribution (`energy`) | Pocket-grid cavity lattice (`lattice`) | SAR biophysical spectrum (`spectrum`) |
+|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/energy_attribution_1m17.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_lattice_1els.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/sar_spectrum_1m17.png" width="285"> |
+| Additive per-atom & residue ΔE (`AtomicDockExplain`) | Flat 3-zone protein + 1 Å LIGSITE PSP lattice | 5-track burial, growth bay, leverage & B-factor |
 
 <sub>EGFR kinase with erlotinib (PDB 1M17, ligand AQ4). The file is in `example/`, and the
 [example gallery](https://github.com/pritampanda15/PandaMap/tree/main/example) shows every output for five structures.</sub>
@@ -94,7 +100,6 @@ dark mode, or in your own colours (`--color-scheme`, see
 - [Python API](#python-api)
 - [How interactions are detected](#how-interactions-are-detected)
 - [Interaction score](#interaction-score)
-- [What's new](#whats-new)
 - [Troubleshooting](#troubleshooting)
 - [Citation](#citation)
 
@@ -169,6 +174,9 @@ to the folder given with `--outdir`:
 | `--3d` | `1m17_3d_visualization.html` | Interactive 3D viewer |
 | `--3d-offline` | `1m17_3d_visualization.html` | The same viewer with 3Dmol.js embedded, for use without internet |
 | `--score` | *(printed)* | Empirical interaction score and its breakdown |
+| `--diagrams ... energy` | `1m17_interactions_energy.png` + `.html` | Nature 183 mm AtomicDockExplain additive per-atom & per-residue force-field energy decomposition (`vdW`, `H-bond`, `Hydrophobic`, `Elec`) + offline `.html` table |
+| `--diagrams ... lattice` | `1m17_interactions_lattice.png` | Nature 183 mm flat-vector 3-zone protein + 1 Å / 5 Å Cartesian grid + connected LIGSITE PSP cavity lattice graph + atomic energy overlay |
+| `--diagrams ... spectrum` | `1m17_interactions_spectrum.png` + `.html` | Nature 183 mm 5-track atom-resolved SAR biophysical spectrum (fragment topology, burial vs. radial growth clearance, contact leverage, relative B-factor/pLDDT & buried polar check) + `.html` |
 | `--diagrams ... section` | `1m17_interactions_section.png` + `.html` | Tomographic 3D Connolly SES pocket cross-section, lifted front lid & 1:1 canyon depth profile (+ interactive HTML) |
 | `--diagrams ... atlas` | `1m17_interactions_atlas.png` + `.html` | 3-view orthographic blueprint: bathymetric XY plan + 1:1 YZ & XZ elevations + 3D enclosure telemetry (+ crosshair HTML) |
 | `--diagrams ... pharmacophore` | `1m17_interactions_pharmacophore.png` | LigandScout-style pharmacophore feature map |
@@ -187,8 +195,8 @@ to the folder given with `--outdir`:
 | `--export vega` / `plotly` | `_vega.vl.json` / `_plotly.json` + `.html` | Declarative Vega-Lite & Plotly specs for web/notebooks |
 
 Use `-o` to name the main image; its extension sets the format (`.png`,
-`.svg`, `.pdf`). Use `--diagrams` to pick any combination of the fourteen styles,
-for example `--diagrams section atlas pharmacophore chord`. Passing `all` draws
+`.svg`, `.pdf`). Use `--diagrams` to pick any combination of the seventeen styles,
+for example `--diagrams energy lattice spectrum section atlas`. Passing `all` draws
 every style (`rdkit` automatically skipped when RDKit is not installed).
 
 ### The three diagrams
@@ -276,6 +284,41 @@ pandamap example/1m17.pdb --ligand AQ4 --diagrams section --section-color minera
 
 # Interactive HTML explorer only (or static PNG without .html via --no-interactive)
 pandamap example/1m17.pdb --ligand AQ4 --diagrams section -o erlotinib_section.html
+```
+
+### Nature-Style Inference Suite: Atomic Energy (`--diagrams energy`), Pocket-Grid Lattice (`--diagrams lattice`) & SAR Spectrum (`--diagrams spectrum`)
+
+Three zero-dependency biophysical inference plates sized to exact **Nature Portfolio double-column width (`183 mm = 7.20 in`)**, set in **global Nature Arial/Helvetica typography** (`pdf.fonttype = 42`, `svg.fonttype = 'none'`), and rendered with the approved flat NPG palette:
+
+- **Atomic Energy Attribution (`--diagrams energy`, `draw_energy_attribution()`, `attribute_energies()`)**: Integrates the additive physics-based decomposition engine from [AtomicDockExplain](https://github.com/pritampanda15/AtomicDockExplain) (united-atom AMBER ff14SB protein charges, Gasteiger ligand equilibration, AMBER Lennard-Jones 12-6 with covalent exclusion, distance-dependent Coulomb `4r`, PandaMap-coupled Gaussian H-bonds, and linear hydrophobic contact energy) satisfying the exact additivity invariant `ΔE_total = Σ ΔE_atoms = Σ ΔE_residues = Σ ΔE_pairs`. Renders **a** 2D atomic ΔE map with clash/hotspot callouts, **b** stacked residue energy decomposition, and **c** top stabilizing & clashing atom–residue pairs (+ offline `.html` table).
+- **Pocket-Grid Cavity Lattice (`--diagrams lattice`, `draw_pocket_lattice()`)**: Flat-vector 4-panel geometric blueprint inspired by classic LIGSITE / Cartesian pocket-lattice schematics — **a** 3-zone protein cross-section (solvent / 1.4 Å SAS rim / core) over a 1 Å fine / 5 Å coarse grid, **b** connected LIGSITE Protein–Solvent–Protein (`PSP`) cavity lattice graph (`•—•—•`) isolating both the bound active site and secondary sub-pockets, **c** zoomed 1 Å active-site grid with per-atom ΔE circles and sparse directional contacts, and **d** NPG residue decomposition bars.
+- **SAR Biophysical Spectrum (`--diagrams spectrum`, `draw_sar_spectrum()`)**: Five synchronized tracks aligning every ligand heavy atom across chemically partitioned fragments (ordered from buried core to solvent-exposed handle) — **a** fragment topology & leverage halos, **b** mirrored 3D solid-angle burial (`↑ %`) vs. outward radial growth clearance (`↓ Å`) flagging growable sub-pocket bays (`≥3.2 Å`) and solvent exits, **c** geometric-optimality contact leverage bars, **d** normalized crystallographic B-factor (or AF3/Boltz pLDDT) with unsatisfied buried polar alerts, and **e** quantitative fragment summary table (+ offline `.html`).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/energy_attribution_1m17.png" alt="PandaMap Atomic Energy Attribution (1M17 AQ4) — Nature 183 mm plate" width="880">
+  <br>
+  <sub><b>Atomic energy attribution</b> (<code>--diagrams energy</code>): exact additive force-field decomposition (<code>ΔE = −8.29 kcal/mol</code> for EGFR–erlotinib) across ligand atoms, stacked residue components, and top stabilizing/destabilizing pairs.</sub>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_lattice_1els.png" alt="PandaMap Pocket-Grid Cavity Lattice (1ELS PAH) — Nature 183 mm plate" width="880">
+  <br>
+  <sub><b>Pocket-grid cavity lattice</b> (<code>--diagrams lattice</code>): flat-vector 3-zone protein + 1 Å / 5 Å Cartesian grid + connected LIGSITE PSP cavity graph isolating the buried enolase active site and secondary cavities alongside atomic ΔE and the <code>LYS 345 · C1</code> steric clash.</sub>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/sar_spectrum_1m17.png" alt="PandaMap SAR Biophysical Spectrum (1M17 AQ4) — Nature 183 mm plate" width="880">
+  <br>
+  <sub><b>SAR biophysical spectrum</b> (<code>--diagrams spectrum</code>): 5-track synchronized atom-resolved map of erlotinib fragments (<code>F1</code>–<code>F4</code>), pairing 3D pocket burial against outward growth clearance, contact leverage, relative B-factor rigidity, and the unsatisfied buried polar flag on <code>O3</code>.</sub>
+</p>
+
+```bash
+# Render all three Nature 183 mm biophysical inference plates in one run
+pandamap example/1m17.pdb --ligand AQ4 --diagrams energy lattice spectrum
+
+# Editable publication vector PDF/SVG or dark keynote mode
+pandamap example/1m17.pdb --ligand AQ4 --diagrams energy -o fig_energy.pdf
+pandamap example/1m17.pdb --ligand AQ4 --diagrams spectrum --color-scheme dark
 ```
 
 ### Pharmacophore Feature Map (`--diagrams pharmacophore`)
@@ -706,15 +749,15 @@ Diagrams:
   -d, --diagrams STYLE [STYLE ...]
                           modern, classic, 3d, chord, hydration, contour,
                           pharmacophore, rdkit, matrix, sequence, flow,
-                          geometry, section, atlas, all or none (default:
-                          modern, classic and 3d for one structure, modern in
-                          batch mode). The first is written to --output; the
-                          others get a _<style> suffix
+                          geometry, section, atlas, energy, lattice, spectrum,
+                          all or none (default: modern, classic and 3d for one
+                          structure, modern in batch mode). The first is
+                          written to --output; the others get a _<style> suffix
   --section-color MODE    Pocket-wall colouring for --diagrams section:
                           mineral_chemistry (default) or mineral
   --no-pocket-hydrophobic Hide hydrophobic / alkyl-pi lines on section & atlas
   --no-interactive        Skip companion interactive .html pages for chord,
-                          section, and atlas
+                          section, atlas, energy, and spectrum
   --smiles SMILES         Ligand SMILES bond-order template for --diagrams rdkit
   -e, --export FORMAT [...]
                           network (offline draggable HTML), tikz (LaTeX),
@@ -851,6 +894,14 @@ mapper.visualize("site_flow.png", style="flow")           # alluvial contact flo
 mapper.visualize("site_qc.png", style="geometry")         # distance geometry check
 mapper.visualize("site_section.png", style="section")     # tomographic 3D pocket cross-section (+ .html)
 mapper.visualize("site_atlas.png", style="atlas")         # 3-view orthographic pocket atlas (+ .html)
+mapper.visualize("site_energy.pdf", style="energy")       # Nature 183 mm atomic energy attribution (+ .html)
+mapper.visualize("site_lattice.pdf", style="lattice")     # Nature 183 mm pocket-grid cavity lattice
+mapper.visualize("site_spectrum.pdf", style="spectrum")   # Nature 183 mm SAR biophysical spectrum (+ .html)
+
+# Additive per-atom / per-residue energy decomposition (AtomicDockExplain engine)
+from pandamap import attribute_energies
+attr = attribute_energies(mapper)
+print(f"Total ΔE = {attr['totals']['total']:+.2f} kcal/mol")
 
 # Exporters (network HTML, LaTeX/TikZ, PyMOL, ChimeraX, Vega-Lite, Plotly)
 from pandamap import (write_network_html, write_tikz, write_pymol_script,
@@ -1039,164 +1090,6 @@ penalty for rotatable bonds:
 
 `--deltaG` and `mapper.estimate_binding_affinity()` still work and return the
 same number (also under the old key `dG_estimated`).
-
-## What's new
-
-### 4.9.0
-
-- **Tomographic 3D Binding-Pocket Cross-Section (`--diagrams section`, `draw_pocket_section()`)**: Pure-NumPy Connolly Solvent-Excluded Surface (SES) slice along the ligand's principal plane (~1 s, zero PyMOL/Blender/SciPy dependencies) combining four pixel-aligned panels: full-protein side-view orientation, zoomed **lifted front lid** with ceiling contacts, architectural cross-section with multi-scale ambient occlusion / 2 Å topographic depth contours / mineral physicochemical wall tinting (`--section-color mineral_chemistry|mineral`) / collision-free H-bond pills & 3D water nodes, and a **1:1 Å-locked longitudinal canyon depth profile** (`x` vs. `z`) plus a self-contained offline interactive `.html` explorer.
-- **3-View Orthographic Pocket Atlas (`--diagrams atlas`, `draw_pocket_atlas()`)**: Original CAD-style 2×2 orthographic engineering blueprint pairing a bathymetric **XY Plan View** (1.5 Å terraces on warm limestone / obsidian slate with charcoal CPK ligand sticks) with pixel-locked **YZ Transverse** and **XZ Longitudinal** elevations, a **Pocket Telemetry Card** (3D solid-angle enclosure %, back floor, roof arch, floor/roof balance, contact mix), and an offline interactive `.html` featuring live synchronized **3-axis crosshairs**.
-- **New CLI options**: `--diagrams section`, `--diagrams atlas`, `--section-color {mineral_chemistry,mineral}`, `--no-pocket-hydrophobic`, `--no-interactive`, direct `-o *.html` output for interactive-only explorers, and companion `.html` summary paths in CLI output.
-
-### 4.8.0
-
-- **Pose & Contact Evidence Validation (`--validate`, `validate()`)**: Six structural-evidence checks (MolProbity steric clashes, explicit `D–H···A` vs. proxy H-bond geometry, ligand occupancy/B-factor order vs. pocket, Shrake–Rupley SASA ligand burial, unsatisfied buried polar atoms, and AF3/Boltz/Chai confidence or X-ray resolution) printed in the report and exported in `--json`.
-- **Redesigned 80-Column Text Report (`--report`, `write_text_report()`)**: UTF-8 header card, plain-English Key Findings, eighth-block Interaction Profile bars, `bb`/`sc` + donor side + Jeffrey H-bond strength grades, Ligand N/O atom burial & polar partners table, ranked Residues, and exact Method cutoffs.
-- **9 New Diagram Styles (`--diagrams`)**: LigandScout-style **Pharmacophore Feature Map** (`pharmacophore`), MOE-style **Pocket Contour Map** (`contour`), **Circos Chord Diagram** (`chord`, static + offline interactive HTML), **Hydration Network Map** (`hydration`), **Interaction Difference Diagram** (`--compare FILE`), **RDKit 2D Contact Depiction** (`rdkit`, optional `--smiles`), **Contact Bubble Matrix** (`matrix`), **Collapsed Protein Sequence Track** (`sequence`), **Alluvial Contact Flow** (`flow`), and **Contact Geometry Check** (`geometry`).
-- **Animated MD Chord Diagrams (`trajectory_chord.html` + `--chord-movie`)**: Every MD run automatically writes an interactive animated Circos chord player (Play/Pause, sparkline scrubber, speed selector, `Animate MD` ↔ `Occupancy` toggle) alongside static `trajectory_chord.png`; `--chord-movie` / `create_chord_movie()` exports `.gif`/`.mp4` animations with smooth contact trails and a live timeline playhead.
-- **6 New Exporters (`--export`)**: Offline draggable **Interactive Network** (`network`), editable **LaTeX/TikZ** (`tikz`), **ChimeraX** (`.cxc`) & **PyMOL** (`.pml`) ray-traced scene scripts, plus **Vega-Lite** (`vega`) and **Plotly** (`plotly`) specs.
-- **Native AMBER MD support (pure Rust, zero external C libraries)**: Zero-dependency Rust decoders for **AMBER NetCDF-3 Classic & 64-bit Offset (`.nc`/`.ncdf`/`.ncrst`)** with O(1) random-access snapshot seeking, **AMBER `.prmtop`/`.parm7`** coordinate-free topologies, plus legacy **`.mdcrd`/`.crd`** and **`.rst7`/`.inpcrd`** files.
-- **AlphaFold 3 / Boltz / Chai-1 confidence overlays (`--plddt`, `--confidence PATH`, `load_confidence_data()`)**: Maps per-atom ligand pLDDT halos, AlphaFold 4-band residue cards, symmetric interface PAE (Å) with PAE-weighted line opacity, and summary `ipTM`/`pTM` headers onto the modern 2D diagram and `--json` output.
-- **Journal-Ready Publication Plates (`--pub-figure`, `--journal nature|jmc|acs|science|cell`, `--pocket-contour`, `draw_publication_plate()`)**: Four-panel figure sized to exact journal column widths with vector-editable SVG/PDF text, smooth binding-pocket pharmacophore contour, contact distance matrix, crystallographic validation, X-ray B-factor / AF3 pLDDT-PAE / Vina diagnostics, and auto-generated manuscript caption.
-- **New Stacked Vector Brand Identity, Interactive Colab Studio & Illustrated Manual**: Updated pure-vector light/dark stacked logo (`logo/pandamap-logo*.svg`), upload-and-run [notebooks/PandaMap_Interactive_Studio.ipynb](notebooks/PandaMap_Interactive_Studio.ipynb), and visual manual [docs/manual.md](docs/manual.md).
-
-### 4.7.1
-
-- **Prebuilt cross-platform PyPI wheels with bundled Rust `pandamap-engine`**: `pip install -U pandamap` now ships the compiled zero-dependency Rust MD engine directly inside wheels for Linux (`x86_64`, `aarch64` static musl), macOS (`arm64`, `x86_64`), and Windows (`win_amd64`) — enabling instant `--traj`, Dynamic 2D Occupancy Maps, and `--movie` out of the box with no Rust compiler required.
-- Added `pillow>=8.0.0` explicitly to core dependencies for `--movie` `.gif` output and hardened POSIX executable permissions when invoking the bundled engine binary.
-
-### 4.7.0
-
-- **Dynamic 2D Interaction Occupancy Map** (`trajectory_occupancy_map.png`, `draw_occupancy_map()`): open-source Maestro SID–style trajectory contact diagram showing the 2D skeletal ligand, radial two-line residue boxes with total occupancy (%), highlighted persistent residues (≥70%), persistence-scaled line thickness/opacity, and orientation-aware rounded pill badges (`π 80%`, `Aπ 88%`, `W 20%`). Supports all PandaMap colour schemes (`--color-scheme`) and vector `.svg`/`.pdf` output.
-- **Animated 2D Contact Movie** (`--movie [FILE]`, `--movie-fps`, `--movie-frames`, `create_trajectory_movie()`): smooth `.gif` (zero external binaries) or `.mp4` (via `ffmpeg`) animation with locked ligand & residue positions so contacts visibly form and break over time beside a live timestamp, score, and synced timeline playhead.
-- **Per-contact atom-anchored occupancy export**: Rust MD engine now exports `contact_occupancy.csv` (dominant `ligand_atom` / `protein_atom`, occupancy %, mean distance) and `ligand_reference.pdb` for PDB, GRO, and PDBQT topologies.
-- **New CLI flags**: `--min-occupancy PCT` (default `10.0`, with adaptive fallback), `--no-occupancy-map`, `--movie`, `--movie-fps`, and `--movie-frames`.
-
-### 4.6.0
-
-- **Rust MD trajectory & docking engine (`rust/pandamap-engine`)**: zero-dependency 3D spatial-hash + multi-core frame engine with a native pure-Rust GROMACS `.xtc` decoder (plus `.gro`, multi-`MODEL` `.pdb`, and multi-pose `.pdbqt`). Fingerprints 10,000 frames in ~0.14 s and real 686k-atom explicit-solvent trajectories in ~1 s.
-- **Interval snapshot rendering & ML outputs**: `--traj/-x`, `--every 1ns`/`10ns`/`500ps`, `--start`/`--end`, and `--stride` write `trajectory_summary.csv`, `residue_occupancy.csv`, ML-ready `trajectory_fingerprints.csv`, a 3-panel `trajectory_timeline.png`, and per-interval PandaMap snapshot directories (`snapshots/t_00000ns/`, …).
-- **Core accuracy & rendering fixes**: chain-aware homodimer scoring/solvent accessibility/diagrams, water bridges in the classic diagram and 3D HTML viewer, planar aromaticity perception (excluding saturated sp³ rings), multi-pose PDBQT `MODEL`/`ENDMDL` + AutoDock4 element preservation, `NeighborSearch`-accelerated solvent accessibility/metal coordination, and FreeSASA RSA parsing.
-
-### 4.5.0
-
-- **Colour schemes** for the modern, classic and 3D diagrams (`--color-scheme`), merged in from
-  PandaMap-Color: `default`, `colorblind`, `monochrome`, `dark`,
-  `publication`, or your own JSON file (PandaMap-Color files are accepted).
-
-### 4.4.1
-
-- **Two-water bridges**: a ligand linked to a residue through two waters
-  (ligand ··· water ··· water ··· protein) is now reported as a water bridge,
-  with both waters named, for example `via HOH 6 + HOH 88`.
-- **`--water-distance-only`** (`water_angle_check=False` in Python) accepts
-  water bridges on hydrogen-bond distances alone, which suits placed or
-  3D-RISM waters. The default keeps the PLIP angle test.
-- New example: [`example/water_bridge`](example/water_bridge), a complex with
-  3D-RISM waters, analysed with and without the angle test.
-
-### 4.4
-
-New:
-
-- **Three diagrams from one run**: a new modern 2D layout, the classic
-  diagram, and a new 3D contact view. Choose with `--diagrams`.
-- **Summary figure** (`--plots`): five publication-style panels built around
-  the 2D interaction map; `.pdf` and `.svg` output keeps the text editable.
-- **Redesigned text report** that names the atoms in each contact and adds a
-  per-residue table.
-- **Water bridges** are detected and shown in every output.
-- **Ligand drawing** shows double bonds and aromatic rings, and no longer
-  overlaps atoms (heme is drawn as a porphyrin with the iron in the centre).
-- **JSON export** (`--json`), **batch mode** (several files or a folder),
-  `--outdir` and `--quiet`.
-- **Interactive viewer** opens on the binding site, labels contacting atoms,
-  lists only the interactions present, and can be made self-contained with
-  `--3d-offline`.
-
-Changed results (re-run rather than mixing versions):
-
-- **No contact is counted twice.** "Attractive charge" duplicated every ionic
-  contact, and many atom pairs were listed as both alkyl–π and hydrophobic.
-  Contact counts drop accordingly (1M17: 24 → 19 including one new water
-  bridge).
-- **More than one hydrogen bond per residue** is reported when the atoms
-  differ (1ELS: 10 → 13).
-- **The ΔG estimate is now an "interaction score"** without Kd labels; see
-  [Interaction score](#interaction-score).
-- **Fixes**: solvent accessibility no longer changes between runs of the same
-  file; a metal far from the ligand is no longer reported as a ligand
-  interaction; residues with the same number in different chains are no longer
-  merged.
-
-Upgrading from 4.3:
-
-- A plain run writes three images instead of one, and the image at the default
-  path is the modern diagram. `--diagrams classic` gives the old single output.
-- The text report format changed. Scripts that parsed lines such as
-  `LEU694A -- 3.27Å -- AQ4` should read the CSV or JSON instead.
-- From Python, PandaMap no longer prints progress messages; they go to the
-  `pandamap` logger.
-- The `attractive_charge` key still exists in `mapper.interactions` but is
-  always empty.
-
-### 4.3.1
-
-- Windows: reports, CSV and the 3D page are written as UTF-8, and non-UTF-8
-  consoles no longer crash the run.
-- Without `--ligand`, one ligand is selected instead of merging every HETATM
-  group, waters included.
-- `--list-ligands`, `--chain`, `--resnum`, `--debug`; `pandamap --version`
-  works on its own; clearer errors for unknown ligands and unreadable files.
-
-<details>
-<summary><b>4.3</b>: correctness release (changes detected interactions and ΔG)</summary>
-
-| Change | Description |
-|---|---|
-| **Halogen bonds now detect Cl, Br and I** | The donor test was case-sensitive against BioPython's upper-cased element symbols (`'BR'`), so only fluorine was ever matched. Bromine, chlorine and iodine halogen bonds were undetectable |
-| **No more ΔG double-counting** | Each ionic contact was scored as both `ionic` (−1.80) and `salt_bridge` (−1.50); `cation_pi` and `pi_cation` overlapped and scored one contact twice |
-| **Carboxylate salt bridges detected** | Ligand anion perception excluded every carboxylate — the commonest anionic group in drug-like ligands |
-| **D–H···A angular criterion** | With explicit hydrogens the true donor angle is measured and must exceed 100° (PLIP's threshold) |
-| **Metal coordination no longer scored as covalent** | A Zn–His contact at 2.0 Å was being weighted −8.0 kcal/mol |
-| **Readable ligand depiction** | Larger ligands collapsed into an unreadable blob; marker size now tracks bond length |
-| **`--csv` and `--plots` outputs** | Machine-readable interaction table and a four-panel graphical report |
-| **3D HTML no longer crashes** | `object of type 'Atom' has no len()` on some ligands |
-| **Python API report fixed** | `generate_report()` rendered every residue as `UNK??` when passed `mapper.interactions` |
-| **Regression test suite** | 18 tests, no external downloads |
-| **`--dpi`, `--title`, `--no-3d-cues` now take effect** | All three were accepted by the CLI but never reached the renderer |
-
-Upgrading from 4.2, numbers will change:
-
-- **Ligands containing Cl, Br or I** gain halogen bonds that were previously
-  undetectable. On PDB 1US0 this recovers the Br···O(Thr113) bond at 2.97 Å.
-- **Ligands with carboxylate, phosphate or sulfonate groups** gain ionic
-  contacts that ligand anion perception previously missed.
-- **ΔG becomes less negative** for anything with charged groups, because
-  ionic contacts are no longer counted twice (−1.80 *and* −1.50). Benchmark
-  shifts: 1ELS −21.97 → −18.10, 1M17 −1.43 → −0.86, 1US0 −10.52 → −13.92
-  (1US0 becomes *more* negative, since it gains the bromine bond and two
-  carboxylate contacts).
-
-If you have published numbers from 4.2, re-run rather than mixing versions.
-
-</details>
-
-<details>
-<summary><b>4.2</b></summary>
-
-| Feature | Description |
-|---|---|
-| **Scientifically validated cutoffs** | H-bond lower bound 2.5 Å, ionic/salt bridge 5.5 Å, halogen lower bound 2.5 Å — aligned with PLIP and crystallographic surveys |
-| **RDKit 2D coordinates** | Chemically accurate 2D ligand layout when RDKit is available; PCA projection fallback requires no extra dependencies |
-| **Topology-based ring detection** | Iterative leaf-node pruning on the bond graph — identifies rings of any size without SMILES |
-| **Exact aromatic atom filtering** | Per-residue ring-atom name sets (PHE/TYR/TRP/HIS) eliminate false π-system contacts from β-carbons |
-| **Improved ΔG estimation** | Per-residue deduplication + distance decay + rotatable bond entropy penalty; thermodynamically calibrated Kd labels at 298 K |
-| **Trajectory analysis** | Multi-frame PDB/NMR ensemble analysis with per-interaction occupancy statistics and CSV export |
-| **Arc stagger in 2D diagram** | Multiple interactions to the same residue fan out with alternating curvature — no marker overlap |
-| **`--deltaG` CLI flag** | Estimate binding free energy directly from the command line |
-
-</details>
 
 ## Troubleshooting
 

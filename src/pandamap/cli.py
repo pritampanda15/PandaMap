@@ -128,10 +128,17 @@ def build_parser(version):
              "Connolly SES pocket cross-section with lifted front lid, 1:1 canyon "
              "depth profile, and interactive .html explorer), 'atlas' (3-view "
              "orthographic blueprint: bathymetric XY plan + 1:1 YZ & XZ elevations "
-             "+ 3D enclosure telemetry + synchronized crosshair .html), 'all' or "
-             "'none'. Default: modern, classic and 3d for one structure, modern in "
-             "batch mode. Several can be given, e.g. --diagrams section atlas. The "
-             "first is written to --output; the others get a _<style> suffix")
+             "+ 3D enclosure telemetry + synchronized crosshair .html), 'energy' "
+             "(Nature 183 mm AtomicDockExplain additive per-atom & per-residue "
+             "force-field energy decomposition + .html table), 'lattice' (Nature "
+             "183 mm flat-vector 3-zone pocket-grid LIGSITE cavity lattice & "
+             "atomic energy overlay), 'spectrum' (Nature 183 mm 5-track "
+             "atom-resolved SAR biophysical spectrum: burial vs. clearance, "
+             "contact leverage, B-factor/pLDDT & buried polar flags + .html), "
+             "'all' or 'none'. Default: modern, classic and 3d for one structure, "
+             "modern in batch mode. Several can be given, e.g. --diagrams energy "
+             "lattice spectrum. The first is written to --output; the others get "
+             "a _<style> suffix")
     parser.add_argument('--section-color', default='mineral_chemistry',
         choices=['mineral_chemistry', 'mineral'],
         help="Pocket-wall surface colouring for --diagrams section: "
@@ -142,7 +149,7 @@ def build_parser(version):
              "atlas to highlight polar, water, ionic, and pi anchors")
     parser.add_argument('--no-interactive', action='store_true',
         help="Skip writing companion interactive .html pages for 'chord', "
-             "'section', and 'atlas' diagrams")
+             "'section', 'atlas', 'energy', and 'spectrum' diagrams")
     parser.add_argument('--smiles', metavar='SMILES',
         help="SMILES of the ligand for the 'rdkit' diagram: bond orders are taken "
              "from it instead of being perceived from the 3D structure")
@@ -432,7 +439,7 @@ def _run_single(args, structure_file, say):
         say("Analysis complete. Diagrams saved:")
         for style, path in mapper.diagram_files.items():
             say(f"  {style:<15}{path}")
-            if style in ('chord', 'section', 'atlas') and not path.lower().endswith('.html'):
+            if style in ('chord', 'section', 'atlas', 'energy', 'spectrum') and not path.lower().endswith('.html'):
                 html_companion = os.path.splitext(path)[0] + '.html'
                 if os.path.exists(html_companion):
                     say(f"  {style + ' (html)':<15}{html_companion}")

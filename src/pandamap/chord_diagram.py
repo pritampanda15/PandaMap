@@ -855,7 +855,7 @@ _PAGE = """<!DOCTYPE html>
 <title>{title}</title>
 <style>
   body {{ margin: 0; background: {paper}; color: {ink};
-         font: 15px/1.4 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }}
+         font: 15px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif; }}
   main {{ max-width: 920px; margin: 0 auto; padding: 22px 16px 28px; text-align: center; }}
   h1 {{ font-size: 21px; font-weight: 600; margin: 0 0 6px; }}
   #chord {{ width: 100%; max-width: 780px; height: auto; display: block; margin: 0 auto; }}

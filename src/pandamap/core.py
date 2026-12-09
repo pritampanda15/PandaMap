@@ -51,7 +51,8 @@ HBOND_DON_ANGLE_MIN = 100.0
 # unless told otherwise.
 DIAGRAM_STYLES = ('modern', 'classic', '3d')
 EXTRA_STYLES = ('chord', 'hydration', 'contour', 'pharmacophore', 'rdkit', 'matrix',
-                'sequence', 'flow', 'geometry', 'section', 'atlas')   # drawn only when asked for
+                'sequence', 'flow', 'geometry', 'section', 'atlas',
+                'energy', 'lattice', 'spectrum')   # drawn only when asked for
 _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'pharmacophore': ('ligand_maps', 'draw_pharmacophore_map'),
                'rdkit': ('rdkit_view', 'draw_rdkit_depiction'),
@@ -60,7 +61,10 @@ _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'flow': ('contact_plots', 'draw_contact_flow'),
                'geometry': ('contact_plots', 'draw_geometry_check'),
                'section': ('pocket_section', 'draw_pocket_section'),
-               'atlas': ('pocket_atlas', 'draw_pocket_atlas')}
+               'atlas': ('pocket_atlas', 'draw_pocket_atlas'),
+               'energy': ('energy_attribution', 'draw_energy_attribution'),
+               'lattice': ('pocket_lattice', 'draw_pocket_lattice'),
+               'spectrum': ('sar_spectrum', 'draw_sar_spectrum')}
 _DIAGRAM_SUFFIX = {'modern': '_modern', 'classic': '_classic', '3d': '_3d'}
 
 # Water bridges: both hydrogen bonds within this distance window (Angstrom) and
@@ -1707,6 +1711,8 @@ class HybridProtLigMapper:
             elif style == 'atlas':
                 extra_kw.update(show_hydrophobic=pocket_hydrophobic,
                                 interactive=interactive)
+            elif style in ('energy', 'spectrum'):
+                extra_kw.update(interactive=interactive)
             return draw(self, output_file=output_file, dpi=dpi, title=title,
                         theme=load_color_scheme(color_scheme), **extra_kw)
         if style == 'chord':

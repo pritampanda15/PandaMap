@@ -123,7 +123,7 @@ _PAGE = """<!DOCTYPE html>
 <title>{title}</title>
 <style>
   body {{ margin: 0; background: {paper}; color: {ink};
-         font: 15px/1.4 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }}
+         font: 15px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif; }}
   main {{ max-width: 980px; margin: 0 auto; padding: 24px 16px; text-align: center; }}
   h1 {{ font-size: 22px; font-weight: 500; margin: 0 0 4px; }}
   svg {{ width: 100%; height: auto; display: block; margin: 0 auto; touch-action: none; }}
