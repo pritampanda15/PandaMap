@@ -51,14 +51,16 @@ HBOND_DON_ANGLE_MIN = 100.0
 # unless told otherwise.
 DIAGRAM_STYLES = ('modern', 'classic', '3d')
 EXTRA_STYLES = ('chord', 'hydration', 'contour', 'pharmacophore', 'rdkit', 'matrix',
-                'sequence', 'flow', 'geometry')            # drawn only when asked for
+                'sequence', 'flow', 'geometry', 'section', 'atlas')   # drawn only when asked for
 _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'pharmacophore': ('ligand_maps', 'draw_pharmacophore_map'),
                'rdkit': ('rdkit_view', 'draw_rdkit_depiction'),
                'matrix': ('contact_plots', 'draw_contact_matrix'),
                'sequence': ('contact_plots', 'draw_sequence_track'),
                'flow': ('contact_plots', 'draw_contact_flow'),
-               'geometry': ('contact_plots', 'draw_geometry_check')}
+               'geometry': ('contact_plots', 'draw_geometry_check'),
+               'section': ('pocket_section', 'draw_pocket_section'),
+               'atlas': ('pocket_atlas', 'draw_pocket_atlas')}
 _DIAGRAM_SUFFIX = {'modern': '_modern', 'classic': '_classic', '3d': '_3d'}
 
 # Water bridges: both hydrogen bonds within this distance window (Angstrom) and
@@ -1657,7 +1659,9 @@ class HybridProtLigMapper:
     def visualize(self, output_file='protein_ligand_interactions.png', figsize=None,
                   dpi=300, title=None, show_3d_cues=True, style='modern',
                   show_distances=True, show_nearby_residues=False, color_scheme=None,
-                  confidence=None, show_pocket_contour=False, smiles=None):
+                  confidence=None, show_pocket_contour=False, smiles=None,
+                  section_color='mineral_chemistry', pocket_hydrophobic=True,
+                  interactive=True):
         """
         Generate a complete 2D visualization of protein-ligand interactions.
 
@@ -1693,13 +1697,23 @@ class HybridProtLigMapper:
             import importlib
             module, name = _EXTRA_DRAW[style]
             draw = getattr(importlib.import_module(f'.{module}', __package__), name)
+            extra_kw = {}
+            if style == 'rdkit':
+                extra_kw['smiles'] = smiles
+            elif style == 'section':
+                extra_kw.update(color_by=section_color,
+                                show_hydrophobic=pocket_hydrophobic,
+                                interactive=interactive)
+            elif style == 'atlas':
+                extra_kw.update(show_hydrophobic=pocket_hydrophobic,
+                                interactive=interactive)
             return draw(self, output_file=output_file, dpi=dpi, title=title,
-                        theme=load_color_scheme(color_scheme),
-                        **({'smiles': smiles} if style == 'rdkit' else {}))
+                        theme=load_color_scheme(color_scheme), **extra_kw)
         if style == 'chord':
             from .chord_diagram import draw_chord_diagram
             return draw_chord_diagram(self, output_file=output_file, dpi=dpi, title=title,
-                                      theme=load_color_scheme(color_scheme))
+                                      theme=load_color_scheme(color_scheme),
+                                      interactive=interactive)
         if style == 'hydration':
             from .hydration_map import draw_hydration_map
             return draw_hydration_map(self, output_file=output_file, dpi=dpi, title=title,
@@ -2648,7 +2662,8 @@ class HybridProtLigMapper:
                      report_file=None, dpi=300, title=None, show_3d_cues=True,
                      diagrams=DIAGRAM_STYLES, show_nearby_residues=False,
                      color_scheme=None, confidence=None, show_pocket_contour=False,
-                     smiles=None, validate=False):
+                     smiles=None, validate=False, section_color='mineral_chemistry',
+                     pocket_hydrophobic=True, interactive=True):
         """
         Run the complete analysis pipeline.
         
@@ -2746,7 +2761,9 @@ class HybridProtLigMapper:
                 output_file=path, dpi=dpi, title=title, show_3d_cues=show_3d_cues,
                 style=style, show_nearby_residues=show_nearby_residues,
                 color_scheme=color_scheme, confidence=self.confidence_data,
-                show_pocket_contour=show_pocket_contour, smiles=smiles)
+                show_pocket_contour=show_pocket_contour, smiles=smiles,
+                section_color=section_color, pocket_hydrophobic=pocket_hydrophobic,
+                interactive=interactive)
         viz_file = self.diagram_files[diagrams[0]] if diagrams else None
         
         # Generate text report if requested

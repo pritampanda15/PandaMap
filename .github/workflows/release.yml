@@ -103,6 +103,12 @@ jobs:
               m = pandamap.HybridProtLigMapper(pdb, ligand_resname='AQ4')
               m.detect_interactions()
               assert pandamap.validate(m)['contacts'] > 0
+              sec_p = os.path.join(td, 'sec.png')
+              atl_p = os.path.join(td, 'atl.png')
+              pandamap.draw_pocket_section(m, output_file=sec_p, dpi=72)
+              pandamap.draw_pocket_atlas(m, output_file=atl_p, dpi=72)
+              assert os.path.isfile(sec_p) and os.path.isfile(os.path.join(td, 'sec.html'))
+              assert os.path.isfile(atl_p) and os.path.isfile(os.path.join(td, 'atl.html'))
           print('Standalone wheel smoke test passed!')
           "
           rm -rf smoke_venv

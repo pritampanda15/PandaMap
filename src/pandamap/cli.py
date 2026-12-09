@@ -124,10 +124,25 @@ def build_parser(version):
              "needs RDKit, see --smiles), 'matrix' (residue x ligand-atom bubble "
              "matrix), 'sequence' (binding residues along the sequence), 'flow' "
              "(alluvial ligand part -> type -> residue), 'geometry' (contact "
-             "distances against typical ranges), 'all' or 'none'. "
-             "Default: modern, classic and 3d for one structure, modern in batch "
-             "mode. Several can be given, e.g. --diagrams modern pharmacophore. The first "
-             "is written to --output; the others get a _<style> suffix")
+             "distances against typical ranges), 'section' (tomographic 3D "
+             "Connolly SES pocket cross-section with lifted front lid, 1:1 canyon "
+             "depth profile, and interactive .html explorer), 'atlas' (3-view "
+             "orthographic blueprint: bathymetric XY plan + 1:1 YZ & XZ elevations "
+             "+ 3D enclosure telemetry + synchronized crosshair .html), 'all' or "
+             "'none'. Default: modern, classic and 3d for one structure, modern in "
+             "batch mode. Several can be given, e.g. --diagrams section atlas. The "
+             "first is written to --output; the others get a _<style> suffix")
+    parser.add_argument('--section-color', default='mineral_chemistry',
+        choices=['mineral_chemistry', 'mineral'],
+        help="Pocket-wall surface colouring for --diagrams section: "
+             "'mineral_chemistry' (default; mineral-teal with subtle residue "
+             "chemistry tints) or 'mineral' (monochrome mineral-teal)")
+    parser.add_argument('--no-pocket-hydrophobic', action='store_true',
+        help="Hide hydrophobic / alkyl-pi contact lines on --diagrams section and "
+             "atlas to highlight polar, water, ionic, and pi anchors")
+    parser.add_argument('--no-interactive', action='store_true',
+        help="Skip writing companion interactive .html pages for 'chord', "
+             "'section', and 'atlas' diagrams")
     parser.add_argument('--smiles', metavar='SMILES',
         help="SMILES of the ligand for the 'rdkit' diagram: bond orders are taken "
              "from it instead of being perceived from the 3D structure")
@@ -388,7 +403,10 @@ def _run_single(args, structure_file, say):
         confidence=confidence,
         show_pocket_contour=args.pocket_contour,
         smiles=args.smiles,
-        validate=args.validate
+        validate=args.validate,
+        section_color=args.section_color,
+        pocket_hydrophobic=not args.no_pocket_hydrophobic,
+        interactive=not args.no_interactive,
     )
 
     if args.compare:
@@ -414,6 +432,10 @@ def _run_single(args, structure_file, say):
         say("Analysis complete. Diagrams saved:")
         for style, path in mapper.diagram_files.items():
             say(f"  {style:<15}{path}")
+            if style in ('chord', 'section', 'atlas') and not path.lower().endswith('.html'):
+                html_companion = os.path.splitext(path)[0] + '.html'
+                if os.path.exists(html_companion):
+                    say(f"  {style + ' (html)':<15}{html_companion}")
     else:
         say("Analysis complete (no diagrams requested).")
 

@@ -43,12 +43,7 @@ pandamap complex.pdb
 ```
 
 > **Already have PandaMap installed?** Upgrade with `pip install --upgrade pandamap`.
-> Now featuring **12 diagram styles** (including LigandScout-style **Pharmacophore Feature Maps**,
-> MOE-style **Pocket Contours**, **Circos Chord** diagrams, **Animated MD Chord** movies, **RDKit**
-> depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**,
-> and **Difference Maps**), **6 exporters** (draggable offline **Network HTML**, **LaTeX/TikZ**, **PyMOL**,
-> **ChimeraX**, **Vega-Lite**, **Plotly**), **AMBER NetCDF/`prmtop`** + **GROMACS `.xtc`** Rust MD engine,
-> **AlphaFold 3 / Boltz / Chai-1** confidence overlays, and journal-ready **Publication Plates**.
+> Now featuring **14 diagram styles** — led by zero-dependency **Tomographic 3D Pocket Cross-Sections** (`--diagrams section`) and **3-View Orthographic Pocket Atlases** (`--diagrams atlas`), alongside LigandScout-style **Pharmacophore Feature Maps**, MOE-style **Pocket Contours**, **Circos Chord** diagrams, **Animated MD Chord** movies, **RDKit** depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**, and **Difference Maps** — plus **6 exporters** (draggable offline **Network HTML**, **LaTeX/TikZ**, **PyMOL**, **ChimeraX**, **Vega-Lite**, **Plotly**), **AMBER NetCDF/`prmtop`** + **GROMACS `.xtc`** Rust MD engine, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and journal-ready **Publication Plates**.
 > See [What's new](#whats-new).
 
 That one command writes three diagrams of the same binding site:
@@ -64,6 +59,14 @@ Add `--diagrams` for **Pharmacophore Feature Maps**, **MOE-style Pocket Contours
 |:---:|:---:|:---:|:---:|
 | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pharmacophore_1m17.png" width="210"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/contour_1m17.png" width="210"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/chord_diagram_1m17.png" width="210"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/flow_1m17.png" width="210"> |
 | LigandScout-style pharmacophore map | MOE-style pocket & solvent exposure | Static + offline interactive HTML | Ligand part → type → residue |
+
+Slice straight through the 3D binding pocket in ~1 second (pure NumPy + Matplotlib — no PyMOL, Blender, or external ray-tracer) with `--diagrams section` and `--diagrams atlas`:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_section_1m17.png" alt="PandaMap Tomographic Binding-Pocket Cross-Section for EGFR-erlotinib (1M17)" width="880">
+  <br>
+  <sub><b>Tomographic pocket cross-section</b> (<code>--diagrams section</code>): PCA ligand-plane Connolly SES slice, lifted front lid, 2 Å depth contours, back-wall vs. front-lid contact badges, and a 1:1 Å-locked longitudinal canyon depth profile (+ offline interactive <code>.html</code>).</sub>
+</p>
 
 <sub>EGFR kinase with erlotinib (PDB 1M17, ligand AQ4). The file is in `example/`, and the
 [example gallery](https://github.com/pritampanda15/PandaMap/tree/main/example) shows every output for five structures.</sub>
@@ -166,6 +169,8 @@ to the folder given with `--outdir`:
 | `--3d` | `1m17_3d_visualization.html` | Interactive 3D viewer |
 | `--3d-offline` | `1m17_3d_visualization.html` | The same viewer with 3Dmol.js embedded, for use without internet |
 | `--score` | *(printed)* | Empirical interaction score and its breakdown |
+| `--diagrams ... section` | `1m17_interactions_section.png` + `.html` | Tomographic 3D Connolly SES pocket cross-section, lifted front lid & 1:1 canyon depth profile (+ interactive HTML) |
+| `--diagrams ... atlas` | `1m17_interactions_atlas.png` + `.html` | 3-view orthographic blueprint: bathymetric XY plan + 1:1 YZ & XZ elevations + 3D enclosure telemetry (+ crosshair HTML) |
 | `--diagrams ... pharmacophore` | `1m17_interactions_pharmacophore.png` | LigandScout-style pharmacophore feature map |
 | `--diagrams ... contour` | `1m17_interactions_contour.png` | MOE-style pocket contour & solvent exposure map |
 | `--diagrams ... chord` | `1m17_interactions_chord.png` + `.html` | Circos chord diagram (static + offline interactive HTML) |
@@ -182,8 +187,8 @@ to the folder given with `--outdir`:
 | `--export vega` / `plotly` | `_vega.vl.json` / `_plotly.json` + `.html` | Declarative Vega-Lite & Plotly specs for web/notebooks |
 
 Use `-o` to name the main image; its extension sets the format (`.png`,
-`.svg`, `.pdf`). Use `--diagrams` to pick any combination of the twelve styles,
-for example `--diagrams modern pharmacophore chord matrix`. Passing `all` draws
+`.svg`, `.pdf`). Use `--diagrams` to pick any combination of the fourteen styles,
+for example `--diagrams section atlas pharmacophore chord`. Passing `all` draws
 every style (`rdkit` automatically skipped when RDKit is not installed).
 
 ### The three diagrams
@@ -248,6 +253,30 @@ PandaMap-Color (`interaction_styles`, `element_colors`, `residue_colors`,
 `background_color`) work unchanged. In Python, pass `color_scheme=` to
 `run_analysis()` or `visualize()`. The summary figure (`--plots`) keeps its
 journal palette, and the HTML viewer its own colours.
+
+### Tomographic Pocket Cross-Section (`--diagrams section`) & 3-View Pocket Atlas (`--diagrams atlas`)
+
+Two zero-dependency 3D Connolly Solvent-Excluded Surface (SES) cross-section blueprints rendered directly in pure NumPy + Matplotlib in ~1 second — each automatically accompanied by a self-contained offline interactive `.html` explorer:
+
+- **Tomographic Pocket Cross-Section (`--diagrams section`)**: Slices the protein cleanly along the ligand's principal plane (PCA) into four locked panels — **a** full-protein side-view orientation, **b** zoomed **lifted front lid** showing ceiling contacts, **c** architectural cross-section with multi-scale ambient occlusion, 2 Å topographic depth contours, mineral physicochemical wall tinting (`--section-color mineral_chemistry|mineral`), real 3D water nodes, solid back-wall vs. dashed front-lid (`↑`) badges, and **d** a pixel-exact **1:1 Å-locked longitudinal canyon depth profile** (`x` vs. `z`).
+- **3-View Orthographic Pocket Atlas (`--diagrams atlas`)**: A CAD-style 2×2 engineering blueprint pairing a bathymetric **XY Plan View** (1.5 Å depth terraces on a warm limestone or dark obsidian slab with charcoal/CPK ligand sticks) with **1:1 pixel-locked YZ Transverse** and **XZ Longitudinal** elevations plus a **Pocket Telemetry Card** (3D solid-angle enclosure %, back floor, roof arch, floor/roof balance, and contact mix). The companion `.html` adds live synchronized **3-axis crosshairs** across all three views.
+
+| Tomographic Cross-Section — Dark (`--diagrams section -c dark`) | 3-View Orthographic Pocket Atlas (`--diagrams atlas`) |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_section_1m17_dark.png" width="440"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_atlas_1m17.png" width="440"> |
+| Dark keynote plate with lifted ceiling & 1:1 canyon profile | XY bathymetry + 1:1 YZ & XZ elevations + 3D enclosure telemetry |
+
+```bash
+# Tomographic pocket cross-section (+ offline interactive .html)
+pandamap example/1m17.pdb --ligand AQ4 --diagrams section
+
+# Both styles together in dark mode (or monochrome mineral wall / polar-only anchors)
+pandamap example/1m17.pdb --ligand AQ4 --diagrams section atlas --color-scheme dark
+pandamap example/1m17.pdb --ligand AQ4 --diagrams section --section-color mineral --no-pocket-hydrophobic
+
+# Interactive HTML explorer only (or static PNG without .html via --no-interactive)
+pandamap example/1m17.pdb --ligand AQ4 --diagrams section -o erlotinib_section.html
+```
 
 ### Pharmacophore Feature Map (`--diagrams pharmacophore`)
 
@@ -677,10 +706,15 @@ Diagrams:
   -d, --diagrams STYLE [STYLE ...]
                           modern, classic, 3d, chord, hydration, contour,
                           pharmacophore, rdkit, matrix, sequence, flow,
-                          geometry, all or none (default: modern, classic and
-                          3d for one structure, modern in batch mode). The
-                          first is written to --output; the others get a
-                          _<style> suffix
+                          geometry, section, atlas, all or none (default:
+                          modern, classic and 3d for one structure, modern in
+                          batch mode). The first is written to --output; the
+                          others get a _<style> suffix
+  --section-color MODE    Pocket-wall colouring for --diagrams section:
+                          mineral_chemistry (default) or mineral
+  --no-pocket-hydrophobic Hide hydrophobic / alkyl-pi lines on section & atlas
+  --no-interactive        Skip companion interactive .html pages for chord,
+                          section, and atlas
   --smiles SMILES         Ligand SMILES bond-order template for --diagrams rdkit
   -e, --export FORMAT [...]
                           network (offline draggable HTML), tikz (LaTeX),
@@ -815,6 +849,8 @@ mapper.visualize("site_matrix.png", style="matrix")       # contact bubble matri
 mapper.visualize("site_seq.svg", style="sequence")        # collapsed sequence track
 mapper.visualize("site_flow.png", style="flow")           # alluvial contact flow
 mapper.visualize("site_qc.png", style="geometry")         # distance geometry check
+mapper.visualize("site_section.png", style="section")     # tomographic 3D pocket cross-section (+ .html)
+mapper.visualize("site_atlas.png", style="atlas")         # 3-view orthographic pocket atlas (+ .html)
 
 # Exporters (network HTML, LaTeX/TikZ, PyMOL, ChimeraX, Vega-Lite, Plotly)
 from pandamap import (write_network_html, write_tikz, write_pymol_script,
@@ -1005,6 +1041,12 @@ penalty for rotatable bonds:
 same number (also under the old key `dG_estimated`).
 
 ## What's new
+
+### 4.9.0
+
+- **Tomographic 3D Binding-Pocket Cross-Section (`--diagrams section`, `draw_pocket_section()`)**: Pure-NumPy Connolly Solvent-Excluded Surface (SES) slice along the ligand's principal plane (~1 s, zero PyMOL/Blender/SciPy dependencies) combining four pixel-aligned panels: full-protein side-view orientation, zoomed **lifted front lid** with ceiling contacts, architectural cross-section with multi-scale ambient occlusion / 2 Å topographic depth contours / mineral physicochemical wall tinting (`--section-color mineral_chemistry|mineral`) / collision-free H-bond pills & 3D water nodes, and a **1:1 Å-locked longitudinal canyon depth profile** (`x` vs. `z`) plus a self-contained offline interactive `.html` explorer.
+- **3-View Orthographic Pocket Atlas (`--diagrams atlas`, `draw_pocket_atlas()`)**: Original CAD-style 2×2 orthographic engineering blueprint pairing a bathymetric **XY Plan View** (1.5 Å terraces on warm limestone / obsidian slate with charcoal CPK ligand sticks) with pixel-locked **YZ Transverse** and **XZ Longitudinal** elevations, a **Pocket Telemetry Card** (3D solid-angle enclosure %, back floor, roof arch, floor/roof balance, contact mix), and an offline interactive `.html` featuring live synchronized **3-axis crosshairs**.
+- **New CLI options**: `--diagrams section`, `--diagrams atlas`, `--section-color {mineral_chemistry,mineral}`, `--no-pocket-hydrophobic`, `--no-interactive`, direct `-o *.html` output for interactive-only explorers, and companion `.html` summary paths in CLI output.
 
 ### 4.8.0
 
