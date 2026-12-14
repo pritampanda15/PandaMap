@@ -28,16 +28,13 @@ jobs:
             platform_tag: manylinux_2_17_aarch64
             install_musl: true
             smoke_test: true
-          - os: macos-latest
+          - os: macos-14
             rust_target: aarch64-apple-darwin
             platform_tag: macosx_11_0_arm64
+            extra_rust_target: x86_64-apple-darwin
+            extra_platform_tag: macosx_10_12_x86_64
             install_musl: false
             smoke_test: true
-          - os: macos-latest
-            rust_target: x86_64-apple-darwin
-            platform_tag: macosx_10_12_x86_64
-            install_musl: false
-            smoke_test: false
           - os: windows-latest
             rust_target: x86_64-pc-windows-msvc
             platform_tag: win_amd64
@@ -68,6 +65,15 @@ jobs:
           --platform-tag ${{ matrix.platform_tag }}
           --outdir dist
 
+      - name: Cross-compile companion macOS x86_64 wheel on same runner
+        if: matrix.extra_rust_target != ''
+        run: |
+          rustup target add ${{ matrix.extra_rust_target }}
+          python scripts/build_platform_wheel.py \
+            --rust-target ${{ matrix.extra_rust_target }} \
+            --platform-tag ${{ matrix.extra_platform_tag }} \
+            --outdir dist
+
       - name: Smoke-test standalone wheel outside repository
         if: matrix.smoke_test
         shell: bash
@@ -79,7 +85,7 @@ jobs:
             PY="$(pwd)/smoke_venv/bin/python"
           fi
           "$PY" -m pip install --upgrade pip
-          "$PY" -m pip install dist/*.whl
+          "$PY" -m pip install dist/*${{ matrix.platform_tag }}.whl
           "$PY" -c "
           import os, subprocess, tempfile, pandamap
           from pandamap.rust_engine import find_rust_engine
