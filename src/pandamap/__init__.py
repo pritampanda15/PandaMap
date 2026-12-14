@@ -30,7 +30,7 @@ from .render_3d import render_contacts_3d
 from .batch import analyze_batch
 from .chord_diagram import (chord_data, draw_chord_diagram, draw_occupancy_chord,
                             occupancy_chord_data, create_chord_movie)
-from .hydration_map import draw_hydration_map, hydration_network
+from .hydration_map import draw_hydration_map, hydration_network, load_gist_data
 from .ligand_maps import draw_contour_map, draw_pharmacophore_map
 from .rdkit_view import draw_rdkit_depiction
 from .contact_plots import (draw_contact_flow, draw_contact_matrix, draw_geometry_check,
@@ -43,10 +43,14 @@ from .difference_diagram import draw_difference_diagram, difference_table
 from .text_report import write_text_report
 from .validation import validate, clashes, burial, unsatisfied_polar
 from .pocket_section import draw_pocket_section
-from .pocket_atlas import draw_pocket_atlas
+from .pocket_atlas import draw_pocket_atlas, draw_pocket_mollweide
 from .energy_attribution import attribute_energies, draw_energy_attribution
 from .pocket_lattice import draw_pocket_lattice
 from .sar_spectrum import draw_sar_spectrum
+from .growth_map import analyze_growth_vectors, draw_growth_map
+from .torsion_strain import compute_torsion_strain, draw_torsion_strain
+from .selectivity_map import (analyze_selectivity, draw_selectivity_map,
+                              load_selectivity_data)
 from .figure_parts import NATURE_FONT_RC, apply_nature_typography
 
 from .utils.versioning import check_for_updates_in_background
@@ -62,17 +66,20 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "analyze_batch", "list_ligands", "render_contacts_3d",
            "draw_chord_diagram", "chord_data", "draw_occupancy_chord",
            "occupancy_chord_data", "draw_hydration_map", "hydration_network",
-           "draw_difference_diagram", "difference_table",
+           "load_gist_data", "draw_difference_diagram", "difference_table",
            "draw_contour_map", "draw_pharmacophore_map", "draw_rdkit_depiction",
            "draw_contact_matrix", "draw_sequence_track", "draw_contact_flow",
            "draw_geometry_check", "write_network_html", "vega_lite_spec", "write_vega_lite",
            "plotly_figure", "write_plotly_html", "write_tikz", "write_chimerax_script",
            "write_pymol_script", "write_text_report", "validate", "clashes", "burial",
            "unsatisfied_polar", "draw_pocket_section", "draw_pocket_atlas",
-           "attribute_energies", "draw_energy_attribution",
+           "draw_pocket_mollweide", "attribute_energies", "draw_energy_attribution",
            "draw_pocket_lattice", "draw_sar_spectrum",
+           "analyze_growth_vectors", "draw_growth_map",
+           "compute_torsion_strain", "draw_torsion_strain",
+           "analyze_selectivity", "draw_selectivity_map", "load_selectivity_data",
            "NATURE_FONT_RC", "apply_nature_typography"]
-__version__ = "4.10.0"  # fallback when the package metadata is unavailable
+__version__ = "4.11.0"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:

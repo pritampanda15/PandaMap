@@ -43,7 +43,7 @@ pandamap complex.pdb
 ```
 
 > **Already have PandaMap installed?** Upgrade with `pip install --upgrade pandamap`.
-> Now featuring **17 diagram styles** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) — led by zero-dependency **Atomic Energy Attribution** (`--diagrams energy`, powered by [AtomicDockExplain](https://github.com/pritampanda15/AtomicDockExplain)), **Pocket-Grid Cavity Lattice** (`--diagrams lattice`), **SAR Biophysical Spectrum** (`--diagrams spectrum`), **Tomographic 3D Pocket Cross-Sections** (`--diagrams section`), and **3-View Orthographic Pocket Atlases** (`--diagrams atlas`), alongside LigandScout-style **Pharmacophore Feature Maps**, MOE-style **Pocket Contours**, **Circos Chord** diagrams, **Animated MD Chord** movies, **RDKit** depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**, and **Difference Maps** — plus **6 exporters** (draggable offline **Network HTML**, **LaTeX/TikZ**, **PyMOL**, **ChimeraX**, **Vega-Lite**, **Plotly**), **AMBER NetCDF/`prmtop`** + **GROMACS `.xtc`** Rust MD engine, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and journal-ready **Publication Plates**.
+> Now featuring **21 diagram styles** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) — led by zero-dependency **2D Growth-Vector & Steric Exclusion Maps** (`--diagrams growth`), **2D Torsion Strain & MD Rotor Entropy Maps** (`--diagrams strain`), **2D Selectivity & Clinical Resistance Maps** (`--diagrams selectivity`), **360° Equal-Area Mollweide Pocket Projections** (`--diagrams mollweide`), **RustWater / GIST Hydration Maps** (`--gist`), **Atomic Energy Attribution** (`--diagrams energy`, powered by [AtomicDockExplain](https://github.com/pritampanda15/AtomicDockExplain)), **Pocket-Grid Cavity Lattice** (`--diagrams lattice`), **SAR Biophysical Spectrum** (`--diagrams spectrum`), **Tomographic 3D Pocket Cross-Sections** (`--diagrams section`), and **3-View Orthographic Pocket Atlases** (`--diagrams atlas`), alongside LigandScout-style **Pharmacophore Feature Maps**, MOE-style **Pocket Contours**, **Circos Chord** diagrams, **Animated MD Chord** movies, **RDKit** depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**, and **Difference Maps** — plus **6 exporters**, **AMBER NetCDF/`prmtop`** + **GROMACS `.xtc`** Rust MD engine, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and journal-ready **Publication Plates**.
 
 That one command writes three diagrams of the same binding site:
 
@@ -73,6 +73,13 @@ Decompose per-atom binding energetics, trace 1 Å LIGSITE cavity lattices, and p
 |:---:|:---:|:---:|
 | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/energy_attribution_1m17.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_lattice_1els.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/sar_spectrum_1m17.png" width="285"> |
 | Additive per-atom & residue ΔE (`AtomicDockExplain`) | Flat 3-zone protein + 1 Å LIGSITE PSP lattice | 5-track burial, growth bay, leverage & B-factor |
+
+Map medicinal-chemistry **growth vectors & steric walls**, **empirical CSD torsion strain & MD rotor entropy**, **family selectivity & clinical resistance hotspots**, and **360° equal-area Mollweide pockets** in one command with `--diagrams growth strain selectivity mollweide`:
+
+| Growth vectors & steric walls (`growth`) | Torsion strain & entropy (`strain`) | Selectivity & resistance (`selectivity`) | 360° Mollweide pocket (`mollweide`) |
+|:---:|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/growth_map_1m17.png" width="215"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/torsion_strain_1m17.png" width="215"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/selectivity_map_1m17.png" width="215"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/mollweide_1m17.png" width="215"> |
+| Emerald cones (Å / Å³), exits & bumpers | Circular CSD dihedral gauges + MD −TΔS | Kinome conservation & `T790M` alert | Zero-occlusion 4π sr spherical globe |
 
 <sub>EGFR kinase with erlotinib (PDB 1M17, ligand AQ4). The file is in `example/`, and the
 [example gallery](https://github.com/pritampanda15/PandaMap/tree/main/example) shows every output for five structures.</sub>
@@ -174,15 +181,19 @@ to the folder given with `--outdir`:
 | `--3d` | `1m17_3d_visualization.html` | Interactive 3D viewer |
 | `--3d-offline` | `1m17_3d_visualization.html` | The same viewer with 3Dmol.js embedded, for use without internet |
 | `--score` | *(printed)* | Empirical interaction score and its breakdown |
+| `--diagrams ... growth` | `1m17_interactions_growth.png` + `.html` | Nature 183 mm 2D Growth-Vector & Steric Exclusion Map (emerald subpocket cones Å / Å³, blue solvent/PROTAC exits & hatched steric bumpers `<3.6 Å`) + `.html` |
+| `--diagrams ... strain` | `1m17_interactions_strain.png` + `.html` | Nature 183 mm 2D Torsion Strain & Conformational Entropy Map (empirical CSD dihedral gauges, flexible-tail entropy ribbons & MD `−TΔS`) + `.html` |
+| `--diagrams ... selectivity` | `1m17_interactions_selectivity.png` + `.html` | Nature 183 mm 2D Selectivity & Clinical Resistance Map (family conservation % anchors vs. selectivity pockets + clinical resistance mutations via built-in panels, `--selectivity-data`, or `--uniprot`) + `.html` |
+| `--diagrams ... mollweide` | `1m17_interactions_mollweide.png` | Nature 183 mm 360° equal-area Mollweide spherical cavity projection (also via `--diagrams atlas --atlas-projection mollweide`) |
 | `--diagrams ... energy` | `1m17_interactions_energy.png` + `.html` | Nature 183 mm AtomicDockExplain additive per-atom & per-residue force-field energy decomposition (`vdW`, `H-bond`, `Hydrophobic`, `Elec`) + offline `.html` table |
 | `--diagrams ... lattice` | `1m17_interactions_lattice.png` | Nature 183 mm flat-vector 3-zone protein + 1 Å / 5 Å Cartesian grid + connected LIGSITE PSP cavity lattice graph + atomic energy overlay |
 | `--diagrams ... spectrum` | `1m17_interactions_spectrum.png` + `.html` | Nature 183 mm 5-track atom-resolved SAR biophysical spectrum (fragment topology, burial vs. radial growth clearance, contact leverage, relative B-factor/pLDDT & buried polar check) + `.html` |
 | `--diagrams ... section` | `1m17_interactions_section.png` + `.html` | Tomographic 3D Connolly SES pocket cross-section, lifted front lid & 1:1 canyon depth profile (+ interactive HTML) |
-| `--diagrams ... atlas` | `1m17_interactions_atlas.png` + `.html` | 3-view orthographic blueprint: bathymetric XY plan + 1:1 YZ & XZ elevations + 3D enclosure telemetry (+ crosshair HTML) |
+| `--diagrams ... atlas` | `1m17_interactions_atlas.png` + `.html` | 3-view orthographic blueprint: bathymetric XY plan + 1:1 YZ & XZ elevations + 3D enclosure telemetry (+ crosshair HTML), or 360° Mollweide via `--atlas-projection mollweide` |
 | `--diagrams ... pharmacophore` | `1m17_interactions_pharmacophore.png` | LigandScout-style pharmacophore feature map |
 | `--diagrams ... contour` | `1m17_interactions_contour.png` | MOE-style pocket contour & solvent exposure map |
 | `--diagrams ... chord` | `1m17_interactions_chord.png` + `.html` | Circos chord diagram (static + offline interactive HTML) |
-| `--diagrams ... hydration` | `1m17_interactions_hydration.png` | First- and second-shell water hydration network map |
+| `--diagrams ... hydration` | `1m17_interactions_hydration.png` | First- and second-shell water hydration network map; add `--gist FILE` (RustWater / GIST `.json`/`.csv`/`.pdb`/`.dx`) for displaced apo-water ghosts & ΔG coloring |
 | `--diagrams ... rdkit` | `1m17_interactions_rdkit.png` | RDKit 2D depiction with highlighted contacts (`--smiles` optional) |
 | `--diagrams ... matrix` | `1m17_interactions_matrix.png` | Residue × ligand-atom distance bubble matrix with marginal counts |
 | `--diagrams ... sequence` | `1m17_interactions_sequence.png` | Collapsed protein sequence track highlighting binding motifs |
@@ -195,8 +206,8 @@ to the folder given with `--outdir`:
 | `--export vega` / `plotly` | `_vega.vl.json` / `_plotly.json` + `.html` | Declarative Vega-Lite & Plotly specs for web/notebooks |
 
 Use `-o` to name the main image; its extension sets the format (`.png`,
-`.svg`, `.pdf`). Use `--diagrams` to pick any combination of the seventeen styles,
-for example `--diagrams energy lattice spectrum section atlas`. Passing `all` draws
+`.svg`, `.pdf`). Use `--diagrams` to pick any combination of the twenty-one styles,
+for example `--diagrams growth strain selectivity mollweide energy lattice spectrum`. Passing `all` draws
 every style (`rdkit` automatically skipped when RDKit is not installed).
 
 ### The three diagrams
@@ -319,6 +330,54 @@ pandamap example/1m17.pdb --ligand AQ4 --diagrams energy lattice spectrum
 # Editable publication vector PDF/SVG or dark keynote mode
 pandamap example/1m17.pdb --ligand AQ4 --diagrams energy -o fig_energy.pdf
 pandamap example/1m17.pdb --ligand AQ4 --diagrams spectrum --color-scheme dark
+```
+
+### Medicinal Chemistry 2D Overlay Suite (`growth`, `strain`, `selectivity`), RustWater/GIST Hydration & 360° Mollweide Pockets
+
+Five additional zero-dependency Nature 183 mm visualizations designed specifically for hit-to-lead SAR, conformational pose QC, resistance profiling, hydration thermodynamics, and zero-occlusion cavity comparison:
+
+- **2D Growth-Vector & Steric Exclusion Map (`--diagrams growth`, `draw_growth_map()`, `analyze_growth_vectors()`)**: Projects **directional emerald growth cones** (exact outward probe depth in Å + 1 Å LIGSITE connected subpocket volume in Å³), **blue solvent/PROTAC linker exit vectors**, and **hatched steric exclusion bumpers (`< 3.6 Å`)** straight onto the 2D skeletal ligand alongside ranked growth-bay and steric-wall bar panels (+ offline `.html`).
+- **2D Torsion Strain & Conformational Entropy Map (`--diagrams strain`, `draw_torsion_strain()`, `compute_torsion_strain()`)**: Bundles a lightweight empirical CSD torsion-energy library (aryl-ether, aryl-amine, glycol `O–C–C–O` gauche effect, aryl-amide, biaryl, aryl-alkyl, ester, sulfonamide, phosphonate, alkane) to render **mini 24-sector circular dihedral strain gauges** for every rotatable bond, flexible-chain entropy ribbons, and CSD potential curves. When multi-frame coordinates (`traj_coords` or multi-MODEL PDB) are supplied, automatically overlays **MD conformational rotor entropy (`−TΔS`)** clouds.
+- **2D Selectivity & Clinical Resistance Map (`--diagrams selectivity`, `draw_selectivity_map()`, `analyze_selectivity()`)**: Color-codes ligand contact halos and residue badges by **target-family conservation %** (conserved pan-family potency anchors `≥80%` vs. variable selectivity pockets `<45%`) and flags **clinical resistance mutation sites** (e.g., EGFR `T790M`, `C797S`, ABL1 `T315I`) directly on the contacting ligand atoms. Supports built-in curated target panels, custom `--selectivity-data JSON`, and optional live UniProt REST queries (`--uniprot ID`).
+- **RustWater / GIST Hydration Upgrade (`--diagrams hydration --gist FILE`, `load_gist_data()`)**: Parses `.json`, `.csv`/`.tsv`, apo-water `.pdb`, or OpenDX `.dx` GIST grids to draw **dashed amber displaced apo-water ghosts underneath the ligand**, buried polar desolvation-cost halos, and **$\Delta G$-colored happy (teal) vs. unhappy (red) retained water beads**.
+- **360° Equal-Area Mollweide Pocket Projection (`--diagrams mollweide` or `--diagrams atlas --atlas-projection mollweide`, `draw_pocket_mollweide()`)**: Projects the entire 4π steradian binding cavity around the ligand centroid onto a single zero-occlusion equal-area Mollweide globe with radial wall bathymetry, dashed cyan solvent-exit portals, projected ligand scaffold, contacting residue markers, solid-angle radius histogram, and hemisphere enclosure balance.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/growth_map_1m17.png" alt="PandaMap 2D Growth-Vector & Steric Exclusion Map (1M17 AQ4)" width="880">
+  <br>
+  <sub><b>Growth-vector &amp; steric exclusion map</b> (<code>--diagrams growth</code>): emerald subpocket growth cones (depth Å &amp; LIGSITE volume Å³), blue solvent/PROTAC exits, hatched red steric bumpers (&lt;3.6 Å), and ranked growth/wall panels.</sub>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/torsion_strain_1m17.png" alt="PandaMap 2D Torsion Strain & Conformational Entropy Map (1M17 AQ4)" width="880">
+  <br>
+  <sub><b>Torsion strain &amp; conformational entropy map</b> (<code>--diagrams strain</code>): empirical CSD dihedral strain gauges on every rotatable bond, flexible-chain rotor entropy ribbons, per-rotor breakdown, and CSD potential profiles.</sub>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/selectivity_map_1m17.png" alt="PandaMap 2D Selectivity & Clinical Resistance Map (1M17 AQ4)" width="880">
+  <br>
+  <sub><b>Selectivity &amp; clinical resistance map</b> (<code>--diagrams selectivity</code>): kinome conservation % separating conserved potency anchors (navy, ≥80%) from variable selectivity pockets (teal, &lt;45%), with the clinical EGFR gatekeeper resistance hotspot (<code>THR 766 → T790M, &gt;100×</code>) flagged directly on the contacting quinazoline nitrogen.</sub>
+</p>
+
+| 360° Equal-Area Mollweide Pocket (`--diagrams mollweide`) | RustWater / GIST Hydration Upgrade (`--diagrams hydration --gist`) |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/mollweide_1m17.png" width="490"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/hydration_gist_1m17.png" width="370"> |
+| Zero-occlusion 4π sr spherical cavity bathymetry, solvent portal & hemisphere balance | Dashed amber displaced apo-water ghosts underneath ligand + ΔG-colored waters |
+
+```bash
+# Growth vectors, CSD torsion strain, selectivity/resistance, and 360° Mollweide pocket
+pandamap example/1m17.pdb --ligand AQ4 --diagrams growth strain selectivity mollweide
+
+# Custom selectivity JSON or live UniProt clinical variant lookup
+pandamap complex.pdb --diagrams selectivity --selectivity-data kinome_panel.json
+pandamap complex.pdb --diagrams selectivity --uniprot P00533
+
+# RustWater / GIST hydration thermodynamics overlay (.json, .csv, .tsv, .pdb, or .dx)
+pandamap example/1m17.pdb --ligand AQ4 --diagrams hydration --gist rustwater_sites.json
+
+# Switch Pocket Atlas directly to 360° equal-area Mollweide projection
+pandamap example/1m17.pdb --ligand AQ4 --diagrams atlas --atlas-projection mollweide
 ```
 
 ### Pharmacophore Feature Map (`--diagrams pharmacophore`)
@@ -749,15 +808,26 @@ Diagrams:
   -d, --diagrams STYLE [STYLE ...]
                           modern, classic, 3d, chord, hydration, contour,
                           pharmacophore, rdkit, matrix, sequence, flow,
-                          geometry, section, atlas, energy, lattice, spectrum,
-                          all or none (default: modern, classic and 3d for one
-                          structure, modern in batch mode). The first is
-                          written to --output; the others get a _<style> suffix
+                          geometry, section, atlas, mollweide, energy, lattice,
+                          spectrum, growth, strain, selectivity, all or none
+                          (default: modern, classic and 3d for one structure,
+                          modern in batch mode). The first is written to
+                          --output; the others get a _<style> suffix
   --section-color MODE    Pocket-wall colouring for --diagrams section:
                           mineral_chemistry (default) or mineral
-  --no-pocket-hydrophobic Hide hydrophobic / alkyl-pi lines on section & atlas
+  --atlas-projection MODE Projection for --diagrams atlas: ortho (default) or
+                          mollweide (360° equal-area spherical cavity map)
+  --gist FILE             RustWater / GIST hydration-site thermodynamics file
+                          (.json, .csv, .tsv, .pdb, or .dx) for hydration map
+  --selectivity-data FILE Custom JSON of family conservation % and clinical
+                          resistance mutations for --diagrams selectivity
+  --uniprot ID            Optional UniProt accession for live resistance-variant
+                          enrichment in --diagrams selectivity
+  --no-pocket-hydrophobic Hide hydrophobic / alkyl-pi lines on section, atlas &
+                          mollweide
   --no-interactive        Skip companion interactive .html pages for chord,
-                          section, atlas, energy, and spectrum
+                          section, atlas, energy, spectrum, growth, strain,
+                          and selectivity
   --smiles SMILES         Ligand SMILES bond-order template for --diagrams rdkit
   -e, --export FORMAT [...]
                           network (offline draggable HTML), tikz (LaTeX),
@@ -897,11 +967,18 @@ mapper.visualize("site_atlas.png", style="atlas")         # 3-view orthographic 
 mapper.visualize("site_energy.pdf", style="energy")       # Nature 183 mm atomic energy attribution (+ .html)
 mapper.visualize("site_lattice.pdf", style="lattice")     # Nature 183 mm pocket-grid cavity lattice
 mapper.visualize("site_spectrum.pdf", style="spectrum")   # Nature 183 mm SAR biophysical spectrum (+ .html)
+mapper.visualize("site_growth.pdf", style="growth")       # 2D growth cones, solvent exits & steric bumpers (+ .html)
+mapper.visualize("site_strain.pdf", style="strain")       # 2D CSD torsion strain gauges & MD -TdS (+ .html)
+mapper.visualize("site_sel.pdf", style="selectivity")     # 2D family selectivity & clinical resistance (+ .html)
+mapper.visualize("site_moll.pdf", style="mollweide")      # 360° equal-area Mollweide cavity globe
+mapper.visualize("site_gist.png", style="hydration", gist_data="rustwater_sites.json")
 
-# Additive per-atom / per-residue energy decomposition (AtomicDockExplain engine)
-from pandamap import attribute_energies
+# Programmatic inference engines (AtomicDockExplain, growth vectors, CSD strain, selectivity)
+from pandamap import (attribute_energies, analyze_growth_vectors,
+                      compute_torsion_strain, analyze_selectivity)
 attr = attribute_energies(mapper)
 print(f"Total ΔE = {attr['totals']['total']:+.2f} kcal/mol")
+print("Torsion strain:", compute_torsion_strain(mapper)["total_strain_kcal"], "kcal/mol")
 
 # Exporters (network HTML, LaTeX/TikZ, PyMOL, ChimeraX, Vega-Lite, Plotly)
 from pandamap import (write_network_html, write_tikz, write_pymol_script,

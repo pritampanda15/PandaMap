@@ -51,8 +51,8 @@ HBOND_DON_ANGLE_MIN = 100.0
 # unless told otherwise.
 DIAGRAM_STYLES = ('modern', 'classic', '3d')
 EXTRA_STYLES = ('chord', 'hydration', 'contour', 'pharmacophore', 'rdkit', 'matrix',
-                'sequence', 'flow', 'geometry', 'section', 'atlas',
-                'energy', 'lattice', 'spectrum')   # drawn only when asked for
+                'sequence', 'flow', 'geometry', 'section', 'atlas', 'mollweide',
+                'energy', 'lattice', 'spectrum', 'growth', 'strain', 'selectivity')   # drawn only when asked for
 _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'pharmacophore': ('ligand_maps', 'draw_pharmacophore_map'),
                'rdkit': ('rdkit_view', 'draw_rdkit_depiction'),
@@ -62,9 +62,13 @@ _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'geometry': ('contact_plots', 'draw_geometry_check'),
                'section': ('pocket_section', 'draw_pocket_section'),
                'atlas': ('pocket_atlas', 'draw_pocket_atlas'),
+               'mollweide': ('pocket_atlas', 'draw_pocket_mollweide'),
                'energy': ('energy_attribution', 'draw_energy_attribution'),
                'lattice': ('pocket_lattice', 'draw_pocket_lattice'),
-               'spectrum': ('sar_spectrum', 'draw_sar_spectrum')}
+               'spectrum': ('sar_spectrum', 'draw_sar_spectrum'),
+               'growth': ('growth_map', 'draw_growth_map'),
+               'strain': ('torsion_strain', 'draw_torsion_strain'),
+               'selectivity': ('selectivity_map', 'draw_selectivity_map')}
 _DIAGRAM_SUFFIX = {'modern': '_modern', 'classic': '_classic', '3d': '_3d'}
 
 # Water bridges: both hydrogen bonds within this distance window (Angstrom) and
@@ -1665,7 +1669,9 @@ class HybridProtLigMapper:
                   show_distances=True, show_nearby_residues=False, color_scheme=None,
                   confidence=None, show_pocket_contour=False, smiles=None,
                   section_color='mineral_chemistry', pocket_hydrophobic=True,
-                  interactive=True):
+                  interactive=True, gist_data=None, selectivity_data=None,
+                  uniprot_id=None, fetch_uniprot=False, atlas_projection='ortho',
+                  traj_coords=None):
         """
         Generate a complete 2D visualization of protein-ligand interactions.
 
@@ -1710,9 +1716,19 @@ class HybridProtLigMapper:
                                 interactive=interactive)
             elif style == 'atlas':
                 extra_kw.update(show_hydrophobic=pocket_hydrophobic,
-                                interactive=interactive)
-            elif style in ('energy', 'spectrum'):
+                                interactive=interactive,
+                                projection=atlas_projection)
+            elif style == 'mollweide':
+                extra_kw.update(show_hydrophobic=pocket_hydrophobic)
+            elif style in ('energy', 'spectrum', 'growth'):
                 extra_kw.update(interactive=interactive)
+            elif style == 'strain':
+                extra_kw.update(interactive=interactive, traj_coords=traj_coords)
+            elif style == 'selectivity':
+                extra_kw.update(interactive=interactive,
+                                selectivity_data=selectivity_data,
+                                uniprot_id=uniprot_id,
+                                fetch_uniprot=fetch_uniprot)
             return draw(self, output_file=output_file, dpi=dpi, title=title,
                         theme=load_color_scheme(color_scheme), **extra_kw)
         if style == 'chord':
@@ -1724,7 +1740,8 @@ class HybridProtLigMapper:
             from .hydration_map import draw_hydration_map
             return draw_hydration_map(self, output_file=output_file, dpi=dpi, title=title,
                                       show_distances=show_distances,
-                                      theme=load_color_scheme(color_scheme))
+                                      theme=load_color_scheme(color_scheme),
+                                      gist_data=gist_data)
         if style == '3d':
             return self.render_contacts_3d(output_file=output_file, dpi=dpi, title=title,
                                            show_distances=show_distances,
@@ -2669,7 +2686,9 @@ class HybridProtLigMapper:
                      diagrams=DIAGRAM_STYLES, show_nearby_residues=False,
                      color_scheme=None, confidence=None, show_pocket_contour=False,
                      smiles=None, validate=False, section_color='mineral_chemistry',
-                     pocket_hydrophobic=True, interactive=True):
+                     pocket_hydrophobic=True, interactive=True, gist_data=None,
+                     selectivity_data=None, uniprot_id=None, fetch_uniprot=False,
+                     atlas_projection='ortho', traj_coords=None):
         """
         Run the complete analysis pipeline.
         
@@ -2769,7 +2788,10 @@ class HybridProtLigMapper:
                 color_scheme=color_scheme, confidence=self.confidence_data,
                 show_pocket_contour=show_pocket_contour, smiles=smiles,
                 section_color=section_color, pocket_hydrophobic=pocket_hydrophobic,
-                interactive=interactive)
+                interactive=interactive, gist_data=gist_data,
+                selectivity_data=selectivity_data, uniprot_id=uniprot_id,
+                fetch_uniprot=fetch_uniprot, atlas_projection=atlas_projection,
+                traj_coords=traj_coords)
         viz_file = self.diagram_files[diagrams[0]] if diagrams else None
         
         # Generate text report if requested

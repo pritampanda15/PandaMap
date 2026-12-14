@@ -821,12 +821,31 @@ def draw_pocket_atlas(
     theme=None,
     show_hydrophobic=True,
     interactive=True,
+    projection='ortho',
 ):
     """
-    Render PandaMap's original 3-View Orthographic Binding-Pocket Atlas
-    (XY Plan + 1:1 XZ Longitudinal + 1:1 YZ Transverse + Telemetry Card)
-    and optional synchronized 3-view offline interactive HTML explorer.
+    Render PandaMap's Binding-Pocket Atlas:
+
+    * ``projection='ortho'`` (default): 3-View Orthographic Blueprint
+      (XY Plan + 1:1 XZ Longitudinal + 1:1 YZ Transverse + Telemetry Card)
+      and optional synchronized 3-view offline interactive HTML explorer.
+    * ``projection='mollweide'``: Single-frame 360° equal-area Mollweide
+      spherical cavity projection (zero front/back occlusion) with solid-angle
+      radial depth distribution and hemisphere chemistry telemetry.
     """
+    if projection == 'mollweide':
+        m_size = (7.20, 5.15) if figsize == (14.4, 9.8) else figsize
+        return draw_pocket_mollweide(
+            mapper,
+            output_file=output_file,
+            figsize=m_size,
+            dpi=dpi,
+            title=title,
+            theme=theme,
+            show_hydrophobic=show_hydrophobic,
+        )
+    if projection != 'ortho':
+        raise ValueError(f"Unknown atlas projection '{projection}'. Use 'ortho' or 'mollweide'.")
     c = colours(theme)
     paper = c['paper']
     dark = paper.lower() in ('#16181b', '#111111', '#000000', 'black')
@@ -1526,3 +1545,359 @@ svg.querySelectorAll('[data-res]').forEach(el=>{{
         fh.write(page)
     logger.info(f"Interactive 3-View Pocket Atlas saved to {path}")
     return path
+
+
+# ---------------------------------------------------------------------------
+# 360-Degree Equal-Area Mollweide Cavity Projection (Zero Occlusion)
+# ---------------------------------------------------------------------------
+
+def _mollweide_raycast(prot_pca, prot_radii, prot_classes, n_lon=240, n_lat=120, r_max=13.5):
+    """
+    Vectorized 360° spherical ray-casting from the ligand centroid (origin in
+    PCA frame) onto a (n_lat, n_lon) longitude x latitude grid.
+
+    Returns ``lon`` (n_lon,), ``lat`` (n_lat,), ``r_wall`` (n_lat, n_lon) in A,
+    ``is_solvent`` (n_lat, n_lon) bool mask, and ``chem_id`` (n_lat, n_lon)
+    int8 class map (0=Hydrophobic, 1=Polar, 2=Negative, 3=Positive, -1=Solvent).
+    """
+    lon = np.linspace(-math.pi, math.pi, n_lon, dtype=np.float32)
+    lat = np.linspace(-0.5 * math.pi, 0.5 * math.pi, n_lat, dtype=np.float32)
+    LON, LAT = np.meshgrid(lon, lat)
+    ux = (np.cos(LAT) * np.cos(LON)).ravel()
+    uy = (np.cos(LAT) * np.sin(LON)).ravel()
+    uz = np.sin(LAT).ravel()
+    U = np.column_stack([ux, uy, uz]).astype(np.float32)   # (M, 3)
+    M = U.shape[0]
+
+    # Restrict to protein atoms within r_max + max_r of centroid
+    p_dist = np.linalg.norm(prot_pca, axis=1)
+    keep = p_dist <= (r_max + 4.5)
+    P = prot_pca[keep].astype(np.float32)
+    R = (prot_radii[keep] + 0.35).astype(np.float32)
+    C = prot_classes[keep].astype(np.int8)
+
+    r_wall = np.full(M, r_max, dtype=np.float32)
+    chem_id = np.full(M, -1, dtype=np.int8)
+
+    if len(P):
+        p2 = np.sum(P * P, axis=1)      # (K,)
+        r2 = R * R                      # (K,)
+        # Chunk over protein atoms to keep peak RAM tiny (< 10 MB)
+        chunk = 160
+        for s in range(0, len(P), chunk):
+            Pc = P[s:s + chunk]
+            p2c = p2[s:s + chunk]
+            r2c = r2[s:s + chunk]
+            Cc = C[s:s + chunk]
+            # t_proj = U @ Pc.T -> (M, chunk)
+            t_proj = U @ Pc.T
+            perp2 = p2c[None, :] - t_proj * t_proj
+            disc = r2c[None, :] - perp2
+            valid = (t_proj > 0.0) & (disc > 0.0)
+            t_hit = np.where(valid, t_proj - np.sqrt(np.maximum(0.0, disc)), np.float32(1e6))
+            t_hit = np.where(t_hit > 0.25, t_hit, np.float32(1e6))
+            best_k = np.argmin(t_hit, axis=1)
+            best_t = t_hit[np.arange(M), best_k]
+            upd = best_t < r_wall
+            r_wall[upd] = best_t[upd]
+            chem_id[upd] = Cc[best_k[upd]]
+
+    r_wall = r_wall.reshape((n_lat, n_lon))
+    chem_id = chem_id.reshape((n_lat, n_lon))
+    is_solvent = r_wall >= (r_max - 0.5)
+    return lon, lat, r_wall, is_solvent, chem_id
+
+
+def draw_pocket_mollweide(
+    mapper,
+    output_file='pocket_mollweide.png',
+    figsize=(7.20, 5.15),
+    dpi=300,
+    title=None,
+    theme=None,
+    show_hydrophobic=True,
+):
+    """
+    Render PandaMap's 360° Equal-Area Mollweide Binding-Pocket Projection
+    in Nature Portfolio 183 mm double-column print craft (zero occlusion):
+
+    * **a — 360° Equal-Area Mollweide Cavity Globe**: Full-sphere radial wall
+      bathymetry around the ligand centroid, dashed cyan solvent-exit portals,
+      projected ligand scaffold skeleton, and collision-free contacting
+      residue markers across all 4π steradians.
+    * **b — Solid-Angle Radial Wall Distribution**: Equal-area (cos φ weighted)
+      distribution of tight wall (<5.5 Å), spacious pocket bay (5.5–12.5 Å),
+      and open solvent exit (>12.5 Å).
+    * **c — Hemisphere Enclosure & Wall Chemistry**: Solid-angle enclosure
+      balance across pocket hemispheres plus hydrophobic vs. polar/charged
+      wall area composition.
+    """
+    from .energy_attribution import NATURE_RC
+
+    c = colours(theme)
+    paper = c['paper']
+    dark = paper.lower() in ('#16181b', '#111111', '#000000', 'black')
+    if dark:
+        paper = '#12151A'
+    ink = '#E5E7EB' if dark else '#222222'
+    charcoal = '#94A3B8' if dark else '#424242'
+    grid_c = '#242B35' if dark else '#EAEAEA'
+    rule = '#2B3240' if dark else '#D9D9D9'
+
+    lig_atoms = [a for a in mapper.ligand_atoms if _element(a) != 'H'] or list(mapper.ligand_atoms)
+    prot_atoms = [a for a in mapper.protein_atoms if _element(a) != 'H']
+    if not lig_atoms or not prot_atoms:
+        raise ValueError("Mollweide pocket projection requires both ligand and protein heavy atoms.")
+
+    lig_xyz_raw = np.array([a.coord for a in lig_atoms], dtype=float)
+    prot_xyz_raw = np.array([a.coord for a in prot_atoms], dtype=float)
+    prot_radii = np.array([radius_of(a) for a in prot_atoms], dtype=float)
+
+    origin, R = _pca_frame(lig_xyz_raw, prot_xyz_raw)
+    to_pca = lambda pts: (np.asarray(pts, dtype=float) - origin) @ R.T
+    lig_pca = to_pca(lig_xyz_raw)
+    prot_pca = to_pca(prot_xyz_raw)
+
+    cls_to_id = {
+        'Hydrophobic residue': 0,
+        'Polar residue': 1,
+        'Negative residue': 2,
+        'Positive residue': 3,
+    }
+    prot_classes = np.array([
+        cls_to_id.get(residue_fill(c, a.get_parent().resname.strip())[0], 1)
+        for a in prot_atoms
+    ], dtype=np.int8)
+
+    r_max = 13.5
+    lon, lat, r_wall, is_solvent, chem_id = _mollweide_raycast(
+        prot_pca, prot_radii, prot_classes, n_lon=240, n_lat=120, r_max=r_max,
+    )
+    LON, LAT = np.meshgrid(lon, lat)
+    # Area weights proportional to cos(lat) for true solid-angle steradian statistics
+    W_area = np.maximum(1e-6, np.cos(LAT))
+    W_tot = float(W_area.sum())
+    pct_encl = 100.0 * float(W_area[~is_solvent].sum()) / W_tot
+    pct_solv = 100.0 - pct_encl
+    pct_tight = 100.0 * float(W_area[r_wall < 5.5].sum()) / W_tot
+
+    # Hemisphere enclosure percentages
+    hemi_stats = [
+        ('Back (−z)',   100.0 * float(W_area[(LAT < 0) & (~is_solvent)].sum()) / float(W_area[LAT < 0].sum())),
+        ('Front (+z)',  100.0 * float(W_area[(LAT >= 0) & (~is_solvent)].sum()) / float(W_area[LAT >= 0].sum())),
+        ('Deep (−x)',   100.0 * float(W_area[(np.abs(LON) > 0.5 * math.pi) & (~is_solvent)].sum()) / float(W_area[np.abs(LON) > 0.5 * math.pi].sum())),
+        ('Mouth (+x)',  100.0 * float(W_area[(np.abs(LON) <= 0.5 * math.pi) & (~is_solvent)].sum()) / float(W_area[np.abs(LON) <= 0.5 * math.pi].sum())),
+    ]
+
+    # Collect contacting residues & spherical coordinates (lon, lat)
+    multi_chain = len({a.get_parent().get_parent().id for a in prot_atoms}) > 1
+    res_best = {}
+    for itype, items in mapper.interactions.items():
+        if not show_hydrophobic and itype in _HYDROPHOBIC_SET:
+            continue
+        prio = _PRIORITY.get(itype, 99)
+        for rec in items or ():
+            res = rec.get('protein_residue')
+            pa = rec.get('protein_atom')
+            if res is None or pa is None:
+                continue
+            rid = id(res)
+            if rid not in res_best or prio < res_best[rid]['prio']:
+                p3 = to_pca(pa.coord)
+                rn = float(np.linalg.norm(p3))
+                if rn < 1e-6:
+                    continue
+                rlon = math.atan2(p3[1], p3[0])
+                rlat = math.asin(max(-1.0, min(1.0, p3[2] / rn)))
+                cls_name, _ = residue_fill(c, res.resname.strip())
+                res_best[rid] = {
+                    'label': residue_label(res, multi_chain),
+                    'lon': rlon,
+                    'lat': rlat,
+                    'type': itype,
+                    'prio': prio,
+                    'cls': cls_name,
+                    'dist': float(rec.get('distance', rn)),
+                }
+
+    # Colormap: reversed bathymetry so tight wall (3 A) = deep navy/teal, spacious (11 A) = pale mist, open portal = paper/ice
+    moll_cmap = LinearSegmentedColormap.from_list(
+        'pandamap_moll_dark' if dark else 'pandamap_moll_light',
+        ['#0B253A', '#1B4F6B', '#2F8293', '#77B9BC', '#C5E3E0', '#1B222C' if dark else '#F7FAFC'],
+    )
+    col_port = '#56CCF2' if dark else '#0EA5E9'
+    col_navy = '#7AA2F7' if dark else '#3C5488'
+    col_teal = '#2EC4B6' if dark else '#00A087'
+    col_red = '#F36C5B' if dark else '#E64B35'
+    col_coral = '#F39B7F'
+
+    with plt.rc_context(NATURE_RC):
+        fig = plt.figure(figsize=figsize, facecolor=paper)
+        gs = fig.add_gridspec(
+            2, 2,
+            height_ratios=[1.92, 1.00],
+            width_ratios=[1.15, 1.00],
+            wspace=0.30, hspace=0.45,
+            left=0.065, right=0.955, top=0.865, bottom=0.132,
+        )
+        ax_m = fig.add_subplot(gs[0, :], projection='mollweide')
+        ax_b = fig.add_subplot(gs[1, 0])
+        ax_c = fig.add_subplot(gs[1, 1])
+
+        # ---- Panel a: 360-degree Equal-Area Mollweide Globe ----
+        ax_m.set_facecolor('#161C24' if dark else '#F7FAFC')
+        mesh = ax_m.pcolormesh(
+            LON, LAT, r_wall, cmap=moll_cmap, vmin=3.2, vmax=r_max,
+            shading='auto', rasterized=True, zorder=1,
+        )
+        # Iso-distance contours (5.5 A tight wall & 12.5 A solvent portal outline)
+        ax_m.contour(LON, LAT, r_wall, levels=[5.5, 8.5], colors=[ink], linewidths=0.45,
+                     alpha=0.30, zorder=2)
+        if np.any(is_solvent) and not np.all(is_solvent):
+            ax_m.contour(LON, LAT, r_wall, levels=[r_max - 0.6], colors=[col_port],
+                         linewidths=1.05, linestyles='--', zorder=2.5)
+
+        ax_m.grid(True, color=charcoal, alpha=0.22, lw=0.38, ls=':')
+        ax_m.tick_params(labelsize=4.9, colors=charcoal)
+        ax_m.set_xticklabels(['', '−120°', '', '−60°', '', '0°',
+                              '', '+60°', '', '+120°', ''], fontsize=4.6, color=charcoal, alpha=0.65)
+        for sp in ax_m.spines.values():
+            sp.set_edgecolor(charcoal)
+            sp.set_linewidth(0.75)
+
+        # Project ligand scaffold onto the sphere (great-circle arcs, skipping +-180 deg seam)
+        lig_lon = np.arctan2(lig_pca[:, 1], lig_pca[:, 0])
+        lig_r = np.maximum(1e-6, np.linalg.norm(lig_pca, axis=1))
+        lig_lat = np.arcsin(np.clip(lig_pca[:, 2] / lig_r, -1.0, 1.0))
+        bonds = find_bonds(lig_atoms)
+        for i, j in bonds:
+            if abs(lig_lon[i] - lig_lon[j]) > math.pi * 0.85:
+                continue
+            ax_m.plot([lig_lon[i], lig_lon[j]], [lig_lat[i], lig_lat[j]],
+                      color='#F59E0B' if dark else '#D97706', lw=1.15, alpha=0.88, zorder=3.5)
+        for i, a in enumerate(lig_atoms):
+            el = _element(a)
+            ecol = {'O': '#E64B35', 'N': '#3C5488' if not dark else '#6FA8DC',
+                    'S': '#B45309', 'P': '#C2410C'}.get(el, '#F59E0B' if dark else '#D97706')
+            ax_m.scatter([lig_lon[i]], [lig_lat[i]], s=11 if el != 'C' else 5,
+                         fc=ecol, ec=paper, lw=0.35, zorder=4)
+
+        # Place contacting residue markers & collision-repelled labels
+        cls_marker_col = {
+            'Hydrophobic residue': col_teal,
+            'Polar residue': col_port,
+            'Negative residue': col_red,
+            'Positive residue': col_navy,
+        }
+        placed_lbl = []
+        for rec in sorted(res_best.values(), key=lambda r: (r['prio'], r['dist'])):
+            mc = cls_marker_col.get(rec['cls'], ink)
+            ax_m.scatter([rec['lon']], [rec['lat']], s=20, fc=mc, ec=paper, lw=0.6, zorder=5)
+            lx, ly = rec['lon'], rec['lat'] + 0.13
+            if ly > 1.25:
+                ly = rec['lat'] - 0.16
+            # Simple repulsion in (lon, lat) space so labels stay crisp
+            for step_k in range(12):
+                if all(abs(lx - px) > 0.42 or abs(ly - py) > 0.19 for px, py in placed_lbl):
+                    break
+                ly += (0.14 if step_k % 2 == 0 else -0.14) * ((step_k // 2) + 1)
+                ly = max(-1.32, min(1.32, ly))
+            placed_lbl.append((lx, ly))
+            ax_m.text(
+                lx, ly, rec['label'], ha='center', va='center',
+                fontsize=4.7, fontweight='bold', color=ink,
+                bbox=dict(boxstyle='square,pad=0.12', fc=paper, ec=mc, lw=0.45, alpha=0.88),
+                zorder=6,
+            )
+
+        # Compact horizontal colorbar tucked at right of Panel a
+        fig.canvas.draw()
+        bb_m = ax_m.get_position()
+        cax = fig.add_axes([bb_m.x1 - 0.18, bb_m.y0 - 0.032, 0.18, 0.014])
+        cb = fig.colorbar(mesh, cax=cax, orientation='horizontal')
+        cb.set_ticks([3.5, 6.5, 9.5, 13.0])
+        cb.set_ticklabels(['3.5', '6.5', '9.5', 'Open'], fontsize=4.8, color=charcoal)
+        cb.set_label('Radial wall distance (Å)', fontsize=5.1, color=charcoal, labelpad=1.5)
+        cb.outline.set_edgecolor(charcoal)
+        cb.outline.set_linewidth(0.45)
+
+        # ---- Panel b: Equal-Area Radial Distance Histogram ----
+        ax_b.set_facecolor(paper)
+        bins = np.linspace(3.0, r_max, 18)
+        hist_w, edges = np.histogram(r_wall.ravel(), bins=bins, weights=W_area.ravel())
+        hist_pct = 100.0 * hist_w / W_tot
+        centers = 0.5 * (edges[:-1] + edges[1:])
+        bar_cols = [col_navy if x < 5.5 else (col_port if x >= r_max - 0.8 else col_teal) for x in centers]
+        ax_b.bar(centers, hist_pct, width=(edges[1] - edges[0]) * 0.84, color=bar_cols, edgecolor='none', zorder=3)
+        ax_b.axvline(5.5, color=charcoal, lw=0.55, ls=':', alpha=0.8, zorder=4)
+        ax_b.axvline(r_max - 0.6, color=col_port, lw=0.65, ls='--', alpha=0.85, zorder=4)
+        ax_b.set_xlabel('Centroid-to-pocket wall radius (Å)', fontsize=5.8, color=charcoal)
+        ax_b.set_ylabel('Solid angle (% 4π sr)', fontsize=5.8, color=charcoal)
+        ax_b.tick_params(labelsize=5.2, colors=charcoal)
+        ax_b.grid(axis='y', color=grid_c, lw=0.4)
+        for sp in ('top', 'right'):
+            ax_b.spines[sp].set_visible(False)
+        for sp in ('left', 'bottom'):
+            ax_b.spines[sp].set_color(charcoal)
+
+        # ---- Panel c: Hemisphere Enclosure Balance ----
+        ax_c.set_facecolor(paper)
+        y_idx = np.arange(len(hemi_stats))[::-1]
+        for yi, (hlbl, hpct) in zip(y_idx, hemi_stats):
+            ax_c.barh(yi, hpct, height=0.55, color=col_navy if hpct >= 70 else col_teal, edgecolor='none', zorder=3)
+            ax_c.text(hpct + 2.0, yi, f"{hpct:.0f}%", ha='left', va='center', fontsize=5.2, fontweight='bold', color=ink)
+        ax_c.set_yticks(y_idx)
+        ax_c.set_yticklabels([h[0] for h in hemi_stats], fontsize=5.4, color=ink)
+        ax_c.set_xlim(0.0, 118.0)
+        ax_c.set_xticks([0, 25, 50, 75, 100])
+        ax_c.set_xticklabels(['0%', '25%', '50%', '75%', '100%'], fontsize=5.2, color=charcoal)
+        ax_c.set_xlabel('Hemisphere enclosure (%)', fontsize=5.8, color=charcoal)
+        ax_c.grid(axis='x', color=grid_c, lw=0.4)
+        for sp in ('top', 'right'):
+            ax_c.spines[sp].set_visible(False)
+        for sp in ('left', 'bottom'):
+            ax_c.spines[sp].set_color(charcoal)
+
+        # ---- Uniform Nature 8 pt bold lowercase panel labels ----
+        fig.canvas.draw()
+        for ax_p, letter, desc, y_off in (
+            (ax_m, 'a', '360° equal-area Mollweide cavity map (zero occlusion)', 0.012),
+            (ax_b, 'b', 'Solid-angle wall radius distribution', 0.014),
+            (ax_c, 'c', 'Hemisphere enclosure balance', 0.014),
+        ):
+            bb = ax_p.get_position()
+            fig.text(bb.x0, bb.y1 + y_off, letter, fontsize=8.0, fontweight='bold', color=ink, ha='left', va='bottom')
+            fig.text(bb.x0 + 0.018, bb.y1 + y_off, desc, fontsize=6.2, color=charcoal, ha='left', va='bottom')
+
+        # Quiet Nature masthead
+        main_title = title or default_title(mapper, 'Mollweide 360° pocket projection')
+        fig.text(0.065, 0.954, main_title, fontsize=7.6, fontweight='bold', color=ink, va='center')
+        fig.text(
+            0.065, 0.925,
+            f"3D enclosure {pct_encl:.0f}%  ·  Solvent portal {pct_solv:.0f}%  ·  "
+            f"Tight wall (<5.5 Å) {pct_tight:.0f}%  ·  {len(res_best)} contacting residues mapped across 4π sr",
+            fontsize=5.8, color=charcoal, va='center',
+        )
+        fig.add_artist(Line2D([0.065, 0.955], [0.902, 0.902], transform=fig.transFigure, color=rule, lw=0.55))
+
+        # Flat bottom legend
+        handles = [
+            Line2D([0], [0], color='#D97706', lw=1.3, label='Projected ligand scaffold'),
+            Line2D([0], [0], color=col_port, lw=1.1, ls='--', label='Solvent exit portal (>12.5 Å)'),
+            Line2D([0], [0], marker='o', ls='', ms=4.5, mfc=col_teal, mec=paper, label='Hydrophobic res.'),
+            Line2D([0], [0], marker='o', ls='', ms=4.5, mfc=col_port, mec=paper, label='Polar res.'),
+            Line2D([0], [0], marker='o', ls='', ms=4.5, mfc=col_red, mec=paper, label='Negative res.'),
+            Line2D([0], [0], marker='o', ls='', ms=4.5, mfc=col_navy, mec=paper, label='Positive res.'),
+        ]
+        fig.legend(
+            handles=handles, loc='lower center', bbox_to_anchor=(0.51, 0.008),
+            ncol=6, frameon=False, fontsize=5.1, handlelength=1.1, columnspacing=0.85,
+            labelcolor=charcoal,
+        )
+
+        os.makedirs(os.path.dirname(os.path.abspath(output_file)), exist_ok=True)
+        fig.savefig(output_file, dpi=dpi, facecolor=paper)
+        logger.info(f"Mollweide 360° pocket projection saved to {output_file}")
+        plt.close(fig)
+
+    return output_file

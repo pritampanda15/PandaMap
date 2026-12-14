@@ -119,6 +119,18 @@ jobs:
               assert os.path.isfile(ene_p) and os.path.isfile(os.path.join(td, 'ene.html'))
               assert os.path.isfile(lat_p)
               assert os.path.isfile(spc_p) and os.path.isfile(os.path.join(td, 'spc.html'))
+              grw_p = os.path.join(td, 'grw.png')
+              str_p = os.path.join(td, 'str.png')
+              sel_p = os.path.join(td, 'sel.png')
+              mol_p = os.path.join(td, 'mol.png')
+              pandamap.draw_growth_map(m, output_file=grw_p, dpi=72)
+              pandamap.draw_torsion_strain(m, output_file=str_p, dpi=72)
+              pandamap.draw_selectivity_map(m, output_file=sel_p, dpi=72)
+              pandamap.draw_pocket_mollweide(m, output_file=mol_p, dpi=72)
+              assert os.path.isfile(grw_p) and os.path.isfile(os.path.join(td, 'grw.html'))
+              assert os.path.isfile(str_p) and os.path.isfile(os.path.join(td, 'str.html'))
+              assert os.path.isfile(sel_p) and os.path.isfile(os.path.join(td, 'sel.html'))
+              assert os.path.isfile(mol_p)
           print('Standalone wheel smoke test passed!')
           "
           rm -rf smoke_venv

@@ -128,28 +128,50 @@ def build_parser(version):
              "Connolly SES pocket cross-section with lifted front lid, 1:1 canyon "
              "depth profile, and interactive .html explorer), 'atlas' (3-view "
              "orthographic blueprint: bathymetric XY plan + 1:1 YZ & XZ elevations "
-             "+ 3D enclosure telemetry + synchronized crosshair .html), 'energy' "
-             "(Nature 183 mm AtomicDockExplain additive per-atom & per-residue "
-             "force-field energy decomposition + .html table), 'lattice' (Nature "
-             "183 mm flat-vector 3-zone pocket-grid LIGSITE cavity lattice & "
-             "atomic energy overlay), 'spectrum' (Nature 183 mm 5-track "
-             "atom-resolved SAR biophysical spectrum: burial vs. clearance, "
-             "contact leverage, B-factor/pLDDT & buried polar flags + .html), "
+             "+ 3D enclosure telemetry + synchronized crosshair .html; or 360° "
+             "equal-area Mollweide globe via --atlas-projection mollweide), "
+             "'mollweide' (360° equal-area Mollweide spherical cavity projection), "
+             "'energy' (Nature 183 mm AtomicDockExplain additive per-atom & "
+             "per-residue force-field energy decomposition + .html table), "
+             "'lattice' (Nature 183 mm flat-vector 3-zone pocket-grid LIGSITE "
+             "cavity lattice & atomic energy overlay), 'spectrum' (Nature 183 mm "
+             "5-track atom-resolved SAR biophysical spectrum + .html), 'growth' "
+             "(Nature 183 mm 2D growth-vector & steric exclusion map with emerald "
+             "subpocket cones, solvent/PROTAC exits & hatched steric bumpers + .html), "
+             "'strain' (Nature 183 mm 2D empirical CSD torsion strain gauges & MD "
+             "conformational rotor entropy -TdS + .html), 'selectivity' (Nature "
+             "183 mm 2D family conservation & clinical resistance mutation map + .html), "
              "'all' or 'none'. Default: modern, classic and 3d for one structure, "
-             "modern in batch mode. Several can be given, e.g. --diagrams energy "
-             "lattice spectrum. The first is written to --output; the others get "
+             "modern in batch mode. Several can be given, e.g. --diagrams growth "
+             "strain selectivity. The first is written to --output; the others get "
              "a _<style> suffix")
     parser.add_argument('--section-color', default='mineral_chemistry',
         choices=['mineral_chemistry', 'mineral'],
         help="Pocket-wall surface colouring for --diagrams section: "
              "'mineral_chemistry' (default; mineral-teal with subtle residue "
              "chemistry tints) or 'mineral' (monochrome mineral-teal)")
+    parser.add_argument('--atlas-projection', default='ortho',
+        choices=['ortho', 'mollweide'],
+        help="Projection mode for --diagrams atlas: 'ortho' (default 3-view "
+             "orthographic blueprint) or 'mollweide' (360° equal-area spherical cavity map)")
+    parser.add_argument('--gist', metavar='FILE', default=None,
+        help="RustWater / GIST hydration-site thermodynamics file (.json, .csv, "
+             ".tsv, .pdb, or .dx) for --diagrams hydration: overlays dashed amber "
+             "displaced apo-water ghosts underneath the ligand and colours retained "
+             "waters by free energy ΔG (kcal/mol)")
+    parser.add_argument('--selectivity-data', metavar='FILE', default=None,
+        help="Custom JSON table of residue family conservation %% and clinical "
+             "resistance mutations for --diagrams selectivity")
+    parser.add_argument('--uniprot', metavar='ID', default=None,
+        help="Optional UniProt accession (e.g. P00533) to enrich --diagrams "
+             "selectivity with live resistance variant annotations via UniProt REST")
     parser.add_argument('--no-pocket-hydrophobic', action='store_true',
-        help="Hide hydrophobic / alkyl-pi contact lines on --diagrams section and "
-             "atlas to highlight polar, water, ionic, and pi anchors")
+        help="Hide hydrophobic / alkyl-pi contact lines on --diagrams section, "
+             "atlas, and mollweide to highlight polar, water, ionic, and pi anchors")
     parser.add_argument('--no-interactive', action='store_true',
         help="Skip writing companion interactive .html pages for 'chord', "
-             "'section', 'atlas', 'energy', and 'spectrum' diagrams")
+             "'section', 'atlas', 'energy', 'spectrum', 'growth', 'strain', "
+             "and 'selectivity' diagrams")
     parser.add_argument('--smiles', metavar='SMILES',
         help="SMILES of the ligand for the 'rdkit' diagram: bond orders are taken "
              "from it instead of being perceived from the 3D structure")
@@ -414,6 +436,11 @@ def _run_single(args, structure_file, say):
         section_color=args.section_color,
         pocket_hydrophobic=not args.no_pocket_hydrophobic,
         interactive=not args.no_interactive,
+        gist_data=args.gist,
+        selectivity_data=args.selectivity_data,
+        uniprot_id=args.uniprot,
+        fetch_uniprot=bool(args.uniprot),
+        atlas_projection=args.atlas_projection,
     )
 
     if args.compare:
@@ -439,7 +466,8 @@ def _run_single(args, structure_file, say):
         say("Analysis complete. Diagrams saved:")
         for style, path in mapper.diagram_files.items():
             say(f"  {style:<15}{path}")
-            if style in ('chord', 'section', 'atlas', 'energy', 'spectrum') and not path.lower().endswith('.html'):
+            if style in ('chord', 'section', 'atlas', 'energy', 'spectrum',
+                         'growth', 'strain', 'selectivity') and not path.lower().endswith('.html'):
                 html_companion = os.path.splitext(path)[0] + '.html'
                 if os.path.exists(html_companion):
                     say(f"  {style + ' (html)':<15}{html_companion}")
