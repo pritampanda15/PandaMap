@@ -53,30 +53,51 @@ _WATER_RESNAMES = frozenset({'HOH', 'WAT', 'H2O', 'TIP3', 'TP3', 'SOL', 'DOD', '
 class DcdWriter:
     """
     Minimal streaming writer for OpenMM / CHARMM-24 little-endian ``.dcd`` files.
-    Coordinates are written in Angstroms (``float32``) with a 48-byte unit-cell
-    record per frame, readable by PandaMap's Rust engine, VMD, MDTraj, and MDAnalysis.
+    Coordinates are written in Angstroms (``float32``) with optional 48-byte
+    unit-cell records per frame, readable by PandaMap's Rust engine, VMD,
+    MDTraj, and MDAnalysis.
     """
 
-    def __init__(self, path, natoms, dt_ps=1.0, box_lengths_a=(80.0, 80.0, 80.0)):
+    def __init__(
+        self,
+        path,
+        natoms,
+        dt_ps=1.0,
+        box_lengths_a=(80.0, 80.0, 80.0),
+        has_unit_cell=True,
+        first_step=0,
+        interval=1,
+        step_ps=None,
+    ):
         self.path = path
         self.natoms = int(natoms)
         self.dt_ps = float(dt_ps)
         self.default_box = tuple(float(x) for x in box_lengths_a)
+        self.has_unit_cell = bool(has_unit_cell)
+        self.first_step = int(first_step)
+        self.interval = max(1, int(interval))
+        self.step_ps = float(step_ps) if step_ps is not None else None
         self.n_frames = 0
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         self._fh = open(path, 'wb')
         self._write_header(n_frames=0)
 
+    def _effective_delta_akma(self):
+        if self.step_ps is not None and self.step_ps > 0:
+            return float(self.step_ps / _AKMA_TO_PS)
+        if self.dt_ps > 0:
+            return float((self.dt_ps / self.interval) / _AKMA_TO_PS)
+        return 0.0
+
     def _write_header(self, n_frames):
         hdr = bytearray(84)
         hdr[0:4] = b'CORD'
         struct.pack_into('<i', hdr, 4, int(n_frames))
-        struct.pack_into('<i', hdr, 8, 0)                  # istart
-        struct.pack_into('<i', hdr, 12, 1)                 # nsavc = 1
-        struct.pack_into('<i', hdr, 16, int(n_frames))
-        delta_akma = float(self.dt_ps / _AKMA_TO_PS) if self.dt_ps > 0 else 0.0
-        struct.pack_into('<f', hdr, 40, delta_akma)
-        struct.pack_into('<i', hdr, 44, 1)                 # has_unit_cell = 1
+        struct.pack_into('<i', hdr, 8, int(self.first_step))
+        struct.pack_into('<i', hdr, 12, int(self.interval))
+        struct.pack_into('<i', hdr, 16, int(self.first_step + max(0, n_frames - 1) * self.interval))
+        struct.pack_into('<f', hdr, 40, self._effective_delta_akma())
+        struct.pack_into('<i', hdr, 44, 1 if self.has_unit_cell else 0)
         struct.pack_into('<i', hdr, 80, 24)                # CHARMM 24 (OpenMM standard)
 
         self._fh.write(struct.pack('<i', 84))
@@ -97,10 +118,11 @@ class DcdWriter:
         arr = np.asarray(coords_angstrom, dtype='<f4')
         if arr.shape != (self.natoms, 3):
             raise ValueError(f"Expected coords shape ({self.natoms}, 3), got {arr.shape}")
-        bx = self.default_box if box_lengths_a is None else tuple(float(x) for x in box_lengths_a)
-        # OpenMM CHARMM-24 unit cell block: (a, gamma, b, beta, alpha, c)
-        uc = struct.pack('<iddddddi', 48, bx[0], 90.0, bx[1], 90.0, 90.0, bx[2], 48)
-        self._fh.write(uc)
+        if self.has_unit_cell:
+            bx = self.default_box if box_lengths_a is None else tuple(float(x) for x in box_lengths_a)
+            # OpenMM CHARMM-24 unit cell block: (a, gamma, b, beta, alpha, c)
+            uc = struct.pack('<iddddddi', 48, bx[0], 90.0, bx[1], 90.0, 90.0, bx[2], 48)
+            self._fh.write(uc)
         nbytes = self.natoms * 4
         hdr_b = struct.pack('<i', nbytes)
         for axis in range(3):
@@ -112,13 +134,13 @@ class DcdWriter:
     def close(self):
         if self._fh and not self._fh.closed:
             # Patch authoritative n_frames, nstep, and delta (AKMA) in header
+            nstep = int(self.first_step + max(0, self.n_frames - 1) * self.interval)
             self._fh.seek(8)
             self._fh.write(struct.pack('<i', self.n_frames))
             self._fh.seek(20)
-            self._fh.write(struct.pack('<i', self.n_frames))
-            delta_akma = float(self.dt_ps / _AKMA_TO_PS) if self.dt_ps > 0 else 0.0
+            self._fh.write(struct.pack('<i', nstep))
             self._fh.seek(44)
-            self._fh.write(struct.pack('<f', delta_akma))
+            self._fh.write(struct.pack('<f', self._effective_delta_akma()))
             self._fh.flush()
             self._fh.close()
 
@@ -406,6 +428,7 @@ class PandaMapReporter:
         ligand_chain=None,
         ligand_resnum=None,
         dt_ps=None,
+        enforce_periodic_box=None,
         **analyze_kwargs,
     ):
         self.output_dir = output_dir
@@ -414,6 +437,7 @@ class PandaMapReporter:
         self.ligand_chain = ligand_chain
         self.ligand_resnum = ligand_resnum
         self.dt_ps = dt_ps
+        self._enforcePeriodicBox = enforce_periodic_box
         self.analyze_kwargs = dict(analyze_kwargs)
 
         self._topology_pdb = os.path.join(output_dir, 'openmm_topology.pdb')
@@ -424,17 +448,33 @@ class PandaMapReporter:
         self.frames_recorded = 0
 
     def describeNextReport(self, simulation):
-        """Standard OpenMM Reporter interface."""
+        """Standard OpenMM Reporter interface (compatible with OpenMM 7.x and 8.x)."""
         steps = self._reportInterval - (simulation.currentStep % self._reportInterval)
         # Return tuple: (steps, positions, velocities, forces, energies, enforcePeriodicBox)
-        return (steps, True, False, False, False, True)
+        # Matching openmm.app.DCDReporter: None auto-wraps PBC systems and leaves
+        # non-periodic vacuum/implicit-solvent systems unwrapped.
+        return (steps, True, False, False, False, self._enforcePeriodicBox)
+
+    def _simulation_has_pbc(self, simulation, box_vectors):
+        if self._enforcePeriodicBox is not None:
+            return bool(self._enforcePeriodicBox)
+        if hasattr(simulation, 'system') and hasattr(simulation.system, 'usesPeriodicBoundaryConditions'):
+            try:
+                return bool(simulation.system.usesPeriodicBoundaryConditions())
+            except Exception:
+                pass
+        if hasattr(simulation, 'topology') and hasattr(simulation.topology, 'getPeriodicBoxVectors'):
+            try:
+                return simulation.topology.getPeriodicBoxVectors() is not None
+            except Exception:
+                pass
+        return box_vectors is not None
 
     def report(self, simulation, state):
         """Record one OpenMM state frame directly to binary DCD."""
         pos_a = _positions_to_angstrom(state.getPositions(), units='nm')
-        box_a = _extract_box_lengths_angstrom(
-            state.getPeriodicBoxVectors() if hasattr(state, 'getPeriodicBoxVectors') else None
-        )
+        raw_box = state.getPeriodicBoxVectors() if hasattr(state, 'getPeriodicBoxVectors') else None
+        box_a = _extract_box_lengths_angstrom(raw_box)
 
         # Extract simulation time in picoseconds if available
         cur_time_ps = None
@@ -447,25 +487,57 @@ class PandaMapReporter:
         if self._writer is None:
             os.makedirs(self.output_dir, exist_ok=True)
             write_openmm_topology_pdb(simulation.topology, pos_a, self._topology_pdb, units='A')
-            dt = self.dt_ps
-            if dt is None and hasattr(simulation, 'integrator') and hasattr(simulation.integrator, 'getStepSize'):
+            step_ps = None
+            if hasattr(simulation, 'integrator') and hasattr(simulation.integrator, 'getStepSize'):
                 try:
                     step_ps = _time_to_ps(simulation.integrator.getStepSize())
-                    dt = step_ps * self._reportInterval
                 except Exception:
-                    dt = 1.0
+                    step_ps = None
+
+            dt = self.dt_ps
+            if dt is None:
+                dt = (step_ps * self._reportInterval) if step_ps else 1.0
             self._inferred_dt_ps = float(dt or 1.0)
-            self._writer = DcdWriter(
-                self._dcd_path,
-                natoms=len(pos_a),
-                dt_ps=self._inferred_dt_ps,
-                box_lengths_a=box_a,
-            )
+
+            has_pbc = self._simulation_has_pbc(simulation, raw_box)
+            first_step = int(getattr(simulation, 'currentStep', 0) or 0)
+            if self.dt_ps is not None:
+                # Explicit frame dt override: use nsavc=1 so header encodes dt_ps cleanly
+                self._writer = DcdWriter(
+                    self._dcd_path,
+                    natoms=len(pos_a),
+                    dt_ps=self._inferred_dt_ps,
+                    box_lengths_a=box_a,
+                    has_unit_cell=has_pbc,
+                    first_step=0,
+                    interval=1,
+                )
+            elif step_ps and step_ps > 0:
+                # Exact OpenMM DCDFile header convention: istart=firstStep, nsavc=reportInterval, delta=step_ps
+                self._writer = DcdWriter(
+                    self._dcd_path,
+                    natoms=len(pos_a),
+                    dt_ps=self._inferred_dt_ps,
+                    box_lengths_a=box_a,
+                    has_unit_cell=has_pbc,
+                    first_step=first_step,
+                    interval=self._reportInterval,
+                    step_ps=step_ps,
+                )
+            else:
+                self._writer = DcdWriter(
+                    self._dcd_path,
+                    natoms=len(pos_a),
+                    dt_ps=self._inferred_dt_ps,
+                    box_lengths_a=box_a,
+                    has_unit_cell=has_pbc,
+                )
         elif cur_time_ps is not None and self._prev_time_ps is not None and self.dt_ps is None:
             delta_t = cur_time_ps - self._prev_time_ps
             if delta_t > 0:
                 self._inferred_dt_ps = delta_t
-                self._writer.dt_ps = delta_t
+                if self._writer.step_ps is None:
+                    self._writer.dt_ps = delta_t
 
         self._prev_time_ps = cur_time_ps
         self._writer.write_frame(pos_a, box_lengths_a=box_a)
@@ -478,8 +550,10 @@ class PandaMapReporter:
         self._writer.close()
         kw = dict(self.analyze_kwargs)
         kw.update(override_kwargs)
-        if 'dt_ps' not in kw and self._inferred_dt_ps:
-            kw['dt_ps'] = self._inferred_dt_ps
+        # Let the Rust DCD decoder read exact (istart, nsavc, delta) from the
+        # DCD header unless the caller explicitly overrode dt_ps.
+        if 'dt_ps' not in kw and self.dt_ps is not None:
+            kw['dt_ps'] = float(self.dt_ps)
         return analyze_openmm_trajectory(
             topology_file=self._topology_pdb,
             traj_file=self._dcd_path,

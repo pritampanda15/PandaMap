@@ -657,9 +657,10 @@ class TestOpenMMIntegration:
         )
         sim = _MockSim()
 
-        # Verify OpenMM 6-tuple Reporter contract with enforcePeriodicBox=True
+        # Verify OpenMM 6-tuple Reporter contract: default enforcePeriodicBox=None
+        # (auto-wraps PBC systems and never wraps vacuum/GBSA into 2 nm dummy boxes)
         nxt = rep.describeNextReport(sim)
-        assert nxt == (5000, True, False, False, False, True)
+        assert nxt == (5000, True, False, False, False, None)
 
         for i in range(6):
             sim.currentStep = (i + 1) * 5000
@@ -677,8 +678,30 @@ class TestOpenMMIntegration:
         assert len(result['snapshots']) == 2
         with open(result['summary_csv'], encoding='utf-8') as fh:
             rows = list(csv.DictReader(fh))
-        # 10 ps per frame -> frame 5 is 50 ps = 0.050 ns
-        assert float(rows[5]['time_ns']) == pytest.approx(0.050, abs=1e-4)
+        # OpenMM DCDReporter convention: firstStep=5000 (10 ps), dt=10 ps -> frame 0 = 0.010 ns, frame 5 = 0.060 ns
+        assert float(rows[0]['time_ns']) == pytest.approx(0.010, abs=1e-4)
+        assert float(rows[5]['time_ns']) == pytest.approx(0.060, abs=1e-4)
+
+    def test_vacuum_dcd_and_xray_altloc_reconciliation(self, tmp_path):
+        """Non-periodic vacuum DCD (has_unit_cell=False) and X-ray PDB altloc 'B' reconciliation."""
+        _, coords_nm = _build_mock_openmm_from_1m17()
+        coords_a = coords_nm * 10.0  # BioPython primary conformers: 2546 atoms vs 2560 lines in raw 1m17.pdb!
+        dcd_vac = str(tmp_path / 'vacuum_primary.dcd')
+        with DcdWriter(dcd_vac, natoms=len(coords_a), dt_ps=100.0, has_unit_cell=False) as dw:
+            for i in range(4):
+                dw.write_frame(coords_a + 0.01 * i)
+
+        # Pair raw X-ray example/1m17.pdb (2560 atom lines incl. 14 altloc 'B') with 2546-atom OpenMM DCD!
+        res = analyze_openmm_trajectory(
+            PDB_1M17,
+            dcd_vac,
+            output_dir=str(tmp_path / 'altloc_out'),
+            ligand_resname='AQ4',
+            diagrams=(),
+            write_chord=False,
+            write_occupancy_map=False,
+        )
+        assert res['n_frames'] == 4
 
     def test_h5_bridge_optional_dependency_or_roundtrip(self, tmp_path):
         """Test .h5 conversion if h5py is installed, otherwise verify clean helpful ImportError."""

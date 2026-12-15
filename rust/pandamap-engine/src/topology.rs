@@ -14,6 +14,7 @@ pub struct AtomRecord {
     pub index: usize,
     pub serial: i32,
     pub name: String,
+    pub altloc: char,
     pub resname: String,
     pub chain: String,
     pub resnum: i32,
@@ -31,6 +32,31 @@ pub struct Topology {
     pub models: Vec<Vec<[f32; 3]>>,
     /// False for coordinate-free topologies such as AMBER `.prmtop`/`.parm7`.
     pub has_coords: bool,
+}
+
+impl Topology {
+    /// If `atoms.len() != expected_natoms` and keeping only primary PDB altlocs
+    /// (`' '`, `'A'`, `'1'`) matches `expected_natoms`, filter out secondary
+    /// altlocs (e.g. raw X-ray PDB paired with an OpenMM / GROMACS / MDTraj
+    /// trajectory whose topology loader dropped altloc `'B'`).
+    pub fn reconcile_altlocs_for_traj(&mut self, expected_natoms: usize) -> bool {
+        if self.atoms.len() == expected_natoms {
+            return true;
+        }
+        let primary = self
+            .atoms
+            .iter()
+            .filter(|a| matches!(a.altloc, ' ' | 'A' | '1'))
+            .count();
+        if primary == expected_natoms {
+            self.atoms.retain(|a| matches!(a.altloc, ' ' | 'A' | '1'));
+            for (i, a) in self.atoms.iter_mut().enumerate() {
+                a.index = i;
+            }
+            return true;
+        }
+        false
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -298,6 +324,7 @@ fn load_pdb_or_pdbqt(path: &Path, is_pdbqt: bool) -> io::Result<Topology> {
             let is_hetatm = line.starts_with("HETATM");
             let serial: i32 = line[6..11].trim().parse().unwrap_or(first_model_atoms.len() as i32 + 1);
             let name = line[12..16].trim().to_string();
+            let altloc = line.as_bytes().get(16).copied().map(|b| b as char).unwrap_or(' ');
             let resname = line[17..20].trim().to_uppercase();
             let chain = line
                 .get(21..22)
@@ -322,6 +349,7 @@ fn load_pdb_or_pdbqt(path: &Path, is_pdbqt: bool) -> io::Result<Topology> {
                 index: idx,
                 serial,
                 name,
+                altloc,
                 resname,
                 chain,
                 resnum,
@@ -406,6 +434,7 @@ fn load_gro(path: &Path) -> io::Result<Topology> {
             index: i,
             serial,
             name,
+            altloc: ' ',
             resname,
             chain: "A".to_string(),
             resnum,
@@ -705,6 +734,7 @@ fn load_prmtop(path: &Path) -> io::Result<Topology> {
                 index: i,
                 serial: (i + 1) as i32,
                 name,
+                altloc: ' ',
                 resname: resname.clone(),
                 chain: "A".to_string(),
                 resnum,

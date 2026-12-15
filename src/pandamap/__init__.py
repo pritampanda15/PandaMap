@@ -87,7 +87,7 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "compute_torsion_strain", "draw_torsion_strain",
            "analyze_selectivity", "draw_selectivity_map", "load_selectivity_data",
            "NATURE_FONT_RC", "apply_nature_typography"]
-__version__ = "4.12.0"  # fallback when the package metadata is unavailable
+__version__ = "4.12.1"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:

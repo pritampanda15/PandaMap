@@ -129,7 +129,7 @@ fn hydrate_coords(atoms: &mut [AtomRecord], coords: &[[f32; 3]]) -> io::Result<(
 pub fn run_trajectory_analysis(opts: &RunOptions) -> io::Result<RunResult> {
     let t0 = Instant::now();
     let mut topo = load_topology(&opts.topology_path)?;
-    let natoms_topo = topo.atoms.len();
+    let mut natoms_topo = topo.atoms.len();
     let out_dir = Path::new(&opts.out_dir);
     let snap_spec = SnapshotSpec {
         every_ps: opts.every_ps,
@@ -143,12 +143,21 @@ pub fn run_trajectory_analysis(opts: &RunOptions) -> io::Result<RunResult> {
         match detect_traj_format(traj_path)? {
             TrajFormat::Xtc => {
                 let mut reader = XtcReader::open(traj_path)?;
-                let mut first_raw: Option<RawXtcFrame> = None;
-                if !topo.has_coords {
-                    if let Some(raw0) = reader.read_next_raw()? {
+                let mut first_raw = reader.read_next_raw()?;
+                if let Some(ref raw0) = first_raw {
+                    if !topo.reconcile_altlocs_for_traj(raw0.natoms) {
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            format!(
+                                "Atom count mismatch: topology has {} atoms but XTC frame 0 has {}",
+                                natoms_topo, raw0.natoms
+                            ),
+                        ));
+                    }
+                    natoms_topo = topo.atoms.len();
+                    if !topo.has_coords {
                         let dec0 = raw0.decode()?;
                         hydrate_coords(&mut topo.atoms, &dec0.coords_angstrom)?;
-                        first_raw = Some(raw0);
                     }
                 }
                 let sys = prepare_system(
@@ -245,7 +254,7 @@ pub fn run_trajectory_analysis(opts: &RunOptions) -> io::Result<RunResult> {
 
             TrajFormat::Dcd => {
                 let mut reader = DcdReader::open(traj_path, opts.dt_ps)?;
-                if reader.natoms != natoms_topo {
+                if !topo.reconcile_altlocs_for_traj(reader.natoms) {
                     return Err(io::Error::new(
                         io::ErrorKind::InvalidData,
                         format!(
@@ -340,7 +349,7 @@ pub fn run_trajectory_analysis(opts: &RunOptions) -> io::Result<RunResult> {
 
             TrajFormat::AmberNetCdf => {
                 let mut reader = AmberNcReader::open(traj_path, opts.dt_ps)?;
-                if reader.natoms != natoms_topo {
+                if !topo.reconcile_altlocs_for_traj(reader.natoms) {
                     return Err(io::Error::new(
                         io::ErrorKind::InvalidData,
                         format!(
