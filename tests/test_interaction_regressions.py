@@ -388,6 +388,59 @@ def test_calculate_sasa_intra_residue_occlusion_and_chain_sync(tmp_path):
     assert mapper.is_residue_solvent_accessible(("A", "GLY", 10)) is True
 
 
+def test_calculate_dssp_resolves_three_letter_resname(tmp_path, monkeypatch):
+    """calculate_dssp_solvent_accessibility() must resolve 3-letter resnames
+    from the model rather than reading DSSP's integer index at dssp_data[0]."""
+    import pandamap.core as core_mod
+
+    mapper = HybridProtLigMapper(
+        _write(tmp_path, "dssp.pdb", SALT_BRIDGE_COMPLEX), ligand_resname="LIG"
+    )
+    mapper.detect_interactions()
+    assert mapper.interacting_residues
+
+    class _FakeDSSP:
+        def __init__(self, model, pdb_path, dssp="dssp"):
+            self.property_dict = {}
+            for chain in model:
+                for res in chain:
+                    if res.id[0] == " " and (res.resname.strip(), res.id[1]) in mapper.interacting_residues:
+                        # BioPython DSSP tuple: (dssp_index: int, aa_1letter: str, ss: str, rsa: float, ...)
+                        self.property_dict[(chain.id, res.id)] = (1, "X", "-", 0.65)
+
+    monkeypatch.setattr(core_mod, "DSSP", _FakeDSSP)
+    accessible = mapper.calculate_dssp_solvent_accessibility()
+    assert accessible == mapper.interacting_residues
+    assert len(mapper._solvent_accessible_chains) == len(accessible)
+
+
+def test_calculate_external_sasa_falls_back_on_nonzero_exit(tmp_path, monkeypatch):
+    """calculate_external_sasa() must fall back when freesasa exits non-zero."""
+    import subprocess
+
+    mapper = HybridProtLigMapper(
+        _write(tmp_path, "ext_sasa.pdb", SALT_BRIDGE_COMPLEX), ligand_resname="LIG"
+    )
+    mapper.detect_interactions()
+
+    called = {"fallback": False}
+    orig_fallback = mapper.calculate_realistic_solvent_accessibility
+
+    def _spy_fallback(*args, **kwargs):
+        called["fallback"] = True
+        return orig_fallback(*args, **kwargs)
+
+    def _fail_run(cmd, **kwargs):
+        assert kwargs.get("check") is True
+        raise subprocess.CalledProcessError(1, cmd, stderr="bad input")
+
+    monkeypatch.setattr(mapper, "calculate_realistic_solvent_accessibility", _spy_fallback)
+    monkeypatch.setattr(subprocess, "run", _fail_run)
+
+    mapper.calculate_external_sasa(executable_path="freesasa")
+    assert called["fallback"] is True
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
 
