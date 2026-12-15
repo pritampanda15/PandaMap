@@ -7,9 +7,11 @@ import logging
 import os
 import sys
 
-from pandamap.core import DIAGRAM_STYLES, EXTRA_STYLES, HybridProtLigMapper, list_ligands
+from pandamap.core import (DIAGRAM_STYLES, EXTRA_STYLES, HybridProtLigMapper,
+                           LIGAND_FILE_EXTENSIONS, is_ligand_file, list_ligands,
+                           parse_ligand_poses)
 from pandamap.create_3d_view import create_pandamap_3d_viz
-from pandamap.batch import analyze_batch, expand_structure_paths
+from pandamap.batch import DOCKING_LIGAND_EXTENSIONS, analyze_batch, expand_structure_paths
 from pandamap.colorschemes import load_color_scheme
 from pandamap.difference_diagram import draw_difference_diagram
 from pandamap.trajectory import analyze_md_trajectory
@@ -56,9 +58,14 @@ def _configure_logging(quiet):
 def build_parser(version):
     parser = argparse.ArgumentParser(
         description='PandaMap: visualize protein-ligand interactions from structure files')
-    parser.add_argument('structures', nargs='+', metavar='structure_file',
+    parser.add_argument('structures', nargs='*', metavar='structure_file',
         help='Structure file (PDB, mmCIF/CIF or PDBQT). Give several files or a '
-             'folder to analyse them all in batch mode')
+             'folder to analyse them all in batch mode, or use --protein FILE '
+             '--ligand FILE to load receptor and ligand separately')
+    parser.add_argument('--protein', '-p', metavar='FILE', default=None,
+        help='Protein/receptor structure file (PDB, mmCIF/CIF or PDBQT) when '
+             'loading receptor and ligand from separate files (e.g. '
+             '--protein receptor.pdb --ligand docked.pdbqt)')
     parser.add_argument('--output', '-o',
         help='Output image file path; the extension selects the format '
              '(.png, .svg, .pdf)')
@@ -67,7 +74,16 @@ def build_parser(version):
              'current folder, or pandamap_batch in batch mode)')
     parser.add_argument('--ligand', '-l',
         help='Ligand residue name to analyze (default: auto-detect the largest '
-             'non-solvent HETATM group)')
+             'non-solvent HETATM group), OR path to a separate ligand file/folder '
+             '(.pdbqt, .sdf, .mol, .mol2, .pdb, .cif) for docking campaigns')
+    parser.add_argument('--ligand-file', metavar='FILE', default=None,
+        help='Separate ligand file or folder of ligand files (.pdbqt, .sdf, '
+             '.mol, .mol2, .pdb, .cif) to merge with the protein receptor')
+    parser.add_argument('--pose', type=int, default=1, metavar='N',
+        help='1-based pose index when loading a multi-pose separate ligand file '
+             '(.pdbqt, .sdf, .mol2, or multi-MODEL .pdb; default: 1)')
+    parser.add_argument('--all-poses', action='store_true',
+        help='Analyze every pose in a multi-pose separate ligand file in batch mode')
     parser.add_argument('--chain', help='Chain ID of the ligand, when it occurs more than once')
     parser.add_argument('--resnum', type=int,
         help='Residue number of the ligand, when it occurs more than once')
@@ -242,9 +258,10 @@ def build_parser(version):
 
     # MD trajectory / docking ensemble options (Rust engine)
     parser.add_argument('--traj', '-x', metavar='FILE',
-        help='MD trajectory file (GROMACS .xtc, AMBER NetCDF .nc/.ncdf/.ncrst, '
-             'or AMBER .mdcrd/.rst7) analysed with the input structure (PDB, '
-             'GRO, AMBER PRMTOP/PARM7, or PDBQT) via PandaMap\'s parallel Rust engine')
+        help='MD trajectory file (OpenMM/CHARMM/NAMD .dcd, OpenMM .h5/.hdf5, '
+             'GROMACS .xtc, AMBER NetCDF .nc/.ncdf/.ncrst, or AMBER .mdcrd/.rst7) '
+             'analysed with the input topology (PDB, GRO, AMBER PRMTOP/PARM7, or '
+             'PDBQT) via PandaMap\'s parallel Rust engine')
     parser.add_argument('--every', metavar='INTERVAL',
         help='Generate full PandaMap interaction maps at this simulation time '
              'interval, e.g. 1ns, 10ns, 500ps (requires --traj or --dt-ps)')
@@ -296,7 +313,7 @@ def _selected_diagrams(choice, default):
     return list(dict.fromkeys(choice))
 
 
-def _run_trajectory(args, topology_file, say):
+def _run_trajectory(args, topology_file, say, ligand_file=None, ligand_resname=None):
     if args.traj and not os.path.exists(args.traj):
         print(f"Error: Trajectory file not found: {args.traj}")
         return 1
@@ -306,9 +323,10 @@ def _run_trajectory(args, topology_file, say):
         topology_file=topology_file,
         traj_file=args.traj,
         output_dir=outdir,
-        ligand_resname=args.ligand,
+        ligand_resname=ligand_resname,
         ligand_chain=args.chain,
         ligand_resnum=args.resnum,
+        ligand_file=ligand_file,
         every=args.every,
         stride=args.stride,
         start=args.start,
@@ -366,15 +384,17 @@ def _run_trajectory(args, topology_file, say):
     return 0
 
 
-def _run_batch(args, files, say):
+def _run_batch(args, files, say, protein_file=None, ligand_resname=None):
     outdir = args.outdir or 'pandamap_batch'
     confidence = args.confidence if args.confidence else (True if args.plddt else None)
     result = analyze_batch(
-        files, output_dir=outdir, ligand_resname=args.ligand,
+        files, output_dir=outdir, ligand_resname=ligand_resname,
         ligand_chain=args.chain, ligand_resnum=args.resnum,
         diagrams=_selected_diagrams(args.diagrams, ['modern']),
         report=args.report, plots=bool(args.plots), json_export=bool(args.json),
         dpi=args.dpi, color_scheme=args.color_scheme, confidence=confidence,
+        protein_file=protein_file, all_poses=args.all_poses,
+        ligand_pose=args.pose,
         strict_halogens=args.strict_halogens,
         strict_hbond_geometry=args.strict_hbond_geometry,
         water_angle_check=args.water_angle_check)
@@ -386,8 +406,13 @@ def _run_batch(args, files, say):
     return 1 if len(failed) == len(result['results']) else 0
 
 
-def _run_single(args, structure_file, say):
+def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None):
     stem = os.path.splitext(os.path.basename(structure_file))[0]
+    if ligand_file is not None:
+        lig_stem = os.path.splitext(os.path.basename(ligand_file))[0]
+        stem = f"{stem}_{lig_stem}"
+        if args.pose and args.pose != 1:
+            stem += f"_pose{args.pose}"
     if args.outdir:
         os.makedirs(args.outdir, exist_ok=True)
     base = os.path.join(args.outdir or '', stem)
@@ -398,6 +423,13 @@ def _run_single(args, structure_file, say):
             "detecting the format from the file content.")
 
     if args.list_ligands:
+        if ligand_file is not None:
+            poses = parse_ligand_poses(ligand_file, resname_override=ligand_resname)
+            print(f"{'Pose':<6}{'Ligand':<8}{'Atoms':<8}Docking score")
+            for p in poses:
+                sc = f"{p['docking_score']:.2f} kcal/mol" if p.get('docking_score') is not None else '-'
+                print(f"{p['pose']:<6}{p['resname']:<8}{len(p['atoms']):<8}{sc}")
+            return 0
         ligands = list_ligands(structure_file)
         if not ligands:
             print("No ligand (HETATM) found.")
@@ -413,9 +445,11 @@ def _run_single(args, structure_file, say):
     out_stem = os.path.splitext(output_file)[0]
 
     confidence = args.confidence if args.confidence else (True if args.plddt else None)
-    mapper = HybridProtLigMapper(structure_file, ligand_resname=args.ligand,
+    mapper = HybridProtLigMapper(structure_file, ligand_resname=ligand_resname,
                                  ligand_chain=args.chain,
                                  ligand_resnum=args.resnum,
+                                 ligand_file=ligand_file,
+                                 ligand_pose=args.pose,
                                  strict_halogens=args.strict_halogens,
                                  strict_hbond_geometry=args.strict_hbond_geometry,
                                  water_angle_check=args.water_angle_check)
@@ -444,11 +478,19 @@ def _run_single(args, structure_file, say):
     )
 
     if args.compare:
-        other = HybridProtLigMapper(args.compare, ligand_resname=args.ligand,
-                                    ligand_chain=args.chain, ligand_resnum=args.resnum,
-                                    strict_halogens=args.strict_halogens,
-                                    strict_hbond_geometry=args.strict_hbond_geometry,
-                                    water_angle_check=args.water_angle_check)
+        cmp_ext = os.path.splitext(args.compare)[1].lower()
+        if ligand_file is not None and cmp_ext in ('.sdf', '.mol', '.mol2'):
+            other = HybridProtLigMapper(structure_file, ligand_resname=ligand_resname,
+                                        ligand_file=args.compare, ligand_pose=1,
+                                        strict_halogens=args.strict_halogens,
+                                        strict_hbond_geometry=args.strict_hbond_geometry,
+                                        water_angle_check=args.water_angle_check)
+        else:
+            other = HybridProtLigMapper(args.compare, ligand_resname=ligand_resname,
+                                        ligand_chain=args.chain, ligand_resnum=args.resnum,
+                                        strict_halogens=args.strict_halogens,
+                                        strict_hbond_geometry=args.strict_hbond_geometry,
+                                        water_angle_check=args.water_angle_check)
         other.detect_interactions()
         other_stem = os.path.splitext(os.path.basename(args.compare))[0]
         diff_ext = os.path.splitext(output_file)[1] or '.png'
@@ -528,6 +570,89 @@ def _run_single(args, structure_file, say):
     return 0
 
 
+def _looks_like_ligand_path(value):
+    """True if ``value`` looks like a ligand file/folder path rather than a 3-letter resname."""
+    if not value or not isinstance(value, str):
+        return False
+    ext = os.path.splitext(value)[1].lower()
+    return (ext in LIGAND_FILE_EXTENSIONS
+            or os.path.sep in value
+            or '/' in value
+            or value.startswith('.'))
+
+
+def _resolve_inputs(args):
+    """
+    Resolve CLI positional structures, ``--protein``, ``--ligand``, and
+    ``--ligand-file`` into ``(mode, receptor_or_structures, ligand_sources, ligand_resname)``.
+    Raises ``FileNotFoundError`` or ``ValueError`` with a user-friendly message on invalid input.
+    """
+    ligand_resname = args.ligand
+    ligand_sources = []
+
+    if args.ligand_file:
+        if not os.path.exists(args.ligand_file):
+            raise FileNotFoundError(f"Ligand file not found: {args.ligand_file}")
+        ligand_sources = [args.ligand_file]
+    elif args.ligand:
+        lig_val = args.ligand
+        is_dir_lig = os.path.isdir(lig_val) and (
+            bool(args.protein) or _looks_like_ligand_path(lig_val) or len(lig_val) > 3
+        )
+        if is_ligand_file(lig_val) or is_dir_lig:
+            ligand_sources = [lig_val]
+            ligand_resname = None
+        elif not os.path.exists(lig_val) and _looks_like_ligand_path(lig_val):
+            raise FileNotFoundError(f"Ligand file not found: {lig_val}")
+
+    # Separate protein + ligand docking workflow
+    if ligand_sources:
+        if args.protein:
+            if args.structures:
+                raise ValueError(
+                    "Do not pass positional structure files together with both --protein and a ligand file."
+                )
+            receptor = args.protein
+        elif len(args.structures) == 1:
+            receptor = args.structures[0]
+        elif len(args.structures) > 1:
+            raise ValueError(
+                "Separate ligand mode expects a single protein structure file (positional or --protein)."
+            )
+        else:
+            raise ValueError(
+                "Please supply a protein structure file (positional or via --protein)."
+            )
+        if not os.path.exists(receptor):
+            raise FileNotFoundError(f"Protein file not found: {receptor}")
+        if os.path.isdir(receptor):
+            raise ValueError(f"Protein structure must be a file, not a directory: {receptor}")
+        return ('separate', receptor, ligand_sources, ligand_resname)
+
+    # --protein FILE combined with positional ligand files/folders
+    if args.protein:
+        if not os.path.exists(args.protein):
+            raise FileNotFoundError(f"Protein file not found: {args.protein}")
+        if os.path.isdir(args.protein):
+            raise ValueError(f"Protein structure must be a file, not a directory: {args.protein}")
+        if args.structures:
+            missing = [p for p in args.structures if not os.path.exists(p)]
+            if missing:
+                raise FileNotFoundError(f"Ligand file not found: {', '.join(missing)}")
+            return ('separate', args.protein, list(args.structures), ligand_resname)
+        return ('standard', [args.protein], [], ligand_resname)
+
+    # Classic monolithic complex / batch / trajectory mode
+    if not args.structures:
+        raise ValueError(
+            "Please supply a structure file (or use --protein receptor.pdb --ligand ligand.pdbqt)."
+        )
+    missing = [p for p in args.structures if not os.path.exists(p)]
+    if missing:
+        raise FileNotFoundError(f"File not found: {', '.join(missing)}")
+    return ('standard', list(args.structures), [], ligand_resname)
+
+
 def main():
     """Command-line interface for PandaMap."""
     _make_console_safe()
@@ -542,45 +667,79 @@ def main():
     from pandamap.utils.versioning import check_for_updates_in_background
     checker = check_for_updates_in_background()
 
-    missing = [p for p in args.structures if not os.path.exists(p)]
     if args.compare and not os.path.exists(args.compare):
-        missing.append(args.compare)
-    if missing:
-        print(f"Error: File not found: {', '.join(missing)}")
+        print(f"Error: File not found: {args.compare}")
         return 1
 
     try:
+        mode, target, ligand_sources, ligand_resname = _resolve_inputs(args)
         load_color_scheme(args.color_scheme)        # a bad name fails before the analysis
-        files = expand_structure_paths(args.structures)
-        batch = len(args.structures) > 1 or os.path.isdir(args.structures[0])
-        if batch and not files:
-            print("Error: no structure files (.pdb, .cif, .mmcif, .pdbqt) found in: "
-                  + ", ".join(args.structures))
-            return 1
         is_traj = bool(
             args.traj or args.every is not None or args.stride is not None
             or args.movie or args.chord_movie
         )
-        if args.compare and (batch or is_traj):
-            print("Error: --compare works on a single structure file.")
-            return 1
-        if args.export and (batch or is_traj):
-            print("Error: --export works on a single structure file.")
-            return 1
-        if is_traj:
-            if len(args.structures) != 1 or os.path.isdir(args.structures[0]):
-                print("Error: Trajectory mode expects a single topology file (PDB, GRO, PRMTOP/PARM7, or PDBQT).")
+
+        if mode == 'separate':
+            receptor = target
+            lig_files = expand_structure_paths(ligand_sources, extensions=DOCKING_LIGAND_EXTENSIONS)
+            if not lig_files:
+                print("Error: no ligand files (.pdbqt, .sdf, .mol, .mol2, .pdb, .cif) found in: "
+                      + ", ".join(ligand_sources))
                 return 1
-            code = _run_trajectory(args, args.structures[0], say)
-        elif batch and args.list_ligands:
-            for path in files:
-                print(f"\n{path}")
-                _run_single(args, path, say)
-            code = 0
-        elif batch:
-            code = _run_batch(args, files, say)
+            batch = (len(lig_files) > 1 or os.path.isdir(ligand_sources[0]) or args.all_poses)
+            if args.compare and (batch or is_traj):
+                print("Error: --compare works on a single structure/ligand pair.")
+                return 1
+            if args.export and (batch or is_traj):
+                print("Error: --export works on a single structure/ligand pair.")
+                return 1
+            if is_traj:
+                if len(lig_files) != 1 or os.path.isdir(ligand_sources[0]):
+                    print("Error: Trajectory/ensemble mode expects a single multi-pose ligand file.")
+                    return 1
+                code = _run_trajectory(args, receptor, say,
+                                       ligand_file=lig_files[0],
+                                       ligand_resname=ligand_resname)
+            elif batch and args.list_ligands:
+                for path in lig_files:
+                    print(f"\n{path}")
+                    _run_single(args, receptor, say, ligand_file=path,
+                                ligand_resname=ligand_resname)
+                code = 0
+            elif batch:
+                code = _run_batch(args, lig_files, say, protein_file=receptor,
+                                  ligand_resname=ligand_resname)
+            else:
+                code = _run_single(args, receptor, say, ligand_file=lig_files[0],
+                                   ligand_resname=ligand_resname)
         else:
-            code = _run_single(args, args.structures[0], say)
+            structures = target
+            files = expand_structure_paths(structures)
+            batch = len(structures) > 1 or os.path.isdir(structures[0])
+            if batch and not files:
+                print("Error: no structure files (.pdb, .cif, .mmcif, .pdbqt) found in: "
+                      + ", ".join(structures))
+                return 1
+            if args.compare and (batch or is_traj):
+                print("Error: --compare works on a single structure file.")
+                return 1
+            if args.export and (batch or is_traj):
+                print("Error: --export works on a single structure file.")
+                return 1
+            if is_traj:
+                if len(structures) != 1 or os.path.isdir(structures[0]):
+                    print("Error: Trajectory mode expects a single topology file (PDB, GRO, PRMTOP/PARM7, or PDBQT).")
+                    return 1
+                code = _run_trajectory(args, structures[0], say, ligand_resname=ligand_resname)
+            elif batch and args.list_ligands:
+                for path in files:
+                    print(f"\n{path}")
+                    _run_single(args, path, say, ligand_resname=ligand_resname)
+                code = 0
+            elif batch:
+                code = _run_batch(args, files, say, ligand_resname=ligand_resname)
+            else:
+                code = _run_single(args, structures[0], say, ligand_resname=ligand_resname)
     except Exception as e:
         print(f"Error: {e}")
         if args.debug:

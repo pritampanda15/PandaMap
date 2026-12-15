@@ -58,6 +58,18 @@ def _image(path):
     return os.path.abspath(os.path.splitext(path)[0] + '.png')
 
 
+def _scene_structure_path(mapper, script_path):
+    """Return a PDB/CIF path containing both protein and ligand for 3D viewers."""
+    if getattr(mapper, 'ligand_file', None) or not os.path.isfile(str(mapper.structure_file)):
+        from Bio.PDB import PDBIO
+        merged = os.path.splitext(script_path)[0] + '_complex.pdb'
+        io_obj = PDBIO()
+        io_obj.set_structure(mapper.structure)
+        io_obj.save(merged)
+        return os.path.abspath(merged)
+    return os.path.abspath(str(mapper.structure_file))
+
+
 def write_chimerax_script(mapper, output_file='scene_chimerax.cxc', theme=None, image=None):
     """
     Write a ChimeraX command script (.cxc) of the contacts.  ``image`` is the
@@ -78,7 +90,7 @@ def write_chimerax_script(mapper, output_file='scene_chimerax.cxc', theme=None, 
                     for ch, ids in _residue_ids(residues).items())
     lines = [f"# PandaMap scene: {default_title(mapper, 'Contacts')}",
              "# Run in ChimeraX: open this file (or: chimerax <this file>)",
-             f'open "{os.path.abspath(str(mapper.structure_file))}"',
+             f'open "{_scene_structure_path(mapper, path)}"',
              "hide atoms", "show cartoons", "color lightgray target c",
              "transparency 70 target c",
              f"show {lig_spec} atoms", f"style {lig_spec} stick",
@@ -137,7 +149,7 @@ def write_pymol_script(mapper, output_file='scene_pymol.pml', theme=None, image=
     used = list(dict.fromkeys(t for t, _ in chains))
     lines = [f"# PandaMap scene: {default_title(mapper, 'Contacts')}",
              "# Run in PyMOL: File > Run Script (or: pymol <this file>)",
-             f'load "{os.path.abspath(str(mapper.structure_file))}", complex',
+             f'load "{_scene_structure_path(mapper, path)}", complex',
              "hide everything", "show cartoon, complex", "color grey80, complex",
              "set cartoon_transparency, 0.7",
              f"select pm_ligand, {sel(lig)}", "show sticks, pm_ligand",

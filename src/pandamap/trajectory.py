@@ -377,10 +377,13 @@ def analyze_md_trajectory(
     movie_frames=80,
     threads=0,
     water_shell_a=10.0,
+    ligand_file=None,
 ):
     """
-    Fast Rust-accelerated MD trajectory (PDB/GRO + XTC) or multi-pose ensemble
-    (multi-MODEL PDB / multi-pose PDBQT) analysis.
+    Fast Rust-accelerated MD trajectory (OpenMM ``.dcd``/``.h5``, GROMACS
+    ``.xtc``, AMBER NetCDF ``.nc`` / ``.mdcrd`` / ``.rst7``) or multi-pose
+    ensemble (multi-MODEL PDB / multi-pose PDBQT, or separate ``topology_file``
+    + multi-pose ``ligand_file``) analysis.
 
     Stage 1 (Rust engine):
         Uses 3D spatial hashing + multi-core frame parallelism to fingerprint
@@ -413,26 +416,59 @@ def analyze_md_trajectory(
     )
     need_fingerprints = bool(write_fingerprints or movie or chord_movie)
 
-    manifest = run_rust_trajectory(
-        topology_file=topology_file,
-        traj_file=traj_file,
-        output_dir=output_dir,
-        ligand_resname=ligand_resname,
-        ligand_chain=ligand_chain,
-        ligand_resnum=ligand_resnum,
-        every=every,
-        stride=stride,
-        start=start,
-        end=end,
-        dt_ps=dt_ps,
-        water_shell_a=water_shell_a,
-        threads=threads,
-        strict_halogens=strict_halogens,
-        strict_hbond_geometry=strict_hbond_geometry,
-        water_angle_check=water_angle_check,
-        write_fingerprints=need_fingerprints,
-        export_snapshots=wants_snapshot_outputs,
-    )
+    _tmp_cleanup = []
+    effective_topology = topology_file
+    effective_traj = traj_file
+
+    # Support separate receptor + multi-pose ligand docking ensemble
+    if ligand_file is not None and traj_file is None:
+        from .structure_io import merge_protein_ligand_ensemble
+        ens_pdb = os.path.join(output_dir, '_docking_ensemble.pdb')
+        _, ens_info = merge_protein_ligand_ensemble(
+            topology_file, ligand_file, ens_pdb, ligand_resname=ligand_resname
+        )
+        effective_topology = ens_pdb
+        ligand_resname = ens_info['resname']
+        ligand_chain = ens_info['chain']
+        ligand_resnum = ens_info['resnum']
+        _tmp_cleanup.append(ens_pdb)
+
+    # Support OpenMM / MDTraj HDF5Reporter (.h5 / .hdf5) transparently via DCD bridge
+    if effective_traj and os.path.splitext(effective_traj)[1].lower() in ('.h5', '.hdf5'):
+        from .openmm_bridge import _convert_h5_to_dcd
+        dcd_tmp = os.path.join(output_dir, '_openmm_h5.dcd')
+        effective_traj, inferred_dt = _convert_h5_to_dcd(effective_traj, dcd_tmp, dt_ps=dt_ps)
+        if inferred_dt > 0.0 and not dt_ps:
+            dt_ps = inferred_dt
+        _tmp_cleanup.append(dcd_tmp)
+
+    try:
+        manifest = run_rust_trajectory(
+            topology_file=effective_topology,
+            traj_file=effective_traj,
+            output_dir=output_dir,
+            ligand_resname=ligand_resname,
+            ligand_chain=ligand_chain,
+            ligand_resnum=ligand_resnum,
+            every=every,
+            stride=stride,
+            start=start,
+            end=end,
+            dt_ps=dt_ps,
+            water_shell_a=water_shell_a,
+            threads=threads,
+            strict_halogens=strict_halogens,
+            strict_hbond_geometry=strict_hbond_geometry,
+            water_angle_check=water_angle_check,
+            write_fingerprints=need_fingerprints,
+            export_snapshots=wants_snapshot_outputs,
+        )
+    finally:
+        for tmp_p in _tmp_cleanup:
+            try:
+                os.unlink(tmp_p)
+            except OSError:
+                pass
 
     lig_name = manifest['ligand']['name']
     lig_chain = manifest['ligand']['chain'] or None

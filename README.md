@@ -32,10 +32,12 @@
   </a>
 </p>
 
-PandaMap reads a protein–ligand complex (PDB, mmCIF or PDBQT), finds the
-contacts between the ligand and the protein, and writes figures and tables you
-can put straight into a paper or a pipeline. It needs only NumPy, Matplotlib,
-BioPython and Requests, and runs from the command line or from Python.
+PandaMap reads a protein–ligand complex (PDB, mmCIF or PDBQT) — or a **separate
+protein receptor and docked ligand file** (`.pdbqt`, `.sdf`/`.mol` V2000 & V3000,
+`.mol2`, `.pdb`, `.cif`) — finds the contacts between the ligand and the protein,
+and writes figures and tables you can put straight into a paper or a pipeline. It
+needs only NumPy, Matplotlib, BioPython and Requests, and runs from the command
+line or from Python.
 
 ```bash
 pip install pandamap
@@ -43,7 +45,7 @@ pandamap complex.pdb
 ```
 
 > **Already have PandaMap installed?** Upgrade with `pip install --upgrade pandamap`.
-> Now featuring **21 diagram styles** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) — led by zero-dependency **2D Growth-Vector & Steric Exclusion Maps** (`--diagrams growth`), **2D Torsion Strain & MD Rotor Entropy Maps** (`--diagrams strain`), **2D Selectivity & Clinical Resistance Maps** (`--diagrams selectivity`), **360° Equal-Area Mollweide Pocket Projections** (`--diagrams mollweide`), **RustWater / GIST Hydration Maps** (`--gist`), **Atomic Energy Attribution** (`--diagrams energy`, powered by [AtomicDockExplain](https://github.com/pritampanda15/AtomicDockExplain)), **Pocket-Grid Cavity Lattice** (`--diagrams lattice`), **SAR Biophysical Spectrum** (`--diagrams spectrum`), **Tomographic 3D Pocket Cross-Sections** (`--diagrams section`), and **3-View Orthographic Pocket Atlases** (`--diagrams atlas`), alongside LigandScout-style **Pharmacophore Feature Maps**, MOE-style **Pocket Contours**, **Circos Chord** diagrams, **Animated MD Chord** movies, **RDKit** depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**, and **Difference Maps** — plus **6 exporters**, **AMBER NetCDF/`prmtop`** + **GROMACS `.xtc`** Rust MD engine, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and journal-ready **Publication Plates**.
+> Now featuring **separate protein + ligand loading** for docking campaigns (`--protein receptor.pdb --ligand lig.pdbqt` / `.sdf` / `.mol2`, `--pose N`, `--all-poses`), **native OpenMM `.dcd` / `.h5` trajectory & live `PandaMapReporter` integration**, and **21 diagram styles** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) — led by zero-dependency **2D Growth-Vector & Steric Exclusion Maps** (`--diagrams growth`), **2D Torsion Strain & MD Rotor Entropy Maps** (`--diagrams strain`), **2D Selectivity & Clinical Resistance Maps** (`--diagrams selectivity`), **360° Equal-Area Mollweide Pocket Projections** (`--diagrams mollweide`), **RustWater / GIST Hydration Maps** (`--gist`), **Atomic Energy Attribution** (`--diagrams energy`, powered by [AtomicDockExplain](https://github.com/pritampanda15/AtomicDockExplain)), **Pocket-Grid Cavity Lattice** (`--diagrams lattice`), **SAR Biophysical Spectrum** (`--diagrams spectrum`), **Tomographic 3D Pocket Cross-Sections** (`--diagrams section`), and **3-View Orthographic Pocket Atlases** (`--diagrams atlas`), alongside LigandScout-style **Pharmacophore Feature Maps**, MOE-style **Pocket Contours**, **Circos Chord** diagrams, **Animated MD Chord** movies, **RDKit** depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**, and **Difference Maps** — plus **6 exporters**, **OpenMM `.dcd` + AMBER NetCDF/`prmtop` + GROMACS `.xtc`** Rust MD engine, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and journal-ready **Publication Plates**.
 
 That one command writes three diagrams of the same binding site:
 
@@ -101,8 +103,8 @@ dark mode, or in your own colours (`--color-scheme`, see
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [What you get](#what-you-get)
-- [MD trajectory analysis (Rust engine)](#md-trajectory-analysis-rust-engine)
-- [Choosing the ligand](#choosing-the-ligand)
+- [MD trajectory analysis (Rust engine: OpenMM, GROMACS & AMBER)](#md-trajectory-analysis-rust-engine-openmm-gromacs--amber)
+- [Choosing the ligand & separate docking files](#choosing-the-ligand--separate-docking-files)
 - [Command-line reference](#command-line-reference)
 - [Python API](#python-api)
 - [How interactions are detected](#how-interactions-are-detected)
@@ -147,11 +149,15 @@ pandamap example/1m17.pdb --ligand AQ4 --report --outdir results --quiet
 # The same diagrams in another colour scheme
 pandamap example/1m17.pdb --ligand AQ4 --color-scheme dark
 
+# Separate protein + docked ligand files (PDBQT, SDF V2000/V3000, MOL2, PDB, CIF)
+pandamap --protein receptor.pdb --ligand docked.pdbqt --pose 1
+pandamap --protein receptor.pdb --ligand vina_poses.pdbqt --all-poses --outdir docking_screen
+
 # Batch mode: a folder (or several files) in, two combined tables out
 pandamap example/ --outdir screen --diagrams none
 
-# MD trajectory mode (Rust spatial-hash + XTC engine): fingerprint all frames
-# and render full PandaMap interaction maps every 10 ns
+# MD trajectory mode (Rust engine: OpenMM .dcd, GROMACS .xtc, AMBER .nc/.mdcrd)
+pandamap system.pdb --traj openmm_prod.dcd --every 1ns --movie --outdir openmm_results
 pandamap topol.gro --traj prod.xtc --every 10ns --outdir md_results
 ```
 
@@ -697,11 +703,14 @@ pandamap model_0.cif --plddt --diagrams modern
 pandamap model_0.cif --confidence fold_full_data_0.json --pub-figure af3_plate.svg --json
 ```
 
-## MD trajectory analysis (Rust engine: GROMACS & AMBER)
+## MD trajectory analysis (Rust engine: OpenMM, GROMACS & AMBER)
 
-PandaMap includes a zero-dependency Rust spatial-hash + parallel trajectory engine (`rust/pandamap-engine`) with native pure-Rust decoders for **GROMACS `.xtc`** and **AMBER NetCDF-3 (`.nc`/`.ncdf`/`.ncrst`), `.prmtop`/`.parm7`, `.mdcrd`/`.crd`, and `.rst7`/`.inpcrd`** (no GROMACS, AMBER, `libnetcdf`, C libraries, or MDAnalysis required). It fingerprints **every frame** across all CPU cores (10,000 frames of 1M17 in ~0.14 s; a 1.6 GB, 686k-atom explicit-solvent membrane trajectory in ~1.0 s) and automatically generates the Dynamic 2D Occupancy Map, optional animated `.gif`/`.mp4` movie, timeline, ML fingerprints, and interval snapshots (`--every 10ns`, `--every 1ns`, `--every 500ps`, or `--stride N`).
+PandaMap includes a zero-dependency Rust spatial-hash + parallel trajectory engine (`rust/pandamap-engine`) with native pure-Rust decoders for **OpenMM / CHARMM / NAMD `.dcd`** (plus OpenMM 8.1+ `.xtc`, multi-MODEL `.pdb`, and optional `HDF5Reporter` `.h5`/`.hdf5`), **GROMACS `.xtc`**, and **AMBER NetCDF-3 (`.nc`/`.ncdf`/`.ncrst`), `.prmtop`/`.parm7`, `.mdcrd`/`.crd`, and `.rst7`/`.inpcrd`** (no OpenMM, GROMACS, AMBER, `libnetcdf`, C libraries, or MDAnalysis required). It fingerprints **every frame** across all CPU cores (10,000 frames of 1M17 in ~0.14 s; a 1.6 GB, 686k-atom explicit-solvent membrane trajectory in ~1.0 s) and automatically generates the Dynamic 2D Occupancy Map, optional animated `.gif`/`.mp4` movie, timeline, ML fingerprints, and interval snapshots (`--every 10ns`, `--every 1ns`, `--every 500ps`, or `--stride N`).
 
 ```bash
+# OpenMM: native pure-Rust binary .dcd (CHARMM-24 / NAMD) or .h5/.xtc -> occupancy map, chord & movie
+pandamap system.pdb --traj openmm_prod.dcd --every 1ns --movie --chord-movie --outdir openmm_out
+
 # GROMACS: fingerprint every frame + occupancy map, animated chord HTML, movies & 10 ns snapshots
 pandamap topol.gro --traj prod.xtc --every 10ns --movie --chord-movie --outdir md_out \
     --diagrams modern 3d --report --csv --json
@@ -716,9 +725,29 @@ pandamap complex.prmtop --traj prod.mdcrd --dt-ps 10 --stride 50 --outdir amber_
 pandamap topol.pdb -x prod.xtc --ligand LIG --every 1ns \
     --start 20ns --end 50ns --color-scheme dark --movie md_out/contacts.mp4 --outdir md_window
 
-# Pure ML fingerprinting across 100k frames or docking poses (no images)
+# Pure ML fingerprinting across 100k frames or docking ensembles (combined or separate files)
 pandamap topol.pdb -x prod.xtc --ligand LIG --diagrams none --outdir md_fp
-pandamap docked_poses.pdbqt --stride 1 --diagrams none --outdir docking_fp
+pandamap --protein receptor.pdb --ligand vina_poses.pdbqt --stride 1 --movie --outdir docking_ensemble
+```
+
+**Live OpenMM Simulation Integration (`PandaMapReporter` & `from_openmm`):** Attach `PandaMapReporter` directly to any OpenMM `Simulation` to stream frames to a compact binary `.dcd` in O(1) RAM (automatically enforcing periodic boxes and reading `fs`/`ps`/`ns` integrator timesteps) and run the full Rust interaction pipeline on `finalize()`:
+
+```python
+from pandamap import PandaMapReporter, from_openmm, analyze_openmm_trajectory
+
+# 1) Stream frames live during an OpenMM simulation
+pm = PandaMapReporter("openmm_out", report_interval=5000, ligand_resname="LIG",
+                      every="1ns", movie=True)
+simulation.reporters.append(pm)
+simulation.step(500_000)
+result = pm.finalize()
+
+# 2) Analyze an existing OpenMM trajectory (.dcd, .xtc, .pdb, or .h5)
+result = analyze_openmm_trajectory("system.pdb", "traj.dcd", every="1ns", movie=True)
+
+# 3) Instant single-frame analysis directly from a live OpenMM Simulation or (Topology, positions)
+mapper = from_openmm(simulation, ligand_resname="LIG")
+mapper.run_analysis(output_file="openmm_frame.png")
 ```
 
 Outputs written to `--outdir`:
@@ -765,7 +794,7 @@ Prebuilt PyPI wheels (`pip install -U pandamap`) bundle the compiled `pandamap-e
 cargo build --release --manifest-path rust/pandamap-engine/Cargo.toml
 ```
 
-## Choosing the ligand
+## Choosing the ligand & separate docking files
 
 - **Automatic.** Without `--ligand`, PandaMap analyses the largest HETATM group
   that is not water, an ion or a common crystallisation additive, and prints
@@ -781,22 +810,52 @@ HEM     A      301      43
 1M2     A      302      11
 ```
 
+### Separate protein and ligand files (docking campaigns)
+
+For AutoDock Vina, Smina, GNINA, Glide, GOLD, or rDock campaigns where receptor and ligand live in separate files, pass the protein and ligand directly — PandaMap merges them cleanly on a collision-free chain while preserving receptor waters, metals, AutoDock4/Sybyl element types, and Vina/SDF docking scores (zero extra dependencies; supports **`.pdbqt`**, **`.sdf`/`.mol` V2000 & V3000**, **`.mol2`**, **`.pdb`/`.ent`** even with `ATOM` records, and **`.cif`/`.mmcif`**):
+
+```bash
+# Single pose (works with all 21 diagrams, --3d, --pub-figure, --validate, --export)
+pandamap --protein receptor.pdb --ligand lig.pdbqt
+
+# Select a pose from a multi-pose Vina PDBQT / SDF / MOL2, or list all poses + Vina scores
+pandamap --protein receptor.pdb --ligand vina_out.pdbqt --pose 2
+pandamap --protein receptor.pdb --ligand vina_out.pdbqt --list-ligands
+
+# Screen every pose in a multi-pose file -> batch_summary.csv (with pose & docking_score columns)
+pandamap --protein receptor.pdb --ligand vina_out.pdbqt --all-poses --outdir campaign_out
+
+# Screen an entire folder of docked ligands (.pdbqt, .sdf, .mol2, .pdb) against one receptor
+pandamap --protein receptor.pdb --ligand docked_poses/ --outdir campaign_out --diagrams none
+
+# Rust multi-pose docking ensemble occupancy map & contact movie
+pandamap --protein receptor.pdb --ligand vina_out.pdbqt --stride 1 --movie --outdir ensemble_out
+```
+
 ## Command-line reference
 
 ```
-pandamap <structure_file> [<structure_file> ...] [options]
+pandamap [<structure_file> ...] [options]
 
 Positional arguments:
   structure_file          PDB, mmCIF/CIF or PDBQT file. Several files, or a
-                          folder, run in batch mode
+                          folder, run in batch mode (optional when using --protein)
 
-Ligand:
-  -l, --ligand NAME       Residue name of the ligand, case-insensitive (default:
-                          auto-detect the largest HETATM group that is not
-                          water, an ion or a crystallisation additive)
+Receptor & ligand:
+  -p, --protein FILE      Protein/receptor structure file (PDB, mmCIF/CIF, PDBQT)
+                          when loading receptor and ligand from separate files
+  -l, --ligand NAME|PATH  Ligand residue name (case-insensitive; default: auto-detect
+                          largest non-solvent HETATM), OR path to a separate ligand
+                          file/folder (.pdbqt, .sdf, .mol, .mol2, .pdb, .cif)
+  --ligand-file FILE      Explicit separate ligand file or folder to merge with the
+                          receptor (keeps --ligand free to override residue name)
+  --pose N                1-based pose index for multi-pose separate ligand files
+                          (.pdbqt, .sdf, .mol2, multi-MODEL .pdb; default: 1)
+  --all-poses             Screen every pose in a multi-pose separate ligand file
+                          in batch mode
   --chain ID              Chain of the ligand, when it occurs more than once
   --resnum N              Residue number of the ligand, when it occurs more than once
-  --list-ligands          List the candidate ligands in the file and exit
+  --list-ligands          List candidate ligands (or docked poses + scores) and exit
 
 Output location:
   -o, --output FILE       Main image path; the extension selects the format
@@ -877,9 +936,10 @@ Detection:
                           test at the water)
 
 MD trajectory / docking ensemble (Rust engine):
-  -x, --traj FILE         MD trajectory file (GROMACS .xtc, AMBER NetCDF
-                          .nc/.ncdf/.ncrst, AMBER .mdcrd/.rst7) analysed with
-                          PDB, GRO, AMBER PRMTOP/PARM7, or PDBQT topology
+  -x, --traj FILE         MD trajectory file (OpenMM/CHARMM/NAMD .dcd, OpenMM
+                          .h5/.hdf5, GROMACS .xtc, AMBER NetCDF .nc/.ncdf/.ncrst,
+                          AMBER .mdcrd/.rst7) analysed with PDB, GRO, AMBER
+                          PRMTOP/PARM7, or PDBQT topology
   --every INTERVAL        Render snapshot maps at a simulation time interval
                           (e.g. 1ns, 10ns, 500ps)
   --stride N              Render snapshots every Nth frame/pose (also runs
@@ -936,6 +996,8 @@ from pandamap import HybridProtLigMapper, list_ligands
 print(list_ligands("complex.pdb"))          # what ligands are in the file?
 
 mapper = HybridProtLigMapper("complex.pdb", ligand_resname="LIG")
+# separate receptor + docked ligand (.pdbqt, .sdf, .mol2, .pdb, .cif):
+# mapper = HybridProtLigMapper("receptor.pdb", ligand_file="vina_out.pdbqt", ligand_pose=2)
 # one of several copies: HybridProtLigMapper(..., ligand_chain="B", ligand_resnum=501)
 
 # Everything in one call: all three diagrams and the text report
@@ -1029,17 +1091,20 @@ print(summary["occupancy"])        # fraction of frames each residue is in conta
 print(summary["summary_csv"])      # per-frame table
 ```
 
-For GROMACS `.xtc` trajectories (or large multi-pose PDBQT / multi-MODEL PDB ensembles), use the Rust-accelerated trajectory API directly—no conversion to multi-MODEL PDB required:
+For OpenMM `.dcd`/`.h5`, GROMACS `.xtc`, AMBER `.nc`/`.mdcrd`, or multi-pose docking ensembles, use the Rust-accelerated trajectory APIs directly—no conversion to multi-MODEL PDB required:
 
 ```python
-from pandamap import analyze_md_trajectory
+from pandamap import (analyze_md_trajectory, analyze_openmm_trajectory,
+                      from_openmm, PandaMapReporter)
 
-result = analyze_md_trajectory(
-    topology_file="topol.gro",
-    traj_file="prod.xtc",
-    every="10ns",                  # or "1ns", "500ps"
-    output_dir="md_results",
+# OpenMM DCD (or GROMACS XTC / AMBER NetCDF)
+result = analyze_openmm_trajectory(
+    topology_file="system.pdb",    # path OR in-memory OpenMM Topology
+    traj_file="openmm_prod.dcd",   # .dcd, .xtc, .pdb, or .h5
+    every="1ns",                   # or "10ns", "500ps"
+    output_dir="openmm_results",
     diagrams=("modern", "3d"),
+    movie=True,
     report=True,
     json_export=True,
 )

@@ -106,9 +106,25 @@ jobs:
               subprocess.run([exe, 'make-nc', '--topology', pdb, '--output', nc, '--frames', '4', '--dt-ps', '100', '--jitter', '0.2'], check=True)
               res_nc = pandamap.analyze_md_trajectory(pdb, traj_file=nc, output_dir=os.path.join(td, 'out_nc'), ligand_resname='AQ4', diagrams=(), write_timeline=False, write_occupancy_map=False, write_chord=False)
               assert res_nc['n_frames'] == 4
+              dcd = os.path.join(td, 't.dcd')
+              subprocess.run([exe, 'make-dcd', '--topology', pdb, '--output', dcd, '--frames', '4', '--dt-ps', '250', '--jitter', '0.15'], check=True)
+              res_dcd = pandamap.analyze_openmm_trajectory(pdb, traj_file=dcd, output_dir=os.path.join(td, 'out_dcd'), ligand_resname='AQ4', diagrams=(), write_timeline=False, write_occupancy_map=False, write_chord=False)
+              assert res_dcd['n_frames'] == 4
               m = pandamap.HybridProtLigMapper(pdb, ligand_resname='AQ4')
               m.detect_interactions()
               assert pandamap.validate(m)['contacts'] > 0
+              # Separate receptor + SDF ligand smoke test
+              lig_sdf = os.path.join(td, 'aq4.sdf')
+              with open(lig_sdf, 'w', encoding='utf-8') as sf:
+                  sf.write('AQ4\n  smoke\n\n%3d  0  0  0  0  0  0  0  0  0999 V2000\n' % len(m.ligand_atoms))
+                  for a in m.ligand_atoms:
+                      el = (a.element or 'C').strip().upper()
+                      el = el[0] + el[1:].lower() if len(el) > 1 else el
+                      sf.write('%10.4f%10.4f%10.4f %-3s 0  0  0  0  0  0  0  0  0  0  0  0\n' % (a.coord[0], a.coord[1], a.coord[2], el))
+                  sf.write('M  END\n' + chr(36) * 4 + '\n')
+              m_sep = pandamap.HybridProtLigMapper(pdb, ligand_file=lig_sdf)
+              m_sep.detect_interactions()
+              assert sum(len(v) for v in m_sep.interactions.values()) > 0
               sec_p = os.path.join(td, 'sec.png')
               atl_p = os.path.join(td, 'atl.png')
               ene_p = os.path.join(td, 'ene.png')

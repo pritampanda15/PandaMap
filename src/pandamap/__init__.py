@@ -20,8 +20,12 @@ import warnings
 from importlib.metadata import version
 
 from .core import (SimpleLigandStructure, HybridProtLigMapper,
-                   analyze_trajectory, list_ligands)
+                   analyze_trajectory, list_ligands,
+                   merge_protein_ligand, merge_protein_ligand_ensemble,
+                   parse_ligand_poses)
 from .trajectory import analyze_md_trajectory
+from .openmm_bridge import (analyze_openmm_trajectory, from_openmm,
+                            PandaMapReporter, DcdWriter)
 from .occupancy_map import draw_occupancy_map
 from .movie import create_trajectory_movie
 from .confidence import load_confidence_data
@@ -61,7 +65,11 @@ logging.getLogger("pandamap").addHandler(logging.NullHandler())
 check_for_updates_in_background()
 
 __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
-           "analyze_md_trajectory", "draw_occupancy_map", "create_trajectory_movie",
+           "analyze_md_trajectory", "analyze_openmm_trajectory", "from_openmm",
+           "PandaMapReporter", "DcdWriter",
+           "merge_protein_ligand", "merge_protein_ligand_ensemble",
+           "parse_ligand_poses",
+           "draw_occupancy_map", "create_trajectory_movie",
            "create_chord_movie", "load_confidence_data", "draw_publication_plate",
            "analyze_batch", "list_ligands", "render_contacts_3d",
            "draw_chord_diagram", "chord_data", "draw_occupancy_chord",
@@ -79,7 +87,7 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "compute_torsion_strain", "draw_torsion_strain",
            "analyze_selectivity", "draw_selectivity_map", "load_selectivity_data",
            "NATURE_FONT_RC", "apply_nature_typography"]
-__version__ = "4.11.0"  # fallback when the package metadata is unavailable
+__version__ = "4.12.0"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:

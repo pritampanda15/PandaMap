@@ -3,11 +3,13 @@
 //! Native zero-dependency trajectory & topology support:
 //! - Topologies: PDB, multi-MODEL PDB, PDBQT (single & multi-pose), GROMACS GRO,
 //!   and AMBER PRMTOP/PARM7.
-//! - Trajectories: GROMACS XTC, AMBER NetCDF-3 (`.nc`/`.ncdf`/`.ncrst`),
-//!   AMBER ASCII `.mdcrd`/`.crd`, and AMBER `.inpcrd`/`.rst7`.
+//! - Trajectories: OpenMM / CHARMM / NAMD DCD (`.dcd`), GROMACS XTC (`.xtc`),
+//!   AMBER NetCDF-3 (`.nc`/`.ncdf`/`.ncrst`), AMBER ASCII `.mdcrd`/`.crd`,
+//!   and AMBER `.inpcrd`/`.rst7`.
 
 pub mod amber_mdcrd;
 pub mod amber_nc;
+pub mod dcd;
 pub mod geometry;
 pub mod interactions;
 pub mod spatial_hash;
@@ -22,6 +24,7 @@ use std::time::Instant;
 
 use amber_mdcrd::{read_amber_rst7, AmberMdcrdReader};
 use amber_nc::{AmberNcReader, DecodedCoordFrame};
+use dcd::DcdReader;
 use geometry::Vec3;
 use interactions::{
     analyze_coord_batch_parallel, analyze_models_parallel, analyze_xtc_batch_parallel,
@@ -59,21 +62,29 @@ pub struct RunResult {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TrajFormat {
     Xtc,
+    Dcd,
     AmberNetCdf,
     AmberMdcrd,
     AmberRst7,
 }
 
 fn detect_traj_format(path: &str) -> io::Result<TrajFormat> {
-    let mut magic = [0u8; 4];
+    let mut magic = [0u8; 8];
     let mut f = File::open(path)?;
     let n = f.read(&mut magic)?;
-    if n == 4 {
-        if &magic == b"CDF\x01" || &magic == b"CDF\x02" || &magic == b"\x89HDF" {
+    if n >= 4 {
+        let m4 = [magic[0], magic[1], magic[2], magic[3]];
+        if &m4 == b"CDF\x01" || &m4 == b"CDF\x02" || &m4 == b"\x89HDF" {
             return Ok(TrajFormat::AmberNetCdf);
         }
-        if i32::from_be_bytes(magic) == 1995 {
+        if i32::from_be_bytes(m4) == 1995 {
             return Ok(TrajFormat::Xtc);
+        }
+        if n >= 8
+            && (i32::from_le_bytes(m4) == 84 || i32::from_be_bytes(m4) == 84)
+            && &magic[4..8] == b"CORD"
+        {
+            return Ok(TrajFormat::Dcd);
         }
     }
     let ext = Path::new(path)
@@ -83,13 +94,14 @@ fn detect_traj_format(path: &str) -> io::Result<TrajFormat> {
         .to_ascii_lowercase();
     match ext.as_str() {
         "xtc" => Ok(TrajFormat::Xtc),
+        "dcd" => Ok(TrajFormat::Dcd),
         "nc" | "ncdf" | "netcdf" | "ncrst" => Ok(TrajFormat::AmberNetCdf),
         "mdcrd" | "crd" | "trj" => Ok(TrajFormat::AmberMdcrd),
         "inpcrd" | "rst7" | "rst" => Ok(TrajFormat::AmberRst7),
         _ => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!(
-                "Unrecognized trajectory format for '{}'. Supported: GROMACS .xtc, AMBER NetCDF .nc/.ncdf/.ncrst, AMBER ASCII .mdcrd/.crd/.inpcrd/.rst7",
+                "Unrecognized trajectory format for '{}'. Supported: OpenMM/CHARMM .dcd, GROMACS .xtc, AMBER NetCDF .nc/.ncdf/.ncrst, AMBER ASCII .mdcrd/.crd/.inpcrd/.rst7",
                 path
             ),
         )),
@@ -211,6 +223,101 @@ pub fn run_trajectory_analysis(opts: &RunOptions) -> io::Result<RunResult> {
                         }
                     }
                     export_snapshot_pdbs(out_dir, &sys, &decoded_selected, opts.water_shell_a, true)?
+                } else {
+                    Vec::new()
+                };
+
+                let elapsed = t0.elapsed().as_secs_f64();
+                write_analysis_outputs(
+                    out_dir,
+                    &sys,
+                    &all_results,
+                    &snapshots,
+                    elapsed,
+                    opts.write_fingerprints,
+                )?;
+                Ok(RunResult {
+                    n_frames: all_results.len(),
+                    elapsed_sec: elapsed,
+                    snapshots,
+                })
+            }
+
+            TrajFormat::Dcd => {
+                let mut reader = DcdReader::open(traj_path, opts.dt_ps)?;
+                if reader.natoms != natoms_topo {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!(
+                            "Atom count mismatch: topology has {} atoms but DCD trajectory has {}",
+                            natoms_topo, reader.natoms
+                        ),
+                    ));
+                }
+                if reader.n_frames == 0 {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!("No frames found in DCD trajectory: {}", traj_path),
+                    ));
+                }
+
+                let mut first_frame: Option<DecodedCoordFrame> = None;
+                if !topo.has_coords {
+                    let f0 = reader.read_next_frame()?.ok_or_else(|| {
+                        io::Error::new(io::ErrorKind::UnexpectedEof, "Empty DCD trajectory file")
+                    })?;
+                    hydrate_coords(&mut topo.atoms, &f0.coords_angstrom)?;
+                    first_frame = Some(f0);
+                }
+
+                let sys = prepare_system(
+                    topo.atoms,
+                    opts.ligand_resname.as_deref(),
+                    opts.ligand_chain.as_deref(),
+                    opts.ligand_resnum,
+                )?;
+
+                let batch_size = 256usize;
+                let mut all_results: Vec<FrameAnalysis> = Vec::with_capacity(reader.n_frames);
+                let mut batch: Vec<DecodedCoordFrame> = Vec::with_capacity(batch_size);
+
+                loop {
+                    batch.clear();
+                    if let Some(f0) = first_frame.take() {
+                        batch.push(f0);
+                    }
+                    while batch.len() < batch_size {
+                        match reader.read_next_frame()? {
+                            Some(fr) => batch.push(fr),
+                            None => break,
+                        }
+                    }
+                    if batch.is_empty() {
+                        break;
+                    }
+                    let analyzed = analyze_coord_batch_parallel(&sys, &batch, &opts.detect);
+                    all_results.extend(analyzed);
+                }
+
+                // O(1) random-access snapshot extraction via fixed DCD frame stride!
+                let snapshots = if opts.export_snapshots {
+                    let chosen_indices = select_snapshot_indices(&all_results, &snap_spec);
+                    let mut decoded_selected: Vec<(usize, &FrameAnalysis, Vec<[f32; 3]>)> =
+                        Vec::with_capacity(chosen_indices.len());
+                    for idx in chosen_indices {
+                        let fr = reader.read_frame(idx)?;
+                        decoded_selected.push((idx, &all_results[idx], fr.coords_angstrom));
+                    }
+                    let has_time = all_results.len() > 1
+                        && (all_results.last().unwrap().time_ps - all_results[0].time_ps).abs()
+                            > 1e-6;
+                    export_snapshot_pdbs(
+                        out_dir,
+                        &sys,
+                        &decoded_selected,
+                        opts.water_shell_a,
+                        has_time,
+                    )?
                 } else {
                     Vec::new()
                 };

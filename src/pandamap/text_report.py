@@ -296,10 +296,16 @@ def write_text_report(mapper, output_file=None, interactions=None, validate=Fals
     if chains:
         site += f" in chain{'s' if len(chains) > 1 else ''} {', '.join(chains)}"
     site += f" · {len(exposed)} solvent-exposed"
-    overview = [('Structure', structure),
-                ('Ligand', f"{hetid} · chain {lig_chain or '-'} · residue {lig.id[1]}"),
-                ('Composition', composition), ('Binding site', site),
-                ('Contacts', f"{len(rows)} across {_plural(len(order), 'interaction type')}")]
+    overview = [('Structure', structure)]
+    if getattr(mapper, 'ligand_file', None):
+        lf = os.path.basename(str(mapper.ligand_file))
+        p_txt = f"pose {getattr(mapper, 'ligand_pose', 1)}"
+        if getattr(mapper, 'docking_score', None) is not None:
+            p_txt += f", {mapper.docking_score:.2f} kcal/mol"
+        overview.append(('Ligand file', f"{lf} ({p_txt})"))
+    overview += [('Ligand', f"{hetid} · chain {lig_chain or '-'} · residue {lig.id[1]}"),
+                 ('Composition', composition), ('Binding site', site),
+                 ('Contacts', f"{len(rows)} across {_plural(len(order), 'interaction type')}")]
     out += [f"  {k:<15}{v}" for k, v in overview]
 
     # ---- findings -------------------------------------------------------------

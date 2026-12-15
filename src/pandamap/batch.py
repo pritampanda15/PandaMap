@@ -12,15 +12,16 @@ import os
 logger = logging.getLogger("pandamap")
 
 STRUCTURE_EXTENSIONS = ('.pdb', '.cif', '.mmcif', '.pdbqt', '.ent')
+DOCKING_LIGAND_EXTENSIONS = ('.pdbqt', '.pdb', '.cif', '.mmcif', '.ent', '.sdf', '.mol', '.mol2')
 
 
-def expand_structure_paths(paths):
+def expand_structure_paths(paths, extensions=STRUCTURE_EXTENSIONS):
     """Files as given; folders expanded to the structure files they contain."""
     files = []
     for path in paths:
         if os.path.isdir(path):
             files += sorted(os.path.join(path, name) for name in os.listdir(path)
-                            if name.lower().endswith(STRUCTURE_EXTENSIONS))
+                            if name.lower().endswith(extensions))
         else:
             files.append(path)
     return files
@@ -28,55 +29,75 @@ def expand_structure_paths(paths):
 
 def analyze_batch(paths, output_dir='pandamap_batch', ligand_resname=None,
                   diagrams=('modern',), report=False, plots=False, json_export=False,
-                  dpi=150, color_scheme=None, confidence=None, **mapper_options):
+                  dpi=150, color_scheme=None, confidence=None, protein_file=None,
+                  all_poses=False, ligand_pose=1, **mapper_options):
     """
-    Analyse several structures and write combined tables.
+    Analyse several structures (or many separate docked ligands/poses against a
+    shared ``protein_file``) and write combined tables.
 
     Parameters
     ----------
     paths : list of str
-        Structure files and/or folders containing them.
-    output_dir : str
-        Where the two combined CSV files go; each structure's own outputs go
-        into ``output_dir/<structure name>/``.
-    ligand_resname : str, optional
-        Ligand residue name used for every structure (default: auto-detect
-        per structure).
-    diagrams : sequence of str
-        Diagrams to draw per structure ('modern', 'classic', '3d'); pass an
-        empty tuple to skip images, which is much faster for screening.
-    report, plots, json_export : bool
-        Also write the text report, the summary figure and the JSON export
-        for each structure.
-    color_scheme : str, optional
-        Colour scheme for the modern diagram (see ``pandamap.colorschemes``).
-    mapper_options :
-        Passed to ``HybridProtLigMapper`` (for example ``strict_halogens``).
-
-    A structure that fails is recorded with its error and the batch goes on.
-
-    Returns
-    -------
-    dict with ``results`` (one dict per structure), ``summary_csv`` and
-    ``interactions_csv``.
+        Complex structure files/folders, OR standalone ligand files/folders
+        (``.pdbqt``, ``.sdf``, ``.mol2``, ``.pdb``, ``.cif``) when
+        ``protein_file`` is supplied.
+    protein_file : str, optional
+        Shared receptor file (PDB, mmCIF, or PDBQT) for docking campaign batch
+        screening. Each item in ``paths`` is merged against this receptor.
+    all_poses : bool, optional
+        When ``protein_file`` is given, expand multi-pose ligand files
+        (``.pdbqt``, ``.sdf``, ``.mol2``, multi-MODEL ``.pdb``) so every pose
+        is screened as its own entry in ``batch_summary.csv``.
     """
     from .core import HybridProtLigMapper
+    from .structure_io import parse_ligand_poses
 
-    files = expand_structure_paths(paths)
+    exts = DOCKING_LIGAND_EXTENSIONS if protein_file else STRUCTURE_EXTENSIONS
+    files = expand_structure_paths(paths, extensions=exts)
     if not files:
         raise ValueError("No structure files found in: " + ", ".join(map(str, paths)))
     os.makedirs(output_dir, exist_ok=True)
 
-    results, contact_rows, all_types = [], [], []
-    seen = {}
-    for number, path in enumerate(files, 1):
+    # Expand jobs into (label, structure_path, ligand_file_or_None, pose_idx)
+    jobs = []
+    for path in files:
         stem = os.path.splitext(os.path.basename(path))[0]
-        seen[stem] = seen.get(stem, 0) + 1
-        name = stem if seen[stem] == 1 else f"{stem}_{seen[stem]}"   # same name twice
-        row = {'structure': name, 'file': path, 'status': 'ok', 'error': ''}
-        logger.info("[%d/%d] %s", number, len(files), path)
+        if protein_file and all_poses:
+            try:
+                poses = parse_ligand_poses(path)
+                n_p = len(poses)
+            except Exception:
+                n_p = 1
+            if n_p > 1:
+                for pidx in range(1, n_p + 1):
+                    jobs.append((f"{stem}_pose{pidx}", protein_file, path, pidx))
+            else:
+                jobs.append((stem, protein_file, path, 1))
+        elif protein_file:
+            jobs.append((stem, protein_file, path, int(ligand_pose)))
+        else:
+            jobs.append((stem, path, None, 1))
+
+    results, contact_rows, all_types = [], [], []
+    has_dock_scores = False
+    seen = {}
+    for number, (base_label, struct_path, lig_path, pose_idx) in enumerate(jobs, 1):
+        seen[base_label] = seen.get(base_label, 0) + 1
+        name = base_label if seen[base_label] == 1 else f"{base_label}_{seen[base_label]}"
+        src_path = lig_path or struct_path
+        row = {'structure': name, 'file': src_path, 'status': 'ok', 'error': ''}
+        if protein_file:
+            row['pose'] = pose_idx
+        logger.info("[%d/%d] %s%s", number, len(jobs), src_path,
+                    f" (pose {pose_idx})" if protein_file and all_poses else "")
         try:
-            mapper = HybridProtLigMapper(path, ligand_resname=ligand_resname, **mapper_options)
+            mapper = HybridProtLigMapper(
+                struct_path,
+                ligand_resname=ligand_resname,
+                ligand_file=lig_path,
+                ligand_pose=pose_idx,
+                **mapper_options,
+            )
             folder = os.path.join(output_dir, name)
             wants_files = bool(diagrams) or report or plots or json_export
             if wants_files:
@@ -99,6 +120,9 @@ def analyze_batch(paths, output_dir='pandamap_batch', ligand_resname=None,
                 'n_residues': data['summary']['n_residues'],
                 'interaction_score': score['score'],
             })
+            if mapper.docking_score is not None:
+                row['docking_score'] = mapper.docking_score
+                has_dock_scores = True
             for itype, count in data['summary']['by_type'].items():
                 row[itype] = count
                 if itype not in all_types:
@@ -121,8 +145,14 @@ def analyze_batch(paths, output_dir='pandamap_batch', ligand_resname=None,
         results.append(row)
 
     summary_csv = os.path.join(output_dir, 'batch_summary.csv')
-    fields = ['structure', 'file', 'status', 'ligand', 'ligand_chain', 'ligand_resnum',
-              'n_interactions', 'n_residues', 'interaction_score'] + sorted(all_types) + ['error']
+    fields = ['structure', 'file', 'status']
+    if protein_file:
+        fields.append('pose')
+    fields += ['ligand', 'ligand_chain', 'ligand_resnum',
+               'n_interactions', 'n_residues', 'interaction_score']
+    if has_dock_scores:
+        fields.append('docking_score')
+    fields += sorted(all_types) + ['error']
     with open(summary_csv, 'w', newline='', encoding='utf-8') as fh:
         writer = csv.DictWriter(fh, fieldnames=fields, restval='')
         writer.writeheader()

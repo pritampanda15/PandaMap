@@ -216,7 +216,9 @@ def draw_publication_plate(
             if r is not None:
                 contacting_keys.add((r.resname.strip(), int(r.id[1]), r.get_parent().id))
 
-    vina_score = _parse_vina_score(getattr(mapper, 'structure_file', None))
+    vina_score = getattr(mapper, 'docking_score', None)
+    if vina_score is None:
+        vina_score = _parse_vina_score(getattr(mapper, 'structure_file', None))
     mean_lig_b, res_b = (None, {}) if conf_dict else _extract_xray_bfactors(mapper, contacting_keys)
 
     mode = 'confidence' if conf_dict else ('docked' if vina_score is not None else ('xray' if mean_lig_b is not None else 'complex'))

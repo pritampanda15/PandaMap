@@ -118,7 +118,10 @@ except ImportError:
 # Kept importable from pandamap.core for existing code
 from .structure_io import (parse_pdbqt, MultiFormatParser, _looks_like_mmcif,   # noqa: E402,F401
                            WATER_RESNAMES, NON_LIGAND_RESNAMES, _describe_ligand,
-                           _ligand_candidates, list_ligands, _select_ligand)
+                           _ligand_candidates, list_ligands, _select_ligand,
+                           is_ligand_file, parse_ligand_poses,
+                           merge_protein_ligand, merge_protein_ligand_ensemble,
+                           LIGAND_FILE_EXTENSIONS)
 from .classic_ligand import SimpleLigandStructure                                # noqa: E402,F401
 
 
@@ -130,18 +133,26 @@ class HybridProtLigMapper:
     
     def __init__(self, structure_file, ligand_resname=None, strict_halogens=False,
                  strict_hbond_geometry=False, ligand_chain=None, ligand_resnum=None,
-                 water_angle_check=True):
+                 water_angle_check=True, ligand_file=None, ligand_pose=1):
         """
-        Initialize with a structure file containing a protein-ligand complex.
+        Initialize with a structure file containing a protein-ligand complex,
+        or a separate protein file plus a docked/standalone ``ligand_file``.
 
         Parameters:
         -----------
         structure_file : str
-            Path to the structure file (PDB, mmCIF/CIF, or PDBQT format)
+            Path to the complex or receptor file (PDB, mmCIF/CIF, or PDBQT format)
         ligand_resname : str, optional
-            Residue name of the ligand (case-insensitive).  If omitted, the
-            largest HETATM group that is not water, an ion or a common
-            crystallisation additive is selected automatically.
+            Residue name of the ligand (case-insensitive), or a path to a
+            separate ligand file (auto-detected when the file exists on disk).
+            If omitted, the largest HETATM group that is not water, an ion or
+            a common crystallisation additive is selected automatically.
+        ligand_file : str, optional
+            Path to a separate ligand file (PDBQT, PDB, mmCIF/CIF, SDF/MOL,
+            or MOL2) to merge with the receptor in ``structure_file``.
+        ligand_pose : int, optional
+            1-based pose index when ``ligand_file`` contains multiple docked
+            poses (default: 1).
         ligand_chain, ligand_resnum : str / int, optional
             Chain ID and residue number, to pick one copy when the structure
             contains the ligand more than once.
@@ -162,17 +173,48 @@ class HybridProtLigMapper:
         self.water_angle_check = water_angle_check
         self.strict_hbond_geometry = strict_hbond_geometry
         self.structure_file = structure_file
+
+        # Allow passing a standalone ligand file path either via ligand_file=
+        # or transparently via ligand_resname= (e.g. --protein xyz.pdb --ligand lig.pdbqt)
+        if ligand_file is None and is_ligand_file(ligand_resname):
+            ligand_file = ligand_resname
+            ligand_resname = None
+
+        self.ligand_file = ligand_file
+        self.ligand_pose = int(ligand_pose)
+        self.docking_score = None
         self.ligand_resname = ligand_resname
-        
-        # Parse the structure file using the multi-format parser
-        parser = MultiFormatParser()
-        try:
-            self.structure = parser.parse_structure(structure_file)
-            models = list(self.structure.get_models())
-        except (OSError, ValueError):
-            raise
-        except Exception as e:
-            raise ValueError(f"Could not parse {structure_file}: {e}") from e
+
+        # Parse the structure file (or merge separate protein + ligand files)
+        if ligand_file is not None:
+            try:
+                self.structure, merge_info = merge_protein_ligand(
+                    structure_file,
+                    ligand_file,
+                    ligand_resname=ligand_resname,
+                    pose=self.ligand_pose,
+                )
+                models = list(self.structure.get_models())
+            except (OSError, ValueError):
+                raise
+            except Exception as e:
+                raise ValueError(
+                    f"Could not merge protein '{structure_file}' with ligand '{ligand_file}': {e}"
+                ) from e
+            self.docking_score = merge_info.get('docking_score')
+            ligand_resname = merge_info['resname']
+            ligand_chain = merge_info['chain']
+            ligand_resnum = merge_info['resnum']
+            self.ligand_resname = ligand_resname
+        else:
+            parser = MultiFormatParser()
+            try:
+                self.structure = parser.parse_structure(structure_file)
+                models = list(self.structure.get_models())
+            except (OSError, ValueError):
+                raise
+            except Exception as e:
+                raise ValueError(f"Could not parse {structure_file}: {e}") from e
         if not models:
             raise ValueError(f"No atoms could be read from {structure_file}. "
                              "Is it a valid PDB, mmCIF or PDBQT file?")
@@ -2508,7 +2550,7 @@ class HybridProtLigMapper:
             pandamap_version = _version('pandamap')
         except Exception:
             pandamap_version = None
-        return {
+        out = {
             'pandamap_version': pandamap_version,
             'structure': os.path.basename(str(self.structure_file)),
             'ligand': {
@@ -2525,6 +2567,12 @@ class HybridProtLigMapper:
             'residues': sorted(residues.values(),
                                key=lambda r: (-r['n_contacts'], r['closest_distance'])),
         }
+        if getattr(self, 'ligand_file', None):
+            out['ligand']['file'] = os.path.basename(str(self.ligand_file))
+            out['ligand']['pose'] = int(getattr(self, 'ligand_pose', 1))
+            if getattr(self, 'docking_score', None) is not None:
+                out['ligand']['docking_score'] = float(self.docking_score)
+        return out
 
     def validate_interactions(self):
         """
