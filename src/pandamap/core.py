@@ -1430,8 +1430,8 @@ class HybridProtLigMapper:
                     is_accessible = True
                     
                     for other_atom in self.protein_atoms:
-                        # Skip the current atom and atoms in the same residue
-                        if other_atom == atom or other_atom.get_parent() == residue:
+                        # Skip only the current atom; intra-residue atoms also occlude surface area
+                        if other_atom == atom:
                             continue
                         
                         other_coord = other_atom.get_coord()
