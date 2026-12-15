@@ -1075,6 +1075,7 @@ class HybridProtLigMapper:
             Threshold ratio for considering a residue solvent accessible (default: 0.15)
         """
         self.solvent_accessible = set()
+        self._solvent_accessible_chains = set()
 
         # Define which residues are typically surface-exposed
         likely_exposed = {'ARG', 'LYS', 'ASP', 'GLU', 'ASN', 'GLN', 'HIS', 'SER', 'THR', 'TYR'}
@@ -1381,10 +1382,11 @@ class HybridProtLigMapper:
         # Step 1: Generate points on a unit sphere (Fibonacci sphere method)
         points = []
         phi = (1 + math.sqrt(5)) / 2  # Golden ratio
+        denom = float(max(1, n_sphere_points - 1))
         
         for i in range(n_sphere_points):
-            y = 1 - (i / float(n_sphere_points - 1)) * 2
-            radius = math.sqrt(1 - y*y)
+            y = 1 - (i / denom) * 2
+            radius = math.sqrt(max(0.0, 1 - y * y))
             
             theta = 2 * math.pi * i / phi
             x = math.cos(theta) * radius
@@ -1392,71 +1394,57 @@ class HybridProtLigMapper:
             
             points.append(np.array([x, y, z]))
         
-        # Step 2: Calculate SASA for each residue
+        # Step 2: Calculate SASA for each residue (chain-aware)
+        vdw_radii = {'H': 1.2, 'C': 1.7, 'N': 1.55, 'O': 1.52, 'S': 1.8}
+        def _atom_radius(a):
+            return vdw_radii.get((a.element or '').strip().upper(), 1.7)
+
+        prot_ns = NeighborSearch(self.protein_atoms) if self.protein_atoms else None
+        max_other_expanded = 1.8 + probe_radius
+
+        target_entries = []
+        for chain_key, residue in self._protein_residues_by_chain.items():
+            _, rname, rnum = chain_key
+            if (rname, rnum) in self.interacting_residues or (residue.resname, rnum) in self.interacting_residues:
+                target_entries.append((chain_key, residue))
+        if not target_entries:
+            for res_id in self.interacting_residues:
+                residue = self.protein_residues.get(res_id)
+                if residue is not None:
+                    chain_id = residue.get_parent().id if residue.get_parent() is not None else ''
+                    target_entries.append(((chain_id, residue.resname.strip(), residue.id[1]), residue))
+
         residue_sasa = {}
-        
-        for res_id in self.interacting_residues:
-            residue = self.protein_residues.get(res_id)
-            if residue is None:
-                continue
+        chain_sasa = {}
+
+        for chain_key, residue in target_entries:
             
             total_area = 0
             for atom in residue.get_atoms():
-                # Get atom radius based on element
-                element = atom.element
-                if element == 'H':
-                    radius = 1.2
-                elif element == 'C':
-                    radius = 1.7
-                elif element == 'N':
-                    radius = 1.55
-                elif element == 'O':
-                    radius = 1.52
-                elif element == 'S':
-                    radius = 1.8
-                else:
-                    radius = 1.7  # Default
-                
-                # Add probe radius to atom radius
-                expanded_radius = radius + probe_radius
+                expanded_radius = _atom_radius(atom) + probe_radius
                 atom_coord = atom.get_coord()
                 
                 # Place points on the expanded sphere around the atom
                 sphere_points = [atom_coord + p * expanded_radius for p in points]
+
+                # Pre-filter candidate occluding atoms around this atom
+                if prot_ns is not None:
+                    nearby_atoms = [
+                        other for other in prot_ns.search(atom_coord, expanded_radius + max_other_expanded)
+                        if other != atom
+                    ]
+                else:
+                    nearby_atoms = []
+                nearby_data = [(other.get_coord(), _atom_radius(other) + probe_radius) for other in nearby_atoms]
                 
                 # Count points not within any other atom
                 accessible_points = 0
                 for point in sphere_points:
                     is_accessible = True
-                    
-                    for other_atom in self.protein_atoms:
-                        # Skip only the current atom; intra-residue atoms also occlude surface area
-                        if other_atom == atom:
-                            continue
-                        
-                        other_coord = other_atom.get_coord()
-                        distance = np.linalg.norm(point - other_coord)
-                        
-                        # Get radius of other atom
-                        other_element = other_atom.element
-                        if other_element == 'H':
-                            other_radius = 1.2
-                        elif other_element == 'C':
-                            other_radius = 1.7
-                        elif other_element == 'N':
-                            other_radius = 1.55
-                        elif other_element == 'O':
-                            other_radius = 1.52
-                        elif other_element == 'S':
-                            other_radius = 1.8
-                        else:
-                            other_radius = 1.7
-                        
-                        # Check if point is within other atom
-                        if distance < other_radius + probe_radius:
+                    for other_coord, other_expanded in nearby_data:
+                        if np.linalg.norm(point - other_coord) < other_expanded:
                             is_accessible = False
                             break
-                    
                     if is_accessible:
                         accessible_points += 1
                 
@@ -1465,14 +1453,17 @@ class HybridProtLigMapper:
                 atom_area = 4 * math.pi * expanded_radius**2 * point_ratio
                 total_area += atom_area
             
-            # Store total SASA for this residue
-            residue_sasa[res_id] = total_area
+            # Store total SASA for this residue (and per-chain)
+            chain_sasa[chain_key] = total_area
+            res_id = (residue.resname, residue.id[1])
+            residue_sasa[res_id] = max(residue_sasa.get(res_id, 0.0), total_area)
         
         # Step 3: Determine solvent accessibility based on SASA thresholds
         # (Typically: >20Å² for small residues, >40Å² for large residues)
         self.solvent_accessible = set()
-        for res_id, sasa in residue_sasa.items():
-            resname = res_id[0]
+        self._solvent_accessible_chains = set()
+        for chain_key, sasa in chain_sasa.items():
+            _, resname, resnum = chain_key
             
             # Define threshold based on residue size
             if resname in {'GLY', 'ALA', 'SER', 'CYS', 'THR'}:
@@ -1484,7 +1475,8 @@ class HybridProtLigMapper:
             
             # Mark as solvent accessible if above threshold
             if sasa >= threshold:
-                self.solvent_accessible.add(res_id)
+                self.solvent_accessible.add((resname, resnum))
+                self._solvent_accessible_chains.add(chain_key)
         
         # Return SASA values for reference
         return residue_sasa
@@ -1801,6 +1793,11 @@ class HybridProtLigMapper:
             
             # Replace the solvent_accessible set with our filtered version
             self.solvent_accessible = set(keep_residues[:max_to_keep])
+            if self._solvent_accessible_chains:
+                self._solvent_accessible_chains = {
+                    ck for ck in self._solvent_accessible_chains
+                    if (ck[1], ck[2]) in self.solvent_accessible
+                }
             
         
         # Add light blue background for ligand

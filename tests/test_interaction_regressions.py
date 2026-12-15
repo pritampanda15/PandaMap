@@ -364,6 +364,30 @@ def test_solvent_accessibility_tiers_do_not_recurse(tmp_path):
     mapper.estimate_solvent_accessibility()      # must terminate
 
 
+def test_calculate_sasa_intra_residue_occlusion_and_chain_sync(tmp_path):
+    """calculate_sasa() includes intra-residue occlusion and keeps _solvent_accessible_chains in sync."""
+    import math
+    pdb = (
+        "ATOM      1  N   GLY A  10       0.000   0.000   0.000  1.00 20.00           N\n"
+        "ATOM      2  CA  GLY A  10       1.450   0.000   0.000  1.00 20.00           C\n"
+        "HETATM    3  O1  LIG B   1       3.000   0.000   0.000  1.00 20.00           O\n"
+        "END\n"
+    )
+    mapper = HybridProtLigMapper(_write(tmp_path, "sasa_occ.pdb", pdb), ligand_resname="LIG")
+    mapper.detect_interactions()
+    mapper._solvent_accessible_chains.add(("Z", "ALA", 999))
+
+    sasa = mapper.calculate_sasa(probe_radius=1.4, n_sphere_points=100)
+    unoccluded_sum = 4 * math.pi * ((1.55 + 1.4) ** 2 + (1.7 + 1.4) ** 2)
+
+    assert ("GLY", 10) in sasa
+    assert 0.0 < sasa[("GLY", 10)] < unoccluded_sum
+    assert ("Z", "ALA", 999) not in mapper._solvent_accessible_chains
+    assert ("A", "GLY", 10) in mapper._solvent_accessible_chains
+    assert ("GLY", 10) in mapper.solvent_accessible
+    assert mapper.is_residue_solvent_accessible(("A", "GLY", 10)) is True
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
 
