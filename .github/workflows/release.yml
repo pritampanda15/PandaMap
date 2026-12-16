@@ -153,6 +153,21 @@ jobs:
               assert os.path.isfile(str_p) and os.path.isfile(os.path.join(td, 'str.html'))
               assert os.path.isfile(sel_p) and os.path.isfile(os.path.join(td, 'sel.html'))
               assert os.path.isfile(mol_p)
+              st_p = os.path.join(td, 'strata.png')
+              pl_p = os.path.join(td, 'peel.png')
+              xr_p = os.path.join(td, 'xray.png')
+              gf_p = os.path.join(td, 'strata.gif')
+              cn_p = os.path.join(td, 'cinema.html')
+              pandamap.draw_pocket_strata(m, output_file=st_p, dpi=72)
+              pandamap.draw_pocket_peel(m, output_file=pl_p, dpi=72)
+              pandamap.draw_pocket_xray(m, output_file=xr_p, dpi=72)
+              pandamap.render_strata_movie(m, output_file=gf_p, dpi=72, n_explode_frames=4, hold_frames=2, fps=8)
+              pandamap.write_cinema_html(m, output_file=cn_p)
+              assert os.path.isfile(st_p) and os.path.isfile(os.path.join(td, 'strata.html'))
+              assert os.path.isfile(pl_p)
+              assert os.path.isfile(xr_p) and os.path.isfile(os.path.join(td, 'xray.html'))
+              assert os.path.isfile(gf_p) and os.path.getsize(gf_p) > 2000
+              assert os.path.isfile(cn_p) and 'residue_labels' in open(cn_p, encoding='utf-8').read()
           print('Standalone wheel smoke test passed!')
           "
           rm -rf smoke_venv

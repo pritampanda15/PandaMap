@@ -16,12 +16,15 @@ from pandamap.colorschemes import load_color_scheme
 from pandamap.difference_diagram import draw_difference_diagram
 from pandamap.trajectory import analyze_md_trajectory
 from pandamap.interactive_network import write_network_html
+from pandamap.cinema_view import write_cinema_html
+from pandamap.pocket_strata import render_strata_movie
 from pandamap.scene_scripts import write_chimerax_script, write_pymol_script
 from pandamap.tikz_export import write_tikz
 from pandamap.web_specs import write_plotly_html, write_vega_lite
 
 # --export format -> (writer, file suffix after the output stem)
 EXPORTS = {'network': (write_network_html, '_network.html'),
+           'cinema': (write_cinema_html, '_cinema.html'),
            'vega': (write_vega_lite, '_vega.vl.json'),
            'plotly': (write_plotly_html, '_plotly.html'),
            'tikz': (write_tikz, '_tikz.tex'),
@@ -118,6 +121,17 @@ def build_parser(version):
         help='Embed the 3Dmol.js library in the 3D page so it works without an '
              'internet connection (implies --3d; the library is downloaded once '
              'and cached)')
+    parser.add_argument('--cinema', action='store_true',
+        help='Generate a standalone Three.js PBR Cinema Viewer HTML page with '
+             'Floor/Roof split ribbons, live Pocket Roof Explode slider, '
+             'pulsing contact trails, collision-free Retina residue labels, '
+             'and automatic multi-pose docking animation')
+    parser.add_argument('--cinema-output', dest='cinema_output', metavar='FILE',
+        help='Output HTML path for --cinema (default: <name>_cinema.html; implies --cinema)')
+    parser.add_argument('--strata-movie', dest='strata_movie', nargs='?',
+        const=True, default=False, metavar='FILE',
+        help='Render a smooth looping animated GIF exploding and closing the '
+             '3-Layer Pocket Stratigraphy (default: <name>_strata_explode.gif)')
     parser.add_argument('--no-surface', action='store_true',
         help='Do not show protein surface in 3D visualization')
     parser.add_argument('--width', type=int, default=800,
@@ -147,6 +161,13 @@ def build_parser(version):
              "+ 3D enclosure telemetry + synchronized crosshair .html; or 360° "
              "equal-area Mollweide globe via --atlas-projection mollweide), "
              "'mollweide' (360° equal-area Mollweide spherical cavity projection), "
+             "'strata' (3-Layer Exploded Pocket Stratigraphy: isometric Roof Canopy, "
+             "Suspended Ligand Core, and Extruded Floor Basin + Floor/Roof ΔE asymmetry "
+             "+ interactive Explode Slider .html), 'peel' (Azimuthal Peel-Back Pocket "
+             "Dome: inner floor basin + radially peeled concentric roof collar preserving "
+             "exact compass bearing + Polar Enclosure Rose), 'xray' (Translucent X-Ray "
+             "Glass Lid over solid mineral floor + Z-depth contact ladder + 4 serial CT "
+             "Z-slices + interactive Z-Plane Scrubber .html), "
              "'energy' (Nature 183 mm AtomicDockExplain additive per-atom & "
              "per-residue force-field energy decomposition + .html table), "
              "'lattice' (Nature 183 mm flat-vector 3-zone pocket-grid LIGSITE "
@@ -183,17 +204,20 @@ def build_parser(version):
              "selectivity with live resistance variant annotations via UniProt REST")
     parser.add_argument('--no-pocket-hydrophobic', action='store_true',
         help="Hide hydrophobic / alkyl-pi contact lines on --diagrams section, "
-             "atlas, and mollweide to highlight polar, water, ionic, and pi anchors")
+             "atlas, mollweide, strata, peel, and xray to highlight polar, water, "
+             "ionic, and pi anchors")
     parser.add_argument('--no-interactive', action='store_true',
         help="Skip writing companion interactive .html pages for 'chord', "
-             "'section', 'atlas', 'energy', 'spectrum', 'growth', 'strain', "
-             "and 'selectivity' diagrams")
+             "'section', 'atlas', 'strata', 'xray', 'energy', 'spectrum', "
+             "'growth', 'strain', and 'selectivity' diagrams")
     parser.add_argument('--smiles', metavar='SMILES',
         help="SMILES of the ligand for the 'rdkit' diagram: bond orders are taken "
              "from it instead of being perceived from the 3D structure")
     parser.add_argument('--export', '-e', nargs='+', choices=list(EXPORTS), metavar='FORMAT',
         help="Also write the contacts in other formats: 'network' (interactive network "
-             "page, offline HTML: drag residues, hover, filter, download SVG/PNG), 'vega' "
+             "page, offline HTML: drag residues, hover, filter, download SVG/PNG), "
+             "'cinema' (Three.js PBR Cinema Viewer with live Pocket Roof Explode slider, "
+             "Retina residue labels, and multi-pose animation), 'vega' "
              "(Vega-Lite spec .vl.json + page), 'plotly' (Plotly figure .json + page), "
              "'tikz' (editable TikZ picture for LaTeX), 'chimerax' (.cxc scene script) "
              "and 'pymol' (.pml scene script); the scripts save a ray-traced PNG when "
@@ -508,8 +532,8 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
         say("Analysis complete. Diagrams saved:")
         for style, path in mapper.diagram_files.items():
             say(f"  {style:<15}{path}")
-            if style in ('chord', 'section', 'atlas', 'energy', 'spectrum',
-                         'growth', 'strain', 'selectivity') and not path.lower().endswith('.html'):
+            if style in ('chord', 'section', 'atlas', 'strata', 'xray',
+                         'energy', 'spectrum', 'growth', 'strain', 'selectivity') and not path.lower().endswith('.html'):
                 html_companion = os.path.splitext(path)[0] + '.html'
                 if os.path.exists(html_companion):
                     say(f"  {style + ' (html)':<15}{html_companion}")
@@ -557,6 +581,20 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
             say(f"Interaction report saved to: {report_file}")
         else:
             print(f"Warning: the interaction report could not be written to {report_file}")
+
+    if args.strata_movie:
+        movie_path = (args.strata_movie if isinstance(args.strata_movie, str)
+                      else f"{out_stem}_strata_explode.gif")
+        render_strata_movie(
+            mapper, output_file=movie_path, title=args.title,
+            theme=theme, show_hydrophobic=not args.no_pocket_hydrophobic,
+        )
+        say(f"3-Layer Pocket Stratigraphy explode GIF saved to: {movie_path}")
+
+    if args.cinema or args.cinema_output:
+        cinema_path = args.cinema_output or f"{out_stem}_cinema.html"
+        write_cinema_html(mapper, output_file=cinema_path, title=args.title, theme=theme)
+        say(f"Three.js PBR Cinema Viewer saved to: {cinema_path}")
 
     if args.use_3d or args.offline_3d:
         create_pandamap_3d_viz(

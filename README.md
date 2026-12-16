@@ -45,7 +45,7 @@ pandamap complex.pdb
 ```
 
 > **Already have PandaMap installed?** Upgrade with `pip install --upgrade pandamap`.
-> Now featuring **separate protein + ligand loading** for docking campaigns (`--protein receptor.pdb --ligand lig.pdbqt` / `.sdf` / `.mol2`, `--pose N`, `--all-poses`), **native OpenMM `.dcd` / `.h5` trajectory & live `PandaMapReporter` integration**, and **21 diagram styles** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) — led by zero-dependency **2D Growth-Vector & Steric Exclusion Maps** (`--diagrams growth`), **2D Torsion Strain & MD Rotor Entropy Maps** (`--diagrams strain`), **2D Selectivity & Clinical Resistance Maps** (`--diagrams selectivity`), **360° Equal-Area Mollweide Pocket Projections** (`--diagrams mollweide`), **RustWater / GIST Hydration Maps** (`--gist`), **Atomic Energy Attribution** (`--diagrams energy`, powered by [AtomicDockExplain](https://github.com/pritampanda15/AtomicDockExplain)), **Pocket-Grid Cavity Lattice** (`--diagrams lattice`), **SAR Biophysical Spectrum** (`--diagrams spectrum`), **Tomographic 3D Pocket Cross-Sections** (`--diagrams section`), and **3-View Orthographic Pocket Atlases** (`--diagrams atlas`), alongside LigandScout-style **Pharmacophore Feature Maps**, MOE-style **Pocket Contours**, **Circos Chord** diagrams, **Animated MD Chord** movies, **RDKit** depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**, and **Difference Maps** — plus **6 exporters**, **OpenMM `.dcd` + AMBER NetCDF/`prmtop` + GROMACS `.xtc`** Rust MD engine, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and journal-ready **Publication Plates**.
+> Now featuring **3-Layer Exploded Pocket Stratigraphy** (`--diagrams strata` + animated `--strata-movie` GIF & live Explode Slider `.html`), **Azimuthal Peel-Back Pocket Dome** (`--diagrams peel`), **Translucent X-Ray Glass Lid & Serial CT Tomography** (`--diagrams xray` + live Z-Plane Scrubber `.html`), and a zero-dependency **Three.js PBR Cinema Viewer** (`--cinema` / `--export cinema`, with Floor/Roof split ribbons, live Roof Explode slider, collision-free Retina residue labels & multi-pose docking animation) — alongside **separate protein + ligand loading** for docking campaigns (`--protein receptor.pdb --ligand lig.pdbqt` / `.sdf` / `.mol2`, `--pose N`, `--all-poses`), **native OpenMM `.dcd` / `.h5` trajectory & live `PandaMapReporter` integration**, and **24 diagram styles** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) — including **2D Growth-Vector & Steric Exclusion Maps** (`growth`), **2D Torsion Strain & MD Rotor Entropy Maps** (`strain`), **2D Selectivity & Clinical Resistance Maps** (`selectivity`), **360° Equal-Area Mollweide Pocket Projections** (`mollweide`), **RustWater / GIST Hydration Maps** (`--gist`), **Atomic Energy Attribution** (`energy`, powered by [AtomicDockExplain](https://github.com/pritampanda15/AtomicDockExplain)), **Pocket-Grid Cavity Lattice** (`lattice`), **SAR Biophysical Spectrum** (`spectrum`), **Tomographic 3D Pocket Cross-Sections** (`section`), **3-View Orthographic Pocket Atlases** (`atlas`), **Pharmacophore Feature Maps**, **Pocket Contours**, **Circos Chord** diagrams & **Animated MD Chord** movies, **RDKit** depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**, and **Difference Maps** — plus **7 exporters**, **OpenMM `.dcd` + AMBER NetCDF/`prmtop` + GROMACS `.xtc`** Rust MD engine, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and journal-ready **Publication Plates**.
 
 That one command writes three diagrams of the same binding site:
 
@@ -67,6 +67,25 @@ Slice straight through the 3D binding pocket in ~1 second (pure NumPy + Matplotl
   <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_section_1m17.png" alt="PandaMap Tomographic Binding-Pocket Cross-Section for EGFR-erlotinib (1M17)" width="880">
   <br>
   <sub><b>Tomographic pocket cross-section</b> (<code>--diagrams section</code>): PCA ligand-plane Connolly SES slice, lifted front lid, 2 Å depth contours, back-wall vs. front-lid contact badges, and a 1:1 Å-locked longitudinal canyon depth profile (+ offline interactive <code>.html</code>).</sub>
+</p>
+
+Open up the 3D binding pocket without mirror-flipping or losing spatial orientation using **3-Layer Exploded Pocket Stratigraphy** (`--diagrams strata` + `--strata-movie`), **Azimuthal Peel-Back Pocket Dome** (`--diagrams peel`), **Translucent X-Ray Glass Lid & Serial CT Tomography** (`--diagrams xray`), and the standalone **Three.js PBR Cinema Viewer** (`--cinema`):
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_strata_explode_1m17.gif" alt="PandaMap 3-Layer Exploded Pocket Stratigraphy animated movie for EGFR-erlotinib (1M17)" width="880">
+  <br>
+  <sub><b>Animated 3-layer pocket stratigraphy explode movie</b> (<code>--strata-movie</code>): smoothly separates Roof Canopy (<code>z &gt; 0</code>), Suspended Ligand Core (<code>z = 0</code>), and Extruded Floor Basin (<code>z &lt; 0</code>) with vertical plumb-line contact rays, Floor vs. Roof <code>AtomicDockExplain</code> ΔE asymmetry, and Z-elevation contact ladder.</sub>
+</p>
+
+| 3-Layer Pocket Stratigraphy (`strata`) | Azimuthal Peel-Back Dome (`peel`) | X-Ray Glass Lid & CT Slices (`xray`) |
+|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_strata_1m17.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_peel_1m17.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_xray_1m17.png" width="285"> |
+| Vertical isometric Roof / Ligand / Floor + Explode Slider `.html` | Inner Floor disk + radially peeled Roof Collar preserving exact azimuth | Frosted glass ceiling mesh + Z-ladder + 4 CT slices + Scrubber `.html` |
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/cinema_1m17.png" alt="PandaMap Three.js PBR Cinema Viewer for EGFR-erlotinib (1M17) with live Pocket Roof Explode and Retina residue labels" width="760">
+  <br>
+  <sub><b>Three.js PBR Cinema Viewer</b> (<code>--cinema</code> / <code>--export cinema</code>): Floor/Roof split Cα PBR ribbons, live <b>Pocket Roof Explode</b> slider (<code>0 → 14 Å</code>), pulsing luminous contact trails, collision-free Retina residue labels (<code>↑</code> Roof / <code>↓</code> Floor + distance &amp; ΔE), high-res PNG capture, and automatic multi-pose docking animation.</sub>
 </p>
 
 Decompose per-atom binding energetics, trace 1 Å LIGSITE cavity lattices, and profile atom-resolved SAR burial vs. growth vectors on exact 183 mm Nature Portfolio plates with `--diagrams energy lattice spectrum`:
@@ -186,7 +205,12 @@ to the folder given with `--outdir`:
 | `--json` | `1m17_interactions.json` | The whole analysis as JSON |
 | `--3d` | `1m17_3d_visualization.html` | Interactive 3D viewer |
 | `--3d-offline` | `1m17_3d_visualization.html` | The same viewer with 3Dmol.js embedded, for use without internet |
+| `--cinema` | `1m17_interactions_cinema.html` | Standalone Three.js PBR Cinema Viewer with Floor/Roof split ribbons, live Pocket Roof Explode slider, collision-free Retina residue labels & multi-pose docking animation |
+| `--strata-movie` | `1m17_interactions_strata_explode.gif` | Smooth looping animated GIF exploding and closing the 3-Layer Pocket Stratigraphy |
 | `--score` | *(printed)* | Empirical interaction score and its breakdown |
+| `--diagrams ... strata` | `1m17_interactions_strata.png` + `.html` | 3-Layer Exploded Pocket Stratigraphy: vertical isometric Roof Canopy (`z>0`), Suspended Ligand Core (`z=0`), Extruded Floor Basin (`z<0`), Floor vs. Roof `AtomicDockExplain` ΔE asymmetry & Z-ladder (+ interactive Explode Slider `.html`) |
+| `--diagrams ... peel` | `1m17_interactions_peel.png` | Azimuthal "Peel-Back" Pocket Dome: inner Floor Basin + radially peeled concentric Roof Collar preserving exact compass bearing + Azimuthal Enclosure Compass Rose & Floor/Roof ΔE anchors |
+| `--diagrams ... xray` | `1m17_interactions_xray.png` + `.html` | Translucent X-Ray Glass Lid over solid mineral floor + Z-depth contact ladder + 4 serial CT/MRI Z-slices (`z = −3, −1, +1, +3 Å`) (+ interactive CT Z-Plane Scrubber & Ceiling Opacity `.html`) |
 | `--diagrams ... growth` | `1m17_interactions_growth.png` + `.html` | Nature 183 mm 2D Growth-Vector & Steric Exclusion Map (emerald subpocket cones Å / Å³, blue solvent/PROTAC exits & hatched steric bumpers `<3.6 Å`) + `.html` |
 | `--diagrams ... strain` | `1m17_interactions_strain.png` + `.html` | Nature 183 mm 2D Torsion Strain & Conformational Entropy Map (empirical CSD dihedral gauges, flexible-tail entropy ribbons & MD `−TΔS`) + `.html` |
 | `--diagrams ... selectivity` | `1m17_interactions_selectivity.png` + `.html` | Nature 183 mm 2D Selectivity & Clinical Resistance Map (family conservation % anchors vs. selectivity pockets + clinical resistance mutations via built-in panels, `--selectivity-data`, or `--uniprot`) + `.html` |
@@ -207,13 +231,14 @@ to the folder given with `--outdir`:
 | `--diagrams ... geometry` | `1m17_interactions_geometry.png` | Contact distances vs. typical ranges & detection cutoffs |
 | `--compare other.pdb` | `1m17_vs_other_difference.png` | Complex-vs-complex interaction difference diagram |
 | `--export network` | `1m17_interactions_network.html` | Offline interactive draggable 2D contact network |
+| `--export cinema` | `1m17_interactions_cinema.html` | Standalone Three.js PBR Cinema Viewer with live Roof Explode & Retina residue labels |
 | `--export tikz` | `1m17_interactions_tikz.tex` | Editable LaTeX/TikZ figure with named colours |
 | `--export chimerax` / `pymol` | `_chimerax.cxc` / `_pymol.pml` | Ready-to-render 3D scene scripts for ChimeraX and PyMOL |
 | `--export vega` / `plotly` | `_vega.vl.json` / `_plotly.json` + `.html` | Declarative Vega-Lite & Plotly specs for web/notebooks |
 
 Use `-o` to name the main image; its extension sets the format (`.png`,
-`.svg`, `.pdf`). Use `--diagrams` to pick any combination of the twenty-one styles,
-for example `--diagrams growth strain selectivity mollweide energy lattice spectrum`. Passing `all` draws
+`.svg`, `.pdf`). Use `--diagrams` to pick any combination of the twenty-four styles,
+for example `--diagrams strata peel xray growth strain selectivity`. Passing `all` draws
 every style (`rdkit` automatically skipped when RDKit is not installed).
 
 ### The three diagrams
@@ -301,6 +326,44 @@ pandamap example/1m17.pdb --ligand AQ4 --diagrams section --section-color minera
 
 # Interactive HTML explorer only (or static PNG without .html via --no-interactive)
 pandamap example/1m17.pdb --ligand AQ4 --diagrams section -o erlotinib_section.html
+```
+
+### 3D Pocket Cutaway Suite (`strata`, `peel`, `xray`), Explode Movie (`--strata-movie`) & Three.js PBR Cinema Viewer (`--cinema`)
+
+Four original non-book ways to inspect both sides of a buried 3D binding pocket (Roof `z > 0` and Floor `z < 0`) with **zero mirror-flipping** and **zero extra Python dependencies** (pure BioPython + NumPy + Matplotlib + Pillow):
+
+- **3-Layer Exploded Pocket Stratigraphy (`--diagrams strata`, `draw_pocket_strata()`, `--strata-movie`, `render_strata_movie()`)**: Vertically separates the binding site along its principal ligand normal into three aligned isometric strata — **Roof Canopy (`z > 0`)**, **Suspended Ligand Core (`z = 0`)**, and **Extruded Floor Basin (`z < 0`)** — linked by exact vertical plumb-line contact rays. Paired with Floor vs. Roof `AtomicDockExplain` ΔE asymmetry bars, a signed Z-elevation contact ladder, an offline interactive **Explode Slider (`0% → 100%`) `.html`** companion, and an exportable looping **explode `.gif` movie (`--strata-movie`)**.
+- **Azimuthal "Peel-Back" Pocket Dome (`--diagrams peel`, `draw_pocket_peel()`)**: One circular architecture uniting the inner **Pocket Floor Basin** with a radially peeled concentric **Roof Collar** that preserves every roof residue's exact compass bearing across the crease (no left/right reflection), alongside an **Azimuthal Wall Enclosure Compass Rose** and ranked Floor (`↓`) vs. Roof (`↑`) ΔE anchors.
+- **Translucent X-Ray Glass Lid & Serial CT/MRI Tomography (`--diagrams xray`, `draw_pocket_xray()`)**: Overlays a frosted violet X-ray glass ceiling contour mesh directly over the solid mineral pocket floor in a single 3D frame, coupled with a signed Z-depth ladder, **4 serial CT/MRI Z-slices (`z = −3, −1, +1, +3 Å`)**, and an offline interactive **CT Z-Plane Scrubber & Ceiling Opacity `.html`**.
+- **Three.js PBR Cinema Viewer (`--cinema`, `--export cinema`, `write_cinema_html()`, `build_cinema_scene()`)**: Generates a standalone Three.js PBR studio HTML viewer with Floor (teal) vs. Roof (violet) split smooth Cα cartoon ribbons, ceramic-gloss PBR ligand and pocket sidechains, bridging water beads, pulsing luminous contact trails, **live Retina collision-free residue labels** (`Labels: All / Polar / Off`), a live **Pocket Roof Explode (`0 → 14 Å`)** slider, composited **`Save High-Res PNG`**, and automatic multi-pose docking animation when given a multi-pose `--ligand` file.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_strata_1m17.png" alt="PandaMap 3-Layer Exploded Pocket Stratigraphy (1M17 AQ4)" width="880">
+  <br>
+  <sub><b>3-layer exploded pocket stratigraphy</b> (<code>--diagrams strata</code>): aligned Roof Canopy, Suspended Ligand Core, and Floor Basin with vertical plumb-line contacts, Floor vs. Roof ΔE asymmetry, Z-elevation ladder, and interactive Explode Slider <code>.html</code>.</sub>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_peel_1m17.png" alt="PandaMap Azimuthal Peel-Back Pocket Dome (1M17 AQ4)" width="880">
+  <br>
+  <sub><b>Azimuthal peel-back pocket dome</b> (<code>--diagrams peel</code>): inner Floor Basin + radially peeled Roof Collar keeping every residue at its true compass bearing, paired with the Azimuthal Enclosure Rose and Floor vs. Roof ΔE anchors.</sub>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/pocket_xray_1m17.png" alt="PandaMap Translucent X-Ray Glass Lid and Serial CT Tomography (1M17 AQ4)" width="880">
+  <br>
+  <sub><b>X-ray pocket glass &amp; serial CT tomography</b> (<code>--diagrams xray</code>): solid mineral floor under frosted violet ceiling contours, signed Z-depth ladder, 4 serial Z-slices (<code>z = −3, −1, +1, +3 Å</code>), and interactive Z-Plane Scrubber <code>.html</code>.</sub>
+</p>
+
+```bash
+# All three 3D pocket cutaway figures (+ interactive strata & xray HTML)
+pandamap example/1m17.pdb --ligand AQ4 --diagrams strata peel xray
+
+# Animated looping explode GIF + standalone Three.js PBR Cinema Viewer
+pandamap example/1m17.pdb --ligand AQ4 --strata-movie --cinema
+
+# Multi-pose docking Cinema Viewer (auto-animates ranked Vina/SDF poses into Mode #1 lock)
+pandamap --protein receptor.pdb --ligand vina_poses.pdbqt --diagrams none --cinema-output docking_cinema.html
 ```
 
 ### Nature-Style Inference Suite: Atomic Energy (`--diagrams energy`), Pocket-Grid Lattice (`--diagrams lattice`) & SAR Spectrum (`--diagrams spectrum`)
@@ -815,8 +878,11 @@ HEM     A      301      43
 For AutoDock Vina, Smina, GNINA, Glide, GOLD, or rDock campaigns where receptor and ligand live in separate files, pass the protein and ligand directly — PandaMap merges them cleanly on a collision-free chain while preserving receptor waters, metals, AutoDock4/Sybyl element types, and Vina/SDF docking scores (zero extra dependencies; supports **`.pdbqt`**, **`.sdf`/`.mol` V2000 & V3000**, **`.mol2`**, **`.pdb`/`.ent`** even with `ATOM` records, and **`.cif`/`.mmcif`**):
 
 ```bash
-# Single pose (works with all 21 diagrams, --3d, --pub-figure, --validate, --export)
+# Single pose (works with all 24 diagrams, --3d, --cinema, --strata-movie, --pub-figure, --validate, --export)
 pandamap --protein receptor.pdb --ligand lig.pdbqt
+
+# Multi-pose Three.js PBR Cinema Viewer (animates ranked poses converging into Mode #1 lock)
+pandamap --protein receptor.pdb --ligand vina_out.pdbqt --cinema
 
 # Select a pose from a multi-pose Vina PDBQT / SDF / MOL2, or list all poses + Vina scores
 pandamap --protein receptor.pdb --ligand vina_out.pdbqt --pose 2
@@ -867,11 +933,14 @@ Diagrams:
   -d, --diagrams STYLE [STYLE ...]
                           modern, classic, 3d, chord, hydration, contour,
                           pharmacophore, rdkit, matrix, sequence, flow,
-                          geometry, section, atlas, mollweide, energy, lattice,
-                          spectrum, growth, strain, selectivity, all or none
-                          (default: modern, classic and 3d for one structure,
-                          modern in batch mode). The first is written to
-                          --output; the others get a _<style> suffix
+                          geometry, section, atlas, mollweide, strata, peel,
+                          xray, energy, lattice, spectrum, growth, strain,
+                          selectivity, all or none (default: modern, classic
+                          and 3d for one structure, modern in batch mode).
+                          The first is written to --output; the others get a
+                          _<style> suffix
+  --strata-movie [FILE]   Render a smooth looping animated GIF exploding and
+                          closing the 3-Layer Pocket Stratigraphy
   --section-color MODE    Pocket-wall colouring for --diagrams section:
                           mineral_chemistry (default) or mineral
   --atlas-projection MODE Projection for --diagrams atlas: ortho (default) or
@@ -882,15 +951,16 @@ Diagrams:
                           resistance mutations for --diagrams selectivity
   --uniprot ID            Optional UniProt accession for live resistance-variant
                           enrichment in --diagrams selectivity
-  --no-pocket-hydrophobic Hide hydrophobic / alkyl-pi lines on section, atlas &
-                          mollweide
+  --no-pocket-hydrophobic Hide hydrophobic / alkyl-pi lines on section, atlas,
+                          mollweide, strata, peel & xray
   --no-interactive        Skip companion interactive .html pages for chord,
-                          section, atlas, energy, spectrum, growth, strain,
-                          and selectivity
+                          section, atlas, strata, xray, energy, spectrum,
+                          growth, strain, and selectivity
   --smiles SMILES         Ligand SMILES bond-order template for --diagrams rdkit
   -e, --export FORMAT [...]
-                          network (offline draggable HTML), tikz (LaTeX),
-                          chimerax (.cxc), pymol (.pml), vega, plotly
+                          network (offline draggable HTML), cinema (Three.js
+                          PBR Cinema Viewer HTML), tikz (LaTeX), chimerax
+                          (.cxc), pymol (.pml), vega, plotly
   --compare FILE          Difference diagram against a second complex
   --show-nearby           Also show binding-site residues that have no specific
                           interaction (modern diagram)
@@ -921,10 +991,14 @@ Reports and data:
   --score                 Print the empirical interaction score and its
                           breakdown (--deltaG is the older name)
 
-Interactive 3D viewer:
-  --3d                    Write the interactive HTML viewer
+Interactive 3D viewers:
+  --3d                    Write the interactive 3Dmol.js HTML viewer
   --3d-offline            The same, with 3Dmol.js embedded for offline use
-  --3d-output FILE        Path for the HTML file
+  --3d-output FILE        Path for the 3Dmol.js HTML file
+  --cinema                Write the standalone Three.js PBR Cinema Viewer HTML
+                          (Floor/Roof split ribbons, live Roof Explode slider,
+                          Retina residue labels, multi-pose animation)
+  --cinema-output FILE    Path for the Cinema Viewer HTML file (implies --cinema)
   --width PX, --height PX Viewer size in pixels (default: 800 x 600)
   --no-surface            Hide the protein surface
 
@@ -1026,6 +1100,11 @@ mapper.visualize("site_flow.png", style="flow")           # alluvial contact flo
 mapper.visualize("site_qc.png", style="geometry")         # distance geometry check
 mapper.visualize("site_section.png", style="section")     # tomographic 3D pocket cross-section (+ .html)
 mapper.visualize("site_atlas.png", style="atlas")         # 3-view orthographic pocket atlas (+ .html)
+mapper.visualize("site_strata.png", style="strata")       # 3-layer exploded pocket stratigraphy (+ Explode .html)
+mapper.visualize("site_peel.png", style="peel")           # azimuthal peel-back pocket dome
+mapper.visualize("site_xray.png", style="xray")           # translucent X-ray glass lid + 4 CT Z-slices (+ .html)
+mapper.render_strata_movie("site_strata_explode.gif")     # looping animated 3-layer explode GIF
+mapper.generate_cinema_view("site_cinema.html")           # standalone Three.js PBR Cinema Viewer
 mapper.visualize("site_energy.pdf", style="energy")       # Nature 183 mm atomic energy attribution (+ .html)
 mapper.visualize("site_lattice.pdf", style="lattice")     # Nature 183 mm pocket-grid cavity lattice
 mapper.visualize("site_spectrum.pdf", style="spectrum")   # Nature 183 mm SAR biophysical spectrum (+ .html)
@@ -1042,10 +1121,12 @@ attr = attribute_energies(mapper)
 print(f"Total ΔE = {attr['totals']['total']:+.2f} kcal/mol")
 print("Torsion strain:", compute_torsion_strain(mapper)["total_strain_kcal"], "kcal/mol")
 
-# Exporters (network HTML, LaTeX/TikZ, PyMOL, ChimeraX, Vega-Lite, Plotly)
-from pandamap import (write_network_html, write_tikz, write_pymol_script,
-                      write_chimerax_script, write_vega_lite, write_plotly_html)
+# Exporters (network HTML, cinema HTML, LaTeX/TikZ, PyMOL, ChimeraX, Vega-Lite, Plotly)
+from pandamap import (write_network_html, write_cinema_html, write_tikz,
+                      write_pymol_script, write_chimerax_script,
+                      write_vega_lite, write_plotly_html)
 write_network_html(mapper, "site_network.html")
+write_cinema_html(mapper, "site_cinema.html")
 write_tikz(mapper, "site_map.tex")
 write_chimerax_script(mapper, "site.cxc")
 write_pymol_script(mapper, "site.pml")

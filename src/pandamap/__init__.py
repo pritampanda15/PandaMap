@@ -48,6 +48,9 @@ from .text_report import write_text_report
 from .validation import validate, clashes, burial, unsatisfied_polar
 from .pocket_section import draw_pocket_section
 from .pocket_atlas import draw_pocket_atlas, draw_pocket_mollweide
+from .pocket_strata import (draw_pocket_strata, render_strata_movie,
+                            draw_pocket_peel, draw_pocket_xray)
+from .cinema_view import build_cinema_scene, write_cinema_html
 from .energy_attribution import attribute_energies, draw_energy_attribution
 from .pocket_lattice import draw_pocket_lattice
 from .sar_spectrum import draw_sar_spectrum
@@ -81,13 +84,16 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "plotly_figure", "write_plotly_html", "write_tikz", "write_chimerax_script",
            "write_pymol_script", "write_text_report", "validate", "clashes", "burial",
            "unsatisfied_polar", "draw_pocket_section", "draw_pocket_atlas",
-           "draw_pocket_mollweide", "attribute_energies", "draw_energy_attribution",
+           "draw_pocket_mollweide", "draw_pocket_strata", "render_strata_movie",
+           "draw_pocket_peel", "draw_pocket_xray",
+           "build_cinema_scene", "write_cinema_html",
+           "attribute_energies", "draw_energy_attribution",
            "draw_pocket_lattice", "draw_sar_spectrum",
            "analyze_growth_vectors", "draw_growth_map",
            "compute_torsion_strain", "draw_torsion_strain",
            "analyze_selectivity", "draw_selectivity_map", "load_selectivity_data",
            "NATURE_FONT_RC", "apply_nature_typography"]
-__version__ = "4.12.2"  # fallback when the package metadata is unavailable
+__version__ = "4.13.0"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:

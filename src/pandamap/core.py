@@ -52,6 +52,7 @@ HBOND_DON_ANGLE_MIN = 100.0
 DIAGRAM_STYLES = ('modern', 'classic', '3d')
 EXTRA_STYLES = ('chord', 'hydration', 'contour', 'pharmacophore', 'rdkit', 'matrix',
                 'sequence', 'flow', 'geometry', 'section', 'atlas', 'mollweide',
+                'strata', 'peel', 'xray',
                 'energy', 'lattice', 'spectrum', 'growth', 'strain', 'selectivity')   # drawn only when asked for
 _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'pharmacophore': ('ligand_maps', 'draw_pharmacophore_map'),
@@ -63,6 +64,9 @@ _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'section': ('pocket_section', 'draw_pocket_section'),
                'atlas': ('pocket_atlas', 'draw_pocket_atlas'),
                'mollweide': ('pocket_atlas', 'draw_pocket_mollweide'),
+               'strata': ('pocket_strata', 'draw_pocket_strata'),
+               'peel': ('pocket_strata', 'draw_pocket_peel'),
+               'xray': ('pocket_strata', 'draw_pocket_xray'),
                'energy': ('energy_attribution', 'draw_energy_attribution'),
                'lattice': ('pocket_lattice', 'draw_pocket_lattice'),
                'spectrum': ('sar_spectrum', 'draw_sar_spectrum'),
@@ -1769,6 +1773,11 @@ class HybridProtLigMapper:
                                 projection=atlas_projection)
             elif style == 'mollweide':
                 extra_kw.update(show_hydrophobic=pocket_hydrophobic)
+            elif style in ('strata', 'xray'):
+                extra_kw.update(show_hydrophobic=pocket_hydrophobic,
+                                interactive=interactive)
+            elif style == 'peel':
+                extra_kw.update(show_hydrophobic=pocket_hydrophobic)
             elif style in ('energy', 'spectrum', 'growth'):
                 extra_kw.update(interactive=interactive)
             elif style == 'strain':
@@ -2717,6 +2726,38 @@ class HybridProtLigMapper:
         """
         from .report_figure import draw_report_figure
         return draw_report_figure(self, output_file=output_file, dpi=dpi)
+
+    def generate_cinema_view(self, output_file='pandamap_cinema.html',
+                             title=None, include_multipose=True):
+        """
+        Write a standalone Three.js PBR Cinema Viewer HTML page with Floor/Roof
+        split Cα ribbons, live Pocket Roof Explode slider, pulsing contact bead
+        trails, collision-free Retina residue labels, and automatic multi-pose
+        docking animation.
+        """
+        from .cinema_view import write_cinema_html
+        return write_cinema_html(
+            self, output_file=output_file, title=title,
+            include_multipose=include_multipose,
+        )
+
+    def render_strata_movie(self, output_file='pocket_strata_explode.gif',
+                            dpi=135, title=None, color_scheme=None,
+                            show_hydrophobic=True, n_explode_frames=14,
+                            hold_frames=10, fps=12):
+        """
+        Render a looping animated GIF smoothly exploding and closing the
+        3-Layer Pocket Stratigraphy (Roof Canopy, Ligand Core, Floor Basin).
+        """
+        from .colorschemes import load_color_scheme
+        from .pocket_strata import render_strata_movie
+        return render_strata_movie(
+            self, output_file=output_file, dpi=dpi, title=title,
+            theme=load_color_scheme(color_scheme),
+            show_hydrophobic=show_hydrophobic,
+            n_explode_frames=n_explode_frames,
+            hold_frames=hold_frames, fps=fps,
+        )
 
     def generate_publication_figure(self, output_file='publication_plate.png',
                                     journal='nature', dpi=300, title=None,
