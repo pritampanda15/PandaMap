@@ -1226,49 +1226,54 @@ class HybridProtLigMapper:
             
         Returns:
         --------
-        dict
-            Dictionary mapping (resname, resnum) to relative solvent accessibility (0-1)
+        set
+            Set of solvent-accessible (resname, resnum) tuples
         """
         self.solvent_accessible = set()
+        self._solvent_accessible_chains = set()
+        tmp_pdb_path = None
         
         try:
             import warnings as _warnings
             # Create a temporary PDB file for DSSP input
             with tempfile.NamedTemporaryFile(suffix='.pdb', delete=False) as tmp_pdb:
+                tmp_pdb_path = tmp_pdb.name
                 pdb_io = PDBIO()
                 pdb_io.set_structure(self.structure)
-                pdb_io.save(tmp_pdb.name)
+                pdb_io.save(tmp_pdb_path)
 
-                # Newer BioPython DSSP emits a harmless mmCIF parse warning
-                # when given a PDB-format temp file — suppress it cleanly.
-                with _warnings.catch_warnings():
-                    _warnings.simplefilter('ignore')
-                    dssp = DSSP(self.model, tmp_pdb.name, dssp=dssp_executable)
-                
-                # Clean up temporary file
+            # Newer BioPython DSSP emits a harmless mmCIF parse warning
+            # when given a PDB-format temp file — suppress it cleanly.
+            with _warnings.catch_warnings():
+                _warnings.simplefilter('ignore')
+                dssp = DSSP(self.model, tmp_pdb_path, dssp=dssp_executable)
+            
+            # Process DSSP results
+            for (chain_id, res_id), dssp_data in dssp.property_dict.items():
+                resnum = res_id[1]
                 try:
-                    os.unlink(tmp_pdb.name)
-                except:
-                    pass
+                    resname = self.model[chain_id][res_id].resname.strip()
+                except KeyError:
+                    continue
+                res_key = (resname, resnum)
                 
-                # Process DSSP results
-                self._solvent_accessible_chains = set()
-                for (chain_id, res_id), dssp_data in dssp.property_dict.items():
-                    resname = dssp_data[0]
-                    resnum = res_id[1]
-                    res_key = (resname, resnum)
+                # Get relative solvent accessibility (0-1)
+                rsa = dssp_data[3]  # Relative accessibility
+                
+                # Consider residues with >25% accessibility as solvent accessible
+                if isinstance(rsa, (int, float)) and rsa > 0.25 and res_key in self.interacting_residues:
+                    self.solvent_accessible.add(res_key)
+                    self._solvent_accessible_chains.add((chain_id, resname, resnum))
                     
-                    # Get relative solvent accessibility (0-1)
-                    rsa = dssp_data[3]  # Relative accessibility
-                    
-                    # Consider residues with >25% accessibility as solvent accessible
-                    if isinstance(rsa, (int, float)) and rsa > 0.25 and res_key in self.interacting_residues:
-                        self.solvent_accessible.add(res_key)
-                        self._solvent_accessible_chains.add((chain_id, resname.strip(), resnum))
-                        
         except Exception as e:
             logger.warning(f"Warning: DSSP calculation failed. Falling back to geometric estimation. Error: {str(e)}")
             self.estimate_solvent_accessibility()
+        finally:
+            if tmp_pdb_path:
+                try:
+                    os.unlink(tmp_pdb_path)
+                except OSError:
+                    pass
         
         return self.solvent_accessible
     
@@ -1368,19 +1373,28 @@ class HybridProtLigMapper:
             or (residue.resname, residue.id[1]) in self.interacting_residues
         ]
 
+        vdw_radii = {'H': 1.2, 'C': 1.7, 'N': 1.55, 'O': 1.52, 'S': 1.8}
+
         for chain_key, residue in target_entries:
             exposed_atoms = 0
-            residue_atoms = list(residue.get_atoms())
+            all_res_atoms = list(residue.get_atoms())
+            residue_atoms = [
+                a for a in all_res_atoms
+                if (a.element or '').strip().upper() != 'H'
+            ] or all_res_atoms
             total_atoms = len(residue_atoms)
 
             for atom in residue_atoms:
                 atom_coord = atom.get_coord()
-                atom_radius = {'O': 1.4, 'N': 1.5, 'S': 1.8}.get(atom.element, 1.8)
+                element = (atom.element or '').strip().upper()
+                atom_radius = vdw_radii.get(element, 1.7)
                 cutoff = atom_radius + 1.8 + probe_radius
                 is_exposed = True
                 nearby_atom_count = 0
                 for other_atom in prot_ns.search(atom_coord, cutoff):
                     if other_atom.get_parent() == residue:
+                        continue
+                    if (other_atom.element or '').strip().upper() == 'H':
                         continue
                     nearby_atom_count += 1
                     if nearby_atom_count > 15:
@@ -1542,6 +1556,7 @@ class HybridProtLigMapper:
                 if executable_path is None:
                     executable_path = "freesasa"  # assume in PATH
                 
+                pdb_path = None
                 try:
                     import tempfile
                     import subprocess
@@ -1557,7 +1572,7 @@ class HybridProtLigMapper:
                     
                     # Run FreeSASA
                     cmd = [executable_path, "--format=rsa", pdb_path]
-                    result = subprocess.run(cmd, capture_output=True, text=True)
+                    result = subprocess.run(cmd, capture_output=True, text=True, check=True)
                     
                     # Parse the RSA output:
                     # FreeSASA --format=rsa emits:
@@ -1588,17 +1603,17 @@ class HybridProtLigMapper:
                                     if res_id in self.interacting_residues:
                                         self.solvent_accessible.add(res_id)
                                         self._solvent_accessible_chains.add((chain_id, resname, resnum))
-                    
-                    # Cleanup
-                    try:
-                        os.unlink(pdb_path)
-                    except:
-                        pass
                         
                 except Exception as e:
                     logger.warning(f"Error using external SASA tool: {str(e)}")
                     logger.info("Falling back to geometric method")
                     self.calculate_realistic_solvent_accessibility()
+                finally:
+                    if pdb_path:
+                        try:
+                            os.unlink(pdb_path)
+                        except OSError:
+                            pass
                 
                 return self.solvent_accessible    
 
