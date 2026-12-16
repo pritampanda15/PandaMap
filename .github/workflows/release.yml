@@ -157,16 +157,22 @@ jobs:
               pl_p = os.path.join(td, 'peel.png')
               xr_p = os.path.join(td, 'xray.png')
               gf_p = os.path.join(td, 'strata.gif')
+              pf_p = os.path.join(td, 'peel.gif')
+              xf_p = os.path.join(td, 'xray.gif')
               cn_p = os.path.join(td, 'cinema.html')
               pandamap.draw_pocket_strata(m, output_file=st_p, dpi=72)
               pandamap.draw_pocket_peel(m, output_file=pl_p, dpi=72)
               pandamap.draw_pocket_xray(m, output_file=xr_p, dpi=72)
               pandamap.render_strata_movie(m, output_file=gf_p, dpi=72, n_explode_frames=4, hold_frames=2, fps=8)
+              pandamap.render_peel_movie(m, output_file=pf_p, dpi=72, n_peel_frames=4, hold_frames=2, fps=8)
+              pandamap.render_xray_movie(m, output_file=xf_p, dpi=72, n_scan_planes=5, hold_frames=2, fps=8)
               pandamap.write_cinema_html(m, output_file=cn_p)
               assert os.path.isfile(st_p) and os.path.isfile(os.path.join(td, 'strata.html'))
               assert os.path.isfile(pl_p)
               assert os.path.isfile(xr_p) and os.path.isfile(os.path.join(td, 'xray.html'))
               assert os.path.isfile(gf_p) and os.path.getsize(gf_p) > 2000
+              assert os.path.isfile(pf_p) and os.path.getsize(pf_p) > 2000
+              assert os.path.isfile(xf_p) and os.path.getsize(xf_p) > 2000
               assert os.path.isfile(cn_p) and 'residue_labels' in open(cn_p, encoding='utf-8').read()
           print('Standalone wheel smoke test passed!')
           "

@@ -283,4 +283,4 @@ def test_mapper_visualize_and_cli_integration(tmp_path, monkeypatch):
     assert custom_gif.is_file() and custom_gif.stat().st_size > 3000
     assert custom_peel.is_file() and custom_peel.stat().st_size > 3000
     assert custom_xray.is_file() and custom_xray.stat().st_size > 3000
-    assert pandamap.__version__ == "4.13.0"
+    assert pandamap.__version__ == "4.13.1"
