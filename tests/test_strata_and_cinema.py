@@ -19,7 +19,9 @@ from pandamap import (
     draw_pocket_peel,
     draw_pocket_strata,
     draw_pocket_xray,
+    render_peel_movie,
     render_strata_movie,
+    render_xray_movie,
     write_cinema_html,
 )
 from pandamap.cli import main as cli_main
@@ -105,17 +107,29 @@ def test_pocket_strata_light_dark_pdf_and_html(mapper_1m17, mapper_1els, tmp_pat
     assert "data:image/png;base64," in html_text
 
 
-def test_render_strata_movie_gif(mapper_1m17, tmp_path):
-    gif_path = str(tmp_path / "1m17_explode.gif")
-    out = render_strata_movie(
-        mapper_1m17, output_file=gif_path, dpi=72,
+def test_render_strata_peel_and_xray_movies(mapper_1m17, tmp_path):
+    strata_gif = str(tmp_path / "1m17_explode.gif")
+    peel_gif = str(tmp_path / "1m17_peel.gif")
+    xray_gif = str(tmp_path / "1m17_xray.gif")
+
+    assert render_strata_movie(
+        mapper_1m17, output_file=strata_gif, dpi=72,
         n_explode_frames=4, hold_frames=2, fps=8,
-    )
-    assert out == gif_path
-    assert os.path.isfile(gif_path) and os.path.getsize(gif_path) > 3000
-    with Image.open(gif_path) as im:
-        assert getattr(im, "is_animated", False)
-        assert getattr(im, "n_frames", 1) >= 6
+    ) == strata_gif
+    assert render_peel_movie(
+        mapper_1m17, output_file=peel_gif, dpi=72,
+        n_peel_frames=4, hold_frames=2, fps=8,
+    ) == peel_gif
+    assert render_xray_movie(
+        mapper_1m17, output_file=xray_gif, dpi=72,
+        n_scan_planes=5, hold_frames=2, fps=8,
+    ) == xray_gif
+
+    for p in (strata_gif, peel_gif, xray_gif):
+        assert os.path.isfile(p) and os.path.getsize(p) > 3000
+        with Image.open(p) as im:
+            assert getattr(im, "is_animated", False)
+            assert getattr(im, "n_frames", 1) >= 6
 
 
 def test_pocket_peel_light_and_dark(mapper_1m17, tmp_path):
@@ -246,9 +260,11 @@ def test_mapper_visualize_and_cli_integration(tmp_path, monkeypatch):
     assert (cli_dir / "1m17_interactions_xray.html").is_file()
     assert (cli_dir / "1m17_interactions_cinema.html").is_file()
 
-    # 3. CLI --cinema-output + --strata-movie + --diagrams none
+    # 3. CLI --cinema-output + --strata-movie + --peel-movie + --xray-movie + --diagrams none
     custom_cinema = tmp_path / "custom_cinema.html"
     custom_gif = tmp_path / "custom_explode.gif"
+    custom_peel = tmp_path / "custom_peel.gif"
+    custom_xray = tmp_path / "custom_xray.gif"
     monkeypatch.setattr(
         sys, "argv",
         [
@@ -256,6 +272,8 @@ def test_mapper_visualize_and_cli_integration(tmp_path, monkeypatch):
             "--diagrams", "none",
             "--cinema-output", str(custom_cinema),
             "--strata-movie", str(custom_gif),
+            "--peel-movie", str(custom_peel),
+            "--xray-movie", str(custom_xray),
             "--quiet",
         ],
     )
@@ -263,4 +281,6 @@ def test_mapper_visualize_and_cli_integration(tmp_path, monkeypatch):
     assert rc2 == 0
     assert custom_cinema.is_file() and custom_cinema.stat().st_size > 15000
     assert custom_gif.is_file() and custom_gif.stat().st_size > 3000
+    assert custom_peel.is_file() and custom_peel.stat().st_size > 3000
+    assert custom_xray.is_file() and custom_xray.stat().st_size > 3000
     assert pandamap.__version__ == "4.13.0"

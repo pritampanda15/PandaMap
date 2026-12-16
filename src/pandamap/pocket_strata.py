@@ -1138,20 +1138,26 @@ def render_strata_movie(mapper, output_file='pocket_strata_explode.gif', dpi=135
 # 2. OPTION 2: AZIMUTHAL "PEEL-BACK" POCKET DOME (--diagrams peel)
 # =============================================================================
 
-def draw_pocket_peel(mapper, output_file='pocket_peel.png', dpi=300,
-                     title=None, theme=None, show_hydrophobic=True):
-    """
-    Draw PandaMap's **Azimuthal "Peel-Back" Pocket Dome** (``--diagrams peel``):
-    inner Pocket Floor disk + radially peeled concentric Roof Collar preserving
-    exact compass bearing, Azimuthal Enclosure Compass Rose, and Floor vs. Roof ΔE.
-    """
-    apply_nature_typography()
+def _sample_peel_grid(arr, sx, sy, R_in, H_sl):
+    fx = np.clip((sx + R_in) / (2.0 * R_in) * (H_sl - 1), 0.0, H_sl - 1.001)
+    fy = np.clip((sy + R_in) / (2.0 * R_in) * (H_sl - 1), 0.0, H_sl - 1.001)
+    ix, iy = fx.astype(np.int32), fy.astype(np.int32)
+    wx, wy = (fx - ix), (fy - iy)
+    if arr.ndim == 3:
+        wx, wy = wx[..., None], wy[..., None]
+    return ((1 - wx) * (1 - wy) * arr[iy, ix]
+            + wx * (1 - wy) * arr[iy, ix + 1]
+            + (1 - wx) * wy * arr[iy + 1, ix]
+            + wx * wy * arr[iy + 1, ix + 1])
+
+
+def _render_peel_figure(D, floor_sl, roof_sl, R_in, R_gap, R_out, placed_angles,
+                        title=None, theme=None, peel_frac=1.0, show_status=False):
+    """Render the Azimuthal Peel-Back Pocket Dome at peel_frac in [0.0, 1.0]."""
     dark = _is_dark_theme(theme)
     c_theme = colours(theme)
-    D = _prepare_pocket_data(mapper, show_hydrophobic=show_hydrophobic)
     lig_xyz = D['lig_xyz']
     prot_xyz = D['prot_xyz']
-    prot_radii = D['prot_radii']
     res_summary = D['res_summary']
     contacts = D['contacts']
     bonds = D['bonds']
@@ -1167,71 +1173,68 @@ def draw_pocket_peel(mapper, output_file='pocket_peel.png', dpi=300,
     bond_col = '#F1F5F9' if dark else '#1E2430'
     bond_casing = bg
 
-    r_lig = float(np.max(np.linalg.norm(lig_xyz[:, :2], axis=1))) if len(lig_xyz) else 5.0
-    R_in = max(7.2, r_lig + 3.2)
-    R_gap = R_in + 0.55
-    R_out = R_gap + 4.0
+    pf = float(np.clip(peel_frac, 0.0, 1.0))
+    R_cur_gap = R_in + (R_gap - R_in) * min(1.0, pf * 1.8)
+    R_cur_out = R_cur_gap + (R_out - R_gap) * pf
 
-    lim_in = (-R_in, R_in)
-    floor_sl = _render_bathymetric_slice(
-        prot_xyz, prot_radii, D['prot_res_idx'], D['res_meta'], lig_xyz,
-        xlim=lim_in, ylim=lim_in, width=600, z_sign=1.0, dark=dark,
-    )
-    roof_sl = _render_bathymetric_slice(
-        prot_xyz, prot_radii, D['prot_res_idx'], D['res_meta'], lig_xyz,
-        xlim=lim_in, ylim=lim_in, width=600, z_sign=-1.0, dark=dark,
-    )
-
-    N = 720
+    N = 640 if show_status else 720
     grid_1d = np.linspace(-R_out, R_out, N, dtype=np.float32)
     GX, GY = np.meshgrid(grid_1d, grid_1d)
     GR = np.sqrt(GX * GX + GY * GY)
     GTH = np.arctan2(GY, GX)
     canvas = np.zeros((N, N, 4), dtype=np.float32)
     H_sl = floor_sl['rgba'].shape[0]
-
-    def _sample_grid(arr, sx, sy):
-        fx = np.clip((sx + R_in) / (2.0 * R_in) * (H_sl - 1), 0.0, H_sl - 1.001)
-        fy = np.clip((sy + R_in) / (2.0 * R_in) * (H_sl - 1), 0.0, H_sl - 1.001)
-        ix, iy = fx.astype(np.int32), fy.astype(np.int32)
-        wx, wy = (fx - ix), (fy - iy)
-        if arr.ndim == 3:
-            wx, wy = wx[..., None], wy[..., None]
-        return ((1 - wx) * (1 - wy) * arr[iy, ix]
-                + wx * (1 - wy) * arr[iy, ix + 1]
-                + (1 - wx) * wy * arr[iy + 1, ix]
-                + wx * wy * arr[iy + 1, ix + 1])
+    roof_cmap = _ROOF_DARK if dark else _ROOF_LIGHT
+    sky_rgb = np.array([0.11, 0.13, 0.17] if dark else [0.975, 0.980, 0.990], dtype=np.float32)
+    cut_rgb = np.array([0.21, 0.20, 0.28] if dark else [0.90, 0.89, 0.93], dtype=np.float32)
 
     m_in = GR <= R_in
     if np.any(m_in):
-        canvas[m_in] = _sample_grid(floor_sl['rgba'], GX[m_in], GY[m_in])
+        canvas[m_in] = _sample_peel_grid(floor_sl['rgba'], GX[m_in], GY[m_in], R_in, H_sl)
         canvas[m_in, 3] = 1.0
 
-    m_collar = (GR >= R_gap) & (GR <= R_out)
+        # When dome is partially or fully closed, draw the un-peeled violet roof dome over the center
+        if pf < 0.995:
+            r_unpeeled = R_in * (1.0 - pf)
+            m_lid = m_in & (GR <= max(0.01, r_unpeeled))
+            if np.any(m_lid):
+                sx_l, sy_l = GX[m_lid], GY[m_lid]
+                cut_l = _sample_peel_grid(roof_sl['cut_mask'].astype(np.float32), sx_l, sy_l, R_in, H_sl) > 0.5
+                wall_l = _sample_peel_grid(roof_sl['valid_wall'].astype(np.float32), sx_l, sy_l, R_in, H_sl) > 0.5
+                z_l = _sample_peel_grid(roof_sl['z_wall'], sx_l, sy_l, R_in, H_sl)
+                rgba_l = _sample_peel_grid(roof_sl['rgba'], sx_l, sy_l, R_in, H_sl)
+                depth_l = np.clip(-z_l / 9.0, 0.0, 1.0)
+                rf_rgb = roof_cmap(depth_l)[..., :3]
+                lum_l = np.clip(0.299 * rgba_l[..., 0] + 0.587 * rgba_l[..., 1] + 0.114 * rgba_l[..., 2], 0.08, 1.0)
+                sh_l = np.clip(lum_l / (0.30 if dark else 0.72), 0.62, 1.18)[..., None]
+                lid_rgb = np.where(cut_l[..., None], cut_rgb, np.clip(rf_rgb * sh_l, 0.0, 1.0))
+                has_lid = wall_l | cut_l
+                alpha_lid = 0.58 * (1.0 - pf) * has_lid.astype(np.float32)[..., None]
+                canvas[m_lid, :3] = canvas[m_lid, :3] * (1.0 - alpha_lid) + lid_rgb * alpha_lid
+
+    m_collar = (GR >= R_cur_gap) & (GR <= R_cur_out) & (pf > 0.02)
     if np.any(m_collar):
-        frac = (GR[m_collar] - R_gap) / (R_out - R_gap)
-        r_src = R_in * (1.0 - frac)
+        frac = (GR[m_collar] - R_cur_gap) / max(1e-4, R_cur_out - R_cur_gap)
+        r_src = R_in * (1.0 - frac * pf)
         sx = r_src * np.cos(GTH[m_collar])
         sy = r_src * np.sin(GTH[m_collar])
 
-        cut_s = _sample_grid(roof_sl['cut_mask'].astype(np.float32), sx, sy) > 0.5
-        wall_s = _sample_grid(roof_sl['valid_wall'].astype(np.float32), sx, sy) > 0.5
-        z_s = _sample_grid(roof_sl['z_wall'], sx, sy)
-        rgba_s = _sample_grid(roof_sl['rgba'], sx, sy)
+        cut_s = _sample_peel_grid(roof_sl['cut_mask'].astype(np.float32), sx, sy, R_in, H_sl) > 0.5
+        wall_s = _sample_peel_grid(roof_sl['valid_wall'].astype(np.float32), sx, sy, R_in, H_sl) > 0.5
+        z_s = _sample_peel_grid(roof_sl['z_wall'], sx, sy, R_in, H_sl)
+        rgba_s = _sample_peel_grid(roof_sl['rgba'], sx, sy, R_in, H_sl)
 
-        roof_cmap = _ROOF_DARK if dark else _ROOF_LIGHT
         depth = np.clip(-z_s / 9.0, 0.0, 1.0)
         roof_rgb = roof_cmap(depth)[..., :3]
         lum = np.clip(0.299 * rgba_s[..., 0] + 0.587 * rgba_s[..., 1] + 0.114 * rgba_s[..., 2], 0.08, 1.0)
         shade = np.clip(lum / (0.30 if dark else 0.72), 0.62, 1.18)[..., None]
 
         col_out = np.zeros((np.sum(m_collar), 4), dtype=np.float32)
-        sky_rgb = np.array([0.11, 0.13, 0.17] if dark else [0.975, 0.980, 0.990], dtype=np.float32)
         col_out[:, :3] = sky_rgb
         col_out[:, 3] = 1.0
         cav_only = wall_s & (~cut_s)
         col_out[cav_only, :3] = np.clip(roof_rgb[cav_only] * shade[cav_only], 0.0, 1.0)
-        col_out[cut_s, :3] = np.array([0.21, 0.20, 0.28] if dark else [0.90, 0.89, 0.93], dtype=np.float32)
+        col_out[cut_s, :3] = cut_rgb
         canvas[m_collar] = col_out
 
     fig = plt.figure(figsize=(11.2, 7.3), facecolor=bg)
@@ -1262,13 +1265,17 @@ def draw_pocket_peel(mapper, output_file='pocket_peel.png', dpi=300,
                    colors=['#8FD3E8' if dark else '#1B4965'], linewidths=0.45, alpha=0.42, zorder=3)
 
     ax.add_patch(Circle((0, 0), R_in, facecolor='none', edgecolor=floor_col, lw=1.5, zorder=6))
-    ax.add_patch(Circle((0, 0), R_gap, facecolor='none', edgecolor=roof_col, lw=1.0, ls='--', zorder=6))
-    ax.add_patch(Circle((0, 0), R_out, facecolor='none', edgecolor=roof_col, lw=1.25, zorder=6))
-    for deg in range(0, 360, 45):
-        rad = math.radians(deg)
-        ax.plot([R_gap * math.cos(rad), R_out * math.cos(rad)],
-                [R_gap * math.sin(rad), R_out * math.sin(rad)],
-                color=roof_col, lw=0.4, ls=':', alpha=0.35, zorder=5)
+    if pf > 0.02:
+        ax.add_patch(Circle((0, 0), R_cur_gap, facecolor='none', edgecolor=roof_col, lw=1.0, ls='--', zorder=6))
+        ax.add_patch(Circle((0, 0), R_cur_out, facecolor='none', edgecolor=roof_col, lw=1.25, zorder=6))
+        for deg in range(0, 360, 45):
+            rad = math.radians(deg)
+            ax.plot([R_cur_gap * math.cos(rad), R_cur_out * math.cos(rad)],
+                    [R_cur_gap * math.sin(rad), R_cur_out * math.sin(rad)],
+                    color=roof_col, lw=0.4, ls=':', alpha=0.35, zorder=5)
+    if pf < 0.995:
+        ax.add_patch(Circle((0, 0), max(0.05, R_in * (1.0 - pf)), facecolor='none',
+                            edgecolor=roof_col, lw=1.1, ls=':', alpha=0.75 * (1.0 - pf), zorder=6.5))
 
     for i, j in bonds:
         ax.plot([lig_xyz[i, 0], lig_xyz[j, 0]], [lig_xyz[i, 1], lig_xyz[j, 1]],
@@ -1289,7 +1296,7 @@ def draw_pocket_peel(mapper, output_file='pocket_peel.png', dpi=300,
         ax.text(wpt[0], wpt[1], 'W', fontsize=5.0, fontweight='bold', color='#FFFFFF',
                 ha='center', va='center', zorder=15.5)
 
-    perimeter_items = []
+    anchor_by_key = {}
     for key, info in res_summary.items():
         col = type_colour(c_theme, info['best_type'])
         is_hb = info['best_type'] in ('hydrogen_bonds', 'water_bridges')
@@ -1297,10 +1304,10 @@ def draw_pocket_peel(mapper, output_file='pocket_peel.png', dpi=300,
         lp, pp = info['l_pt'], info['p_pt']
         r_p = math.hypot(pp[0], pp[1])
         th = math.atan2(pp[1], pp[0]) if r_p > 1e-3 else math.atan2(lp[1], lp[0])
+        r_closed = min(r_p, R_in - 0.45)
 
         if info['stratum'] == 'floor':
-            rr = min(r_p, R_in - 0.45)
-            ax_x, ax_y = rr * math.cos(th), rr * math.sin(th)
+            ax_x, ax_y = r_closed * math.cos(th), r_closed * math.sin(th)
             ax.plot([lp[0], ax_x], [lp[1], ax_y],
                     color=col, lw=1.45 if is_hb else (0.95 if is_hyd else 1.25),
                     ls='-' if is_hb else (':' if is_hyd else '--'),
@@ -1309,9 +1316,14 @@ def draw_pocket_peel(mapper, output_file='pocket_peel.png', dpi=300,
                        edgecolors=bond_casing, lw=0.8, zorder=11)
         else:
             frac_in = min(r_p / R_in, 0.92)
-            r_peeled = float(np.clip(R_gap + (R_out - R_gap) * (1.0 - frac_in),
-                                     R_gap + 0.45, R_out - 0.45))
-            ax_x, ax_y = r_peeled * math.cos(th), r_peeled * math.sin(th)
+            r_peeled_full = float(np.clip(R_gap + (R_out - R_gap) * (1.0 - frac_in),
+                                          R_gap + 0.45, R_out - 0.45))
+            r_cur = (1.0 - pf) * r_closed + pf * r_peeled_full
+            ax_x, ax_y = r_cur * math.cos(th), r_cur * math.sin(th)
+            # Subtle radial azimuth glide rail during animation
+            if show_status and pf > 0.04:
+                ax.plot([r_closed * math.cos(th), ax_x], [r_closed * math.sin(th), ax_y],
+                        color=roof_col, lw=0.55, ls=':', alpha=0.45, zorder=9.5)
             ax.plot([lp[0], ax_x], [lp[1], ax_y],
                     color=col, lw=1.45 if is_hb else (0.95 if is_hyd else 1.25),
                     ls='-' if is_hb else (':' if is_hyd else '--'),
@@ -1324,20 +1336,17 @@ def draw_pocket_peel(mapper, output_file='pocket_peel.png', dpi=300,
             ax.text(mx, my, f"{info['best_dist']:.1f} Å", fontsize=5.5, fontweight='bold',
                     color=col, ha='center', va='center', zorder=18,
                     bbox=dict(boxstyle='round,pad=0.12', facecolor=bg, edgecolor=col, lw=0.5, alpha=0.92))
-        perimeter_items.append({
-            'theta': th, 'ax_x': ax_x, 'ax_y': ax_y,
-            'label': info['label'], 'color': col, 'is_hb': is_hb,
-            'is_roof': info['stratum'] == 'roof',
-        })
+        anchor_by_key[key] = (ax_x, ax_y)
 
-    placed = _relax_angles(perimeter_items, min_dtheta=0.25)
     R_lbl = R_out + 1.45
     badge_bg = '#1A202C' if dark else '#FFFFFF'
-    for item in placed:
+    for item in placed_angles:
         thp = item['theta_placed']
+        ax_x, ax_y = anchor_by_key[item['key']]
         lx, ly = R_lbl * math.cos(thp), R_lbl * math.sin(thp)
-        ax.plot([item['ax_x'], (R_out + 0.65) * math.cos(thp), lx],
-                [item['ax_y'], (R_out + 0.65) * math.sin(thp), ly],
+        elbow_r = max(R_cur_out, R_in) + 0.65
+        ax.plot([ax_x, elbow_r * math.cos(thp), lx],
+                [ax_y, elbow_r * math.sin(thp), ly],
                 color=item['color'], lw=0.72, alpha=0.78, zorder=17)
         ha = 'left' if math.cos(thp) >= 0 else 'right'
         tag = f" {item['label']} ↑ " if item['is_roof'] else f" {item['label']} "
@@ -1350,9 +1359,17 @@ def draw_pocket_peel(mapper, output_file='pocket_peel.png', dpi=300,
     ax.text(0, R_in - 0.65, 'FLOOR BASIN (z < 0)', fontsize=5.8, fontweight='bold',
             color=floor_col, ha='center', va='top', zorder=19,
             bbox=dict(boxstyle='round,pad=0.15', facecolor=bg, edgecolor='none', alpha=0.80))
-    ax.text(0, R_out - 0.55, 'PEELED ROOF COLLAR (z > 0, same azimuth)', fontsize=5.8, fontweight='bold',
-            color=roof_col, ha='center', va='top', zorder=19,
-            bbox=dict(boxstyle='round,pad=0.15', facecolor=bg, edgecolor='none', alpha=0.82))
+    if pf >= 0.45:
+        ax.text(0, R_cur_out - 0.55, 'PEELED ROOF COLLAR (z > 0, same azimuth)', fontsize=5.8,
+                fontweight='bold', color=roof_col, ha='center', va='top', zorder=19,
+                alpha=min(1.0, (pf - 0.40) / 0.35),
+                bbox=dict(boxstyle='round,pad=0.15', facecolor=bg, edgecolor='none', alpha=0.82))
+    if show_status:
+        state_lbl = ('Closed Dome' if pf < 0.05 else ('Roof Collar Open' if pf > 0.95 else 'Peeling Roof'))
+        ax.text(0.99, 0.99, f"Peel: {int(round(pf * 100)):3d}% · {state_lbl}",
+                transform=ax.transAxes, fontsize=7.0, fontweight='bold', color=roof_col,
+                ha='right', va='top', zorder=25,
+                bbox=dict(boxstyle='round,pad=0.28', facecolor=bg, edgecolor=roof_col, lw=0.85, alpha=0.94))
 
     pad_r = R_lbl + 4.3
     ax.set_xlim(-pad_r, pad_r)
@@ -1409,8 +1426,8 @@ def draw_pocket_peel(mapper, output_file='pocket_peel.png', dpi=300,
     ax_de.text(-0.15, 1.06, 'Floor (↓) vs. roof (↑) ΔE anchors', transform=ax_de.transAxes,
                fontsize=8.0, fontweight='bold', color=ink, va='bottom')
 
-    stem = os.path.splitext(os.path.basename(str(mapper.structure_file)))[0].upper()
-    lig_rn = mapper.ligand_residue.resname.strip()
+    stem = os.path.splitext(os.path.basename(str(D['mapper'].structure_file)))[0].upper()
+    lig_rn = D['mapper'].ligand_residue.resname.strip()
     n_fl = sum(1 for r in res_summary.values() if r['stratum'] == 'floor')
     n_rf = sum(1 for r in res_summary.values() if r['stratum'] == 'roof')
     fig.text(0.025, 0.960, title or f"Azimuthal peel-back pocket dome: {stem} · {lig_rn}",
@@ -1434,13 +1451,115 @@ def draw_pocket_peel(mapper, output_file='pocket_peel.png', dpi=300,
     fig.legend(handles=handles, loc='lower center', bbox_to_anchor=(0.48, 0.008),
                ncol=min(len(handles), 6), frameon=False, fontsize=6.5, labelcolor=ink,
                handlelength=1.8, columnspacing=1.15)
+    return fig
 
+
+def _prepare_peel_assets(mapper, theme=None, show_hydrophobic=True, width=600):
+    dark = _is_dark_theme(theme)
+    c_theme = colours(theme)
+    D = _prepare_pocket_data(mapper, show_hydrophobic=show_hydrophobic)
+    D['mapper'] = mapper
+    lig_xyz = D['lig_xyz']
+    r_lig = float(np.max(np.linalg.norm(lig_xyz[:, :2], axis=1))) if len(lig_xyz) else 5.0
+    R_in = max(7.2, r_lig + 3.2)
+    R_gap = R_in + 0.55
+    R_out = R_gap + 4.0
+    lim_in = (-R_in, R_in)
+    floor_sl = _render_bathymetric_slice(
+        D['prot_xyz'], D['prot_radii'], D['prot_res_idx'], D['res_meta'], lig_xyz,
+        xlim=lim_in, ylim=lim_in, width=width, z_sign=1.0, dark=dark,
+    )
+    roof_sl = _render_bathymetric_slice(
+        D['prot_xyz'], D['prot_radii'], D['prot_res_idx'], D['res_meta'], lig_xyz,
+        xlim=lim_in, ylim=lim_in, width=width, z_sign=-1.0, dark=dark,
+    )
+    perimeter_items = []
+    for key, info in D['res_summary'].items():
+        lp, pp = info['l_pt'], info['p_pt']
+        r_p = math.hypot(pp[0], pp[1])
+        th = math.atan2(pp[1], pp[0]) if r_p > 1e-3 else math.atan2(lp[1], lp[0])
+        perimeter_items.append({
+            'key': key, 'theta': th,
+            'label': info['label'], 'color': type_colour(c_theme, info['best_type']),
+            'is_hb': info['best_type'] in ('hydrogen_bonds', 'water_bridges'),
+            'is_roof': info['stratum'] == 'roof',
+        })
+    placed_angles = _relax_angles(perimeter_items, min_dtheta=0.25)
+    return D, floor_sl, roof_sl, R_in, R_gap, R_out, placed_angles
+
+
+def draw_pocket_peel(mapper, output_file='pocket_peel.png', dpi=300,
+                     title=None, theme=None, show_hydrophobic=True):
+    """
+    Draw PandaMap's **Azimuthal "Peel-Back" Pocket Dome** (``--diagrams peel``):
+    inner Pocket Floor disk + radially peeled concentric Roof Collar preserving
+    exact compass bearing, Azimuthal Enclosure Compass Rose, and Floor vs. Roof ΔE.
+    """
+    apply_nature_typography()
+    D, floor_sl, roof_sl, R_in, R_gap, R_out, placed_angles = _prepare_peel_assets(
+        mapper, theme=theme, show_hydrophobic=show_hydrophobic, width=600,
+    )
+    fig = _render_peel_figure(
+        D, floor_sl, roof_sl, R_in, R_gap, R_out, placed_angles,
+        title=title, theme=theme, peel_frac=1.0, show_status=False,
+    )
     out_dir = os.path.dirname(os.path.abspath(output_file))
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
-    fig.savefig(output_file, dpi=dpi, facecolor=bg)
+    fig.savefig(output_file, dpi=dpi, facecolor=fig.get_facecolor())
     plt.close(fig)
     logger.info("Azimuthal peel-back pocket dome saved to: %s", output_file)
+    return output_file
+
+
+def render_peel_movie(mapper, output_file='pocket_peel_movie.gif', dpi=125,
+                      title=None, theme=None, show_hydrophobic=True,
+                      n_peel_frames=14, hold_frames=10, fps=12):
+    """
+    Render a smooth looping animated GIF radially peeling open and folding shut
+    the Azimuthal Peel-Back Pocket Dome while every roof residue glides along
+    its exact locked compass bearing.
+    """
+    from PIL import Image
+
+    apply_nature_typography()
+    D, floor_sl, roof_sl, R_in, R_gap, R_out, placed_angles = _prepare_peel_assets(
+        mapper, theme=theme, show_hydrophobic=show_hydrophobic, width=520,
+    )
+    ramp = [0.5 - 0.5 * math.cos(math.pi * i / float(max(2, n_peel_frames) - 1))
+            for i in range(max(2, n_peel_frames))]
+    unique_fracs = [0.0] + ramp[1:-1] + [1.0]
+    rendered = []
+    for pf in unique_fracs:
+        fig = _render_peel_figure(
+            D, floor_sl, roof_sl, R_in, R_gap, R_out, placed_angles,
+            title=title, theme=theme, peel_frac=pf, show_status=True,
+        )
+        buf = io.BytesIO()
+        fig.savefig(buf, format='png', dpi=dpi, facecolor=fig.get_facecolor())
+        plt.close(fig)
+        buf.seek(0)
+        im = Image.open(buf).convert('RGB')
+        if im.width > 960:
+            nh = int(round(im.height * (960.0 / im.width)))
+            im = im.resize((960, nh), Image.Resampling.LANCZOS)
+        rendered.append(im)
+
+    seq = (
+        [rendered[0]] * max(4, hold_frames // 2)
+        + rendered[1:-1]
+        + [rendered[-1]] * hold_frames
+        + list(reversed(rendered[1:-1]))
+    )
+    out_dir = os.path.dirname(os.path.abspath(output_file))
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    dur_ms = max(40, int(round(1000.0 / max(1, fps))))
+    seq[0].save(
+        output_file, save_all=True, append_images=seq[1:],
+        duration=dur_ms, loop=0, optimize=True,
+    )
+    logger.info("Azimuthal peel-back pocket dome movie saved to: %s", output_file)
     return output_file
 
 
@@ -1538,22 +1657,13 @@ document.getElementById('slZ').oninput = e => setZ(parseInt(e.target.value, 10))
     return html_path
 
 
-def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
-                     title=None, theme=None, show_hydrophobic=True,
-                     interactive=True):
-    """
-    Draw PandaMap's **Translucent X-Ray Glass Lid & Serial CT/MRI Z-Tomography**
-    (``--diagrams xray``): solid mineral floor overlaid with translucent violet
-    ceiling contours, signed Z-depth ladder, and 4 serial CT Z-slices (+ offline
-    interactive Z-plane scrubber ``.html``).
-    """
-    apply_nature_typography()
+def _render_xray_figure(D, xlim, ylim, floor_sl, roof_sl, ct_zs_panel, ct_masks,
+                        ct_h, ct_w, title=None, theme=None,
+                        active_z=None, active_mask=None):
+    """Render X-Ray Pocket Glass & Serial CT/MRI Tomography (static or live CT-scan frame)."""
     dark = _is_dark_theme(theme)
     c_theme = colours(theme)
-    D = _prepare_pocket_data(mapper, show_hydrophobic=show_hydrophobic)
     lig_xyz = D['lig_xyz']
-    prot_xyz = D['prot_xyz']
-    prot_radii = D['prot_radii']
     res_summary = D['res_summary']
     contacts = D['contacts']
     bonds = D['bonds']
@@ -1566,27 +1676,9 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
     grid_col = '#242C38' if dark else '#E6EBF0'
     floor_col = '#3A7CA5' if dark else '#2A637C'
     glass_col = '#C084FC' if dark else '#7C3AED'
+    scan_col = '#F59E0B'
     bond_col = '#F1F5F9' if dark else '#111827'
     bond_casing = bg
-
-    all_pts = [lig_xyz] + ([np.array([r['p_pt'] for r in contacts])] if contacts else [])
-    cat_pts = np.vstack(all_pts)
-    xlim = (float(min(lig_xyz[:, 0].min() - 4.8, cat_pts[:, 0].min() - 2.0)),
-            float(max(lig_xyz[:, 0].max() + 4.8, cat_pts[:, 0].max() + 2.0)))
-    ylim = (float(min(lig_xyz[:, 1].min() - 4.4, cat_pts[:, 1].min() - 2.0)),
-            float(max(lig_xyz[:, 1].max() + 4.4, cat_pts[:, 1].max() + 2.0)))
-
-    floor_sl = _render_bathymetric_slice(
-        prot_xyz, prot_radii, D['prot_res_idx'], D['res_meta'], lig_xyz,
-        xlim=xlim, ylim=ylim, width=640, z_sign=1.0, dark=dark,
-    )
-    roof_sl = _render_bathymetric_slice(
-        prot_xyz, prot_radii, D['prot_res_idx'], D['res_meta'], lig_xyz,
-        xlim=xlim, ylim=ylim, width=640, z_sign=-1.0, dark=dark,
-    )
-
-    ct_zs_panel = [-3.0, -1.0, +1.0, +3.0]
-    ct_masks, ct_h, ct_w = _compute_ct_slices(prot_xyz, prot_radii, xlim, ylim, ct_zs_panel, ct_w=190)
 
     fig = plt.figure(figsize=(11.2, 7.6), facecolor=bg)
     gs = fig.add_gridspec(
@@ -1618,8 +1710,13 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
     roof_cav = roof_sl['valid_wall'] & (~roof_sl['cut_mask'])
     glass_rgba = np.zeros_like(roof_sl['rgba'])
     gc_rgb = np.array(to_rgb(glass_col), dtype=np.float32)
+    if active_z is not None:
+        z_norm = float(np.clip((active_z + 4.0) / 8.0, 0.0, 1.0))
+        glass_alpha = (0.09 + 0.14 * z_norm) if dark else (0.07 + 0.13 * z_norm)
+    else:
+        glass_alpha = 0.16 if dark else 0.13
     glass_rgba[roof_cav, :3] = gc_rgb
-    glass_rgba[roof_cav, 3] = 0.13 if not dark else 0.16
+    glass_rgba[roof_cav, 3] = glass_alpha
     ax.imshow(glass_rgba, origin='lower', extent=[xlim[0], xlim[1], ylim[0], ylim[1]],
               interpolation='bilinear', zorder=5)
 
@@ -1632,6 +1729,22 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
     if np.any(has_roof > 0.5) and np.any(has_roof < 0.5):
         ax.contour(Xs, Ys, has_roof, levels=[0.5], colors=[glass_col], linewidths=1.35, alpha=0.82, zorder=6.5)
 
+    # Active live CT contour overlay on Panel a when animating
+    if active_z is not None and active_mask is not None:
+        cxs = np.linspace(xlim[0], xlim[1], ct_w, dtype=np.float32)
+        cys = np.linspace(ylim[0], ylim[1], ct_h, dtype=np.float32)
+        CX, CY = np.meshgrid(cxs, cys)
+        am_f = active_mask.astype(np.float32)
+        if np.any(am_f > 0.5) and np.any(am_f < 0.5):
+            ax.contour(CX, CY, am_f, levels=[0.5], colors=[scan_col],
+                       linewidths=1.85, alpha=0.92, zorder=8.5)
+        zone_txt = ('Floor' if active_z < -0.6 else ('Roof' if active_z > 0.6 else 'Ligand Core'))
+        zone_col = (floor_col if active_z < -0.6 else (glass_col if active_z > 0.6 else '#D97706'))
+        ax.text(xlim[0] + 0.45, ylim[1] - 0.45,
+                f"CT scan: z = {active_z:+.1f} Å · {zone_txt}",
+                fontsize=6.9, fontweight='bold', color=zone_col, ha='left', va='top', zorder=24,
+                bbox=dict(boxstyle='round,pad=0.25', facecolor=bg, edgecolor=zone_col, lw=0.9, alpha=0.94))
+
     ax.add_patch(FancyBboxPatch((xlim[0], ylim[0]), xlim[1] - xlim[0], ylim[1] - ylim[0],
                                 boxstyle='square,pad=0', facecolor='none', edgecolor=grid_col, lw=0.9, zorder=20))
 
@@ -1640,6 +1753,13 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
                 color=bond_casing, lw=4.2, solid_capstyle='round', zorder=12)
         ax.plot([lig_xyz[i, 0], lig_xyz[j, 0]], [lig_xyz[i, 1], lig_xyz[j, 1]],
                 color=bond_col, lw=2.2, solid_capstyle='round', zorder=13)
+    # Highlight ligand atoms intersecting the live CT plane
+    if active_z is not None:
+        in_lig = np.abs(lig_xyz[:, 2] - active_z) <= 1.15
+        if np.any(in_lig):
+            ax.scatter(lig_xyz[in_lig, 0], lig_xyz[in_lig, 1], s=115,
+                       facecolors='none', edgecolors=scan_col, lw=1.45, alpha=0.92, zorder=13.6)
+
     cpk = {'N': '#2563EB', 'O': '#DC2626', 'S': '#D97706', 'F': '#059669',
            'CL': '#059669', 'BR': '#991B1B', 'P': '#EA580C', 'C': bond_col}
     for i, a in enumerate(lig_atoms):
@@ -1661,11 +1781,15 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
         is_hb = info['best_type'] in ('hydrogen_bonds', 'water_bridges')
         is_hyd = info['best_type'] in _HYDROPHOBIC_SET
         is_roof = info['stratum'] == 'roof'
+        is_hit = (active_z is not None and abs(info['mean_z'] - active_z) <= 1.15)
         lp, pp = info['l_pt'], info['p_pt']
         ax.plot([lp[0], pp[0]], [lp[1], pp[1]],
-                color=col, lw=1.5 if is_hb else (0.95 if is_hyd else 1.25),
+                color=col, lw=(2.0 if is_hit else (1.5 if is_hb else (0.95 if is_hyd else 1.25))),
                 ls='-' if is_hb else (':' if is_hyd else '--'),
-                alpha=0.90 if not is_hyd else 0.65, zorder=10)
+                alpha=0.98 if is_hit else (0.90 if not is_hyd else 0.65), zorder=10)
+        if is_hit:
+            ax.scatter([pp[0]], [pp[1]], s=120, facecolors='none',
+                       edgecolors=scan_col, lw=1.6, zorder=15.8)
         ax.scatter([pp[0]], [pp[1]], s=40 if is_hb else 28, color=col,
                    marker='^' if is_roof else 'o',
                    edgecolors=glass_col if is_roof else bond_casing, lw=0.95, zorder=16)
@@ -1677,6 +1801,7 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
         label_items.append({
             'px': pp[0], 'py': pp[1], 'label': info['label'],
             'color': col, 'is_hb': is_hb, 'is_roof': is_roof, 'z': info['mean_z'],
+            'is_hit': is_hit,
         })
 
     left_l = sorted([e for e in label_items if e['px'] < cx_mid], key=lambda e: e['py'])
@@ -1688,6 +1813,7 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
 
     badge_bg = '#1A202C' if dark else '#FFFFFF'
     roof_badge_bg = '#221B33' if dark else '#F6F2FC'
+    hit_badge_bg = '#3B2A0C' if dark else '#FEF3C7'
     for side, grp, tx in (('left', left_l, xlim[0] - 1.15), ('right', right_l, xlim[1] + 1.15)):
         if not grp:
             continue
@@ -1705,14 +1831,17 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
         ha = 'right' if side == 'left' else 'left'
         elbow_x = xlim[0] - 0.35 if side == 'left' else xlim[1] + 0.35
         for e, ly in zip(grp, ys):
-            ax.plot([e['px'], elbow_x, tx], [e['py'], ly, ly], color=e['color'], lw=0.72, alpha=0.80, zorder=19)
+            ax.plot([e['px'], elbow_x, tx], [e['py'], ly, ly],
+                    color=scan_col if e['is_hit'] else e['color'],
+                    lw=1.15 if e['is_hit'] else 0.72, alpha=0.92 if e['is_hit'] else 0.80, zorder=19)
+            b_face = hit_badge_bg if e['is_hit'] else (roof_badge_bg if e['is_roof'] else badge_bg)
+            b_edge = scan_col if e['is_hit'] else (glass_col if e['is_roof'] else e['color'])
             ax.text(tx, ly, f" {e['label']} ({e['z']:+.1f}Å) ", fontsize=6.2,
-                    fontweight='bold' if e['is_hb'] else 'normal', color=ink,
+                    fontweight='bold' if (e['is_hb'] or e['is_hit']) else 'normal', color=ink,
                     ha=ha, va='center', zorder=22,
                     bbox=dict(boxstyle='round,pad=0.18',
-                              facecolor=roof_badge_bg if e['is_roof'] else badge_bg,
-                              edgecolor=glass_col if e['is_roof'] else e['color'],
-                              lw=0.9 if e['is_hb'] else 0.7,
+                              facecolor=b_face, edgecolor=b_edge,
+                              lw=1.3 if e['is_hit'] else (0.9 if e['is_hb'] else 0.7),
                               ls='--' if e['is_roof'] else '-'))
 
     span_x = xlim[1] - xlim[0]
@@ -1731,10 +1860,18 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
     for zc in ct_zs_panel:
         ax_z.axvline(zc, color=sub_ink, lw=0.55, ls=':', alpha=0.45)
     ax_z.axvline(0.0, color=ink, lw=0.85, ls='--', alpha=0.7)
+    if active_z is not None:
+        ax_z.axvspan(active_z - 0.85, active_z + 0.85, color=scan_col, alpha=0.18, zorder=1)
+        ax_z.axvline(active_z, color=scan_col, lw=1.7, zorder=5)
     for yi, r in enumerate(ordered):
         zv = r['mean_z']
         col = type_colour(c_theme, r['best_type'])
-        ax_z.plot([0.0, zv], [yi, yi], color=glass_col if zv >= 0 else floor_col, lw=1.2, alpha=0.75)
+        is_hit = (active_z is not None and abs(zv - active_z) <= 1.15)
+        ax_z.plot([0.0, zv], [yi, yi],
+                  color=scan_col if is_hit else (glass_col if zv >= 0 else floor_col),
+                  lw=1.8 if is_hit else 1.2, alpha=0.95 if is_hit else 0.75)
+        if is_hit:
+            ax_z.scatter([zv], [yi], s=110, facecolors='none', edgecolors=scan_col, lw=1.4, zorder=4.5)
         ax_z.scatter([zv], [yi], s=30 + 26 * min(abs(r['dE']), 2.0), color=col,
                      marker='^' if zv >= 0 else 'o', edgecolors=bg, lw=0.65, zorder=4)
     ax_z.set_yticks(yp)
@@ -1751,9 +1888,19 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
     ax_z.text(-0.13, 1.03, 'Z-depth contact ladder', transform=ax_z.transAxes,
               fontsize=8.0, fontweight='bold', color=ink, va='bottom')
 
-    # Panel c: 4 Serial CT Z-slices
+    # Panel c: 4 Serial CT Z-slices (or 3 landmark slices + 1 highlighted LIVE CT slice when animating)
     ct_rgba_b64 = []
-    for cax, z0, mask in zip(ct_axes, ct_zs_panel, ct_masks):
+    if active_z is not None and active_mask is not None:
+        panel_specs = [
+            (ct_zs_panel[0], ct_masks[0], False),
+            (ct_zs_panel[1], ct_masks[1], False),
+            (ct_zs_panel[2], ct_masks[2], False),
+            (active_z, active_mask, True),
+        ]
+    else:
+        panel_specs = [(z0, msk, False) for z0, msk in zip(ct_zs_panel, ct_masks)]
+
+    for cax, (z0, mask, is_live) in zip(ct_axes, panel_specs):
         cax.set_aspect('equal', adjustable='box')
         cax.set_xticks([]); cax.set_yticks([])
         ct_img = np.zeros((ct_h, ct_w, 3), dtype=np.float32)
@@ -1763,27 +1910,33 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
         ct_img[~mask] = void_col
         ct_img[mask] = mass_fill
         edge_band = mask & (_fast_edt_2d(~mask) <= 1.6)
-        ct_img[edge_band] = mass_col
+        ct_img[edge_band] = np.array(to_rgb(scan_col), dtype=np.float32) if is_live else mass_col
         cax.imshow(ct_img, origin='lower', extent=[xlim[0], xlim[1], ylim[0], ylim[1]],
                    interpolation='bilinear', zorder=1)
         for i, j in bonds:
             cax.plot([lig_xyz[i, 0], lig_xyz[j, 0]], [lig_xyz[i, 1], lig_xyz[j, 1]],
                      color=ink, lw=0.75, alpha=0.28, zorder=2)
-        in_sl = np.abs(lig_xyz[:, 2] - z0) <= 1.6
+        in_sl = np.abs(lig_xyz[:, 2] - z0) <= (1.25 if is_live else 1.6)
         if np.any(in_sl):
-            cax.scatter(lig_xyz[in_sl, 0], lig_xyz[in_sl, 1], s=14,
-                        color='#F59E0B', edgecolors=ink, lw=0.45, zorder=4)
+            cax.scatter(lig_xyz[in_sl, 0], lig_xyz[in_sl, 1], s=18 if is_live else 14,
+                        color=scan_col, edgecolors=ink, lw=0.45, zorder=4)
         for r in res_summary.values():
-            if abs(r['mean_z'] - z0) <= 1.6:
-                cax.scatter([r['p_pt'][0]], [r['p_pt'][1]], s=18,
+            if abs(r['mean_z'] - z0) <= (1.25 if is_live else 1.6):
+                cax.scatter([r['p_pt'][0]], [r['p_pt'][1]], s=22 if is_live else 18,
                             color=type_colour(c_theme, r['best_type']),
                             edgecolors=bg, lw=0.5, zorder=5)
-        tag_side = 'Floor' if z0 < 0 else 'Roof'
-        cax.set_title(f"z = {z0:+.0f} Å ({tag_side})", fontsize=7.0, fontweight='bold',
-                      color=glass_col if z0 > 0 else floor_col, pad=4)
+        tag_side = 'Floor' if z0 < -0.5 else ('Roof' if z0 > 0.5 else 'Core')
+        if is_live:
+            z_txt = '0.0' if abs(z0) < 0.05 else f"{z0:+.1f}"
+            cax.set_title(f"LIVE CT: z = {z_txt} Å ({tag_side})", fontsize=7.0,
+                          fontweight='bold', color='#D97706', pad=4)
+        else:
+            z_txt = '0' if abs(z0) < 0.05 else f"{z0:+.0f}"
+            cax.set_title(f"z = {z_txt} Å ({tag_side})", fontsize=7.0, fontweight='bold',
+                          color=glass_col if z0 > 0 else floor_col, pad=4)
         for sp in cax.spines.values():
-            sp.set_edgecolor(glass_col if z0 > 0 else floor_col)
-            sp.set_linewidth(0.85)
+            sp.set_edgecolor(scan_col if is_live else (glass_col if z0 > 0 else floor_col))
+            sp.set_linewidth(1.85 if is_live else 0.85)
         ct_rgba = np.dstack([ct_img, np.ones((ct_h, ct_w), dtype=np.float32)])
         ct_rgba_b64.append(_rgba_to_b64_png(ct_rgba))
 
@@ -1791,8 +1944,8 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
     ct_axes[0].text(0.11, 1.15, 'Serial Z-plane CT / MRI pocket tomography (amber = ligand atoms intersecting slice)',
                     transform=ct_axes[0].transAxes, fontsize=8.0, fontweight='bold', color=ink)
 
-    stem = os.path.splitext(os.path.basename(str(mapper.structure_file)))[0].upper()
-    lig_rn = mapper.ligand_residue.resname.strip()
+    stem = os.path.splitext(os.path.basename(str(D['mapper'].structure_file)))[0].upper()
+    lig_rn = D['mapper'].ligand_residue.resname.strip()
     n_fl = sum(1 for r in res_summary.values() if r['stratum'] == 'floor')
     n_rf = sum(1 for r in res_summary.values() if r['stratum'] == 'roof')
     title_str = title or f"X-ray pocket glass & CT tomography: {stem} · {lig_rn}"
@@ -1817,13 +1970,54 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
     fig.legend(handles=handles, loc='lower center', bbox_to_anchor=(0.48, 0.008),
                ncol=min(len(handles), 6), frameon=False, fontsize=6.5, labelcolor=ink,
                handlelength=1.8, columnspacing=1.15)
+    return fig, title_str, sub_str, ct_rgba_b64
 
+
+def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
+                     title=None, theme=None, show_hydrophobic=True,
+                     interactive=True):
+    """
+    Draw PandaMap's **Translucent X-Ray Glass Lid & Serial CT/MRI Z-Tomography**
+    (``--diagrams xray``): solid mineral floor overlaid with translucent violet
+    ceiling contours, signed Z-depth ladder, and 4 serial CT Z-slices (+ offline
+    interactive Z-plane scrubber ``.html``).
+    """
+    apply_nature_typography()
+    dark = _is_dark_theme(theme)
+    D = _prepare_pocket_data(mapper, show_hydrophobic=show_hydrophobic)
+    D['mapper'] = mapper
+    lig_xyz = D['lig_xyz']
+    contacts = D['contacts']
+    all_pts = [lig_xyz] + ([np.array([r['p_pt'] for r in contacts])] if contacts else [])
+    cat_pts = np.vstack(all_pts)
+    xlim = (float(min(lig_xyz[:, 0].min() - 4.8, cat_pts[:, 0].min() - 2.0)),
+            float(max(lig_xyz[:, 0].max() + 4.8, cat_pts[:, 0].max() + 2.0)))
+    ylim = (float(min(lig_xyz[:, 1].min() - 4.4, cat_pts[:, 1].min() - 2.0)),
+            float(max(lig_xyz[:, 1].max() + 4.4, cat_pts[:, 1].max() + 2.0)))
+
+    floor_sl = _render_bathymetric_slice(
+        D['prot_xyz'], D['prot_radii'], D['prot_res_idx'], D['res_meta'], lig_xyz,
+        xlim=xlim, ylim=ylim, width=640, z_sign=1.0, dark=dark,
+    )
+    roof_sl = _render_bathymetric_slice(
+        D['prot_xyz'], D['prot_radii'], D['prot_res_idx'], D['res_meta'], lig_xyz,
+        xlim=xlim, ylim=ylim, width=640, z_sign=-1.0, dark=dark,
+    )
+    ct_zs_panel = [-3.0, -1.0, +1.0, +3.0]
+    ct_masks, ct_h, ct_w = _compute_ct_slices(
+        D['prot_xyz'], D['prot_radii'], xlim, ylim, ct_zs_panel, ct_w=190,
+    )
+
+    fig, title_str, sub_str, ct_rgba_b64 = _render_xray_figure(
+        D, xlim, ylim, floor_sl, roof_sl, ct_zs_panel, ct_masks, ct_h, ct_w,
+        title=title, theme=theme, active_z=None, active_mask=None,
+    )
     out_dir = os.path.dirname(os.path.abspath(output_file))
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
     wants_html_only = output_file.lower().endswith('.html')
     if not wants_html_only:
-        fig.savefig(output_file, dpi=dpi, facecolor=bg)
+        fig.savefig(output_file, dpi=dpi, facecolor=fig.get_facecolor())
         logger.info("X-ray pocket glass & CT tomography saved to: %s", output_file)
     plt.close(fig)
 
@@ -1836,4 +2030,78 @@ def draw_pocket_xray(mapper, output_file='pocket_xray.png', dpi=300,
             ct_rgba_b64, ct_zs_panel, dark=dark,
         )
         logger.info("Interactive X-ray CT HTML saved to: %s", html_path)
+    return output_file
+
+
+def render_xray_movie(mapper, output_file='pocket_xray_scan.gif', dpi=125,
+                      title=None, theme=None, show_hydrophobic=True,
+                      n_scan_planes=17, hold_frames=6, fps=10):
+    """
+    Render a smooth looping animated GIF sweeping a live CT/MRI Z-tomography
+    plane from the pocket floor (z = -4 Å) through the ligand core (z = 0 Å)
+    up to the X-ray glass ceiling (z = +4 Å) and back.
+    """
+    from PIL import Image
+
+    apply_nature_typography()
+    dark = _is_dark_theme(theme)
+    D = _prepare_pocket_data(mapper, show_hydrophobic=show_hydrophobic)
+    D['mapper'] = mapper
+    lig_xyz = D['lig_xyz']
+    contacts = D['contacts']
+    all_pts = [lig_xyz] + ([np.array([r['p_pt'] for r in contacts])] if contacts else [])
+    cat_pts = np.vstack(all_pts)
+    xlim = (float(min(lig_xyz[:, 0].min() - 4.8, cat_pts[:, 0].min() - 2.0)),
+            float(max(lig_xyz[:, 0].max() + 4.8, cat_pts[:, 0].max() + 2.0)))
+    ylim = (float(min(lig_xyz[:, 1].min() - 4.4, cat_pts[:, 1].min() - 2.0)),
+            float(max(lig_xyz[:, 1].max() + 4.4, cat_pts[:, 1].max() + 2.0)))
+
+    floor_sl = _render_bathymetric_slice(
+        D['prot_xyz'], D['prot_radii'], D['prot_res_idx'], D['res_meta'], lig_xyz,
+        xlim=xlim, ylim=ylim, width=540, z_sign=1.0, dark=dark,
+    )
+    roof_sl = _render_bathymetric_slice(
+        D['prot_xyz'], D['prot_radii'], D['prot_res_idx'], D['res_meta'], lig_xyz,
+        xlim=xlim, ylim=ylim, width=540, z_sign=-1.0, dark=dark,
+    )
+    ref_zs = [-3.0, 0.0, +3.0]
+    scan_zs = [float(z) for z in np.linspace(-4.0, 4.0, max(5, int(n_scan_planes)))]
+    all_zs = ref_zs + scan_zs
+    all_masks, ct_h, ct_w = _compute_ct_slices(
+        D['prot_xyz'], D['prot_radii'], xlim, ylim, all_zs, ct_w=176,
+    )
+    ref_masks = all_masks[:3]
+    scan_masks = all_masks[3:]
+
+    rendered = []
+    for z0, msk in zip(scan_zs, scan_masks):
+        fig, _, _, _ = _render_xray_figure(
+            D, xlim, ylim, floor_sl, roof_sl, ref_zs, ref_masks, ct_h, ct_w,
+            title=title, theme=theme, active_z=z0, active_mask=msk,
+        )
+        buf = io.BytesIO()
+        fig.savefig(buf, format='png', dpi=dpi, facecolor=fig.get_facecolor())
+        plt.close(fig)
+        buf.seek(0)
+        im = Image.open(buf).convert('RGB')
+        if im.width > 960:
+            nh = int(round(im.height * (960.0 / im.width)))
+            im = im.resize((960, nh), Image.Resampling.LANCZOS)
+        rendered.append(im)
+
+    seq = (
+        [rendered[0]] * max(2, hold_frames // 2)
+        + rendered[1:-1]
+        + [rendered[-1]] * max(3, hold_frames)
+        + list(reversed(rendered[1:-1]))
+    )
+    out_dir = os.path.dirname(os.path.abspath(output_file))
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    dur_ms = max(45, int(round(1000.0 / max(1, fps))))
+    seq[0].save(
+        output_file, save_all=True, append_images=seq[1:],
+        duration=dur_ms, loop=0, optimize=True,
+    )
+    logger.info("X-ray CT Z-scan movie saved to: %s", output_file)
     return output_file

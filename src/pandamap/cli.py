@@ -17,7 +17,7 @@ from pandamap.difference_diagram import draw_difference_diagram
 from pandamap.trajectory import analyze_md_trajectory
 from pandamap.interactive_network import write_network_html
 from pandamap.cinema_view import write_cinema_html
-from pandamap.pocket_strata import render_strata_movie
+from pandamap.pocket_strata import render_peel_movie, render_strata_movie, render_xray_movie
 from pandamap.scene_scripts import write_chimerax_script, write_pymol_script
 from pandamap.tikz_export import write_tikz
 from pandamap.web_specs import write_plotly_html, write_vega_lite
@@ -132,6 +132,15 @@ def build_parser(version):
         const=True, default=False, metavar='FILE',
         help='Render a smooth looping animated GIF exploding and closing the '
              '3-Layer Pocket Stratigraphy (default: <name>_strata_explode.gif)')
+    parser.add_argument('--peel-movie', dest='peel_movie', nargs='?',
+        const=True, default=False, metavar='FILE',
+        help='Render a smooth looping animated GIF radially peeling open and '
+             'closing the Azimuthal Peel-Back Pocket Dome (default: <name>_peel_movie.gif)')
+    parser.add_argument('--xray-movie', dest='xray_movie', nargs='?',
+        const=True, default=False, metavar='FILE',
+        help='Render a smooth looping animated GIF sweeping a live CT/MRI Z-plane '
+             'from the pocket floor through the ligand core to the X-ray ceiling '
+             '(default: <name>_xray_scan.gif)')
     parser.add_argument('--no-surface', action='store_true',
         help='Do not show protein surface in 3D visualization')
     parser.add_argument('--width', type=int, default=800,
@@ -590,6 +599,24 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
             theme=theme, show_hydrophobic=not args.no_pocket_hydrophobic,
         )
         say(f"3-Layer Pocket Stratigraphy explode GIF saved to: {movie_path}")
+
+    if args.peel_movie:
+        movie_path = (args.peel_movie if isinstance(args.peel_movie, str)
+                      else f"{out_stem}_peel_movie.gif")
+        render_peel_movie(
+            mapper, output_file=movie_path, title=args.title,
+            theme=theme, show_hydrophobic=not args.no_pocket_hydrophobic,
+        )
+        say(f"Azimuthal Peel-Back Pocket Dome GIF saved to: {movie_path}")
+
+    if args.xray_movie:
+        movie_path = (args.xray_movie if isinstance(args.xray_movie, str)
+                      else f"{out_stem}_xray_scan.gif")
+        render_xray_movie(
+            mapper, output_file=movie_path, title=args.title,
+            theme=theme, show_hydrophobic=not args.no_pocket_hydrophobic,
+        )
+        say(f"X-Ray CT Z-Scan GIF saved to: {movie_path}")
 
     if args.cinema or args.cinema_output:
         cinema_path = args.cinema_output or f"{out_stem}_cinema.html"

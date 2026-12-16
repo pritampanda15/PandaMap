@@ -49,7 +49,8 @@ from .validation import validate, clashes, burial, unsatisfied_polar
 from .pocket_section import draw_pocket_section
 from .pocket_atlas import draw_pocket_atlas, draw_pocket_mollweide
 from .pocket_strata import (draw_pocket_strata, render_strata_movie,
-                            draw_pocket_peel, draw_pocket_xray)
+                            draw_pocket_peel, render_peel_movie,
+                            draw_pocket_xray, render_xray_movie)
 from .cinema_view import build_cinema_scene, write_cinema_html
 from .energy_attribution import attribute_energies, draw_energy_attribution
 from .pocket_lattice import draw_pocket_lattice
@@ -85,7 +86,8 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "write_pymol_script", "write_text_report", "validate", "clashes", "burial",
            "unsatisfied_polar", "draw_pocket_section", "draw_pocket_atlas",
            "draw_pocket_mollweide", "draw_pocket_strata", "render_strata_movie",
-           "draw_pocket_peel", "draw_pocket_xray",
+           "draw_pocket_peel", "render_peel_movie",
+           "draw_pocket_xray", "render_xray_movie",
            "build_cinema_scene", "write_cinema_html",
            "attribute_energies", "draw_energy_attribution",
            "draw_pocket_lattice", "draw_sar_spectrum",

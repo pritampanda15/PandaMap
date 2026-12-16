@@ -2759,6 +2759,44 @@ class HybridProtLigMapper:
             hold_frames=hold_frames, fps=fps,
         )
 
+    def render_peel_movie(self, output_file='pocket_peel_movie.gif',
+                          dpi=125, title=None, color_scheme=None,
+                          show_hydrophobic=True, n_peel_frames=14,
+                          hold_frames=10, fps=12):
+        """
+        Render a looping animated GIF smoothly peeling open and folding shut
+        the Azimuthal Peel-Back Pocket Dome while keeping every residue on
+        its exact compass bearing.
+        """
+        from .colorschemes import load_color_scheme
+        from .pocket_strata import render_peel_movie
+        return render_peel_movie(
+            self, output_file=output_file, dpi=dpi, title=title,
+            theme=load_color_scheme(color_scheme),
+            show_hydrophobic=show_hydrophobic,
+            n_peel_frames=n_peel_frames,
+            hold_frames=hold_frames, fps=fps,
+        )
+
+    def render_xray_movie(self, output_file='pocket_xray_scan.gif',
+                          dpi=125, title=None, color_scheme=None,
+                          show_hydrophobic=True, n_scan_planes=17,
+                          hold_frames=6, fps=10):
+        """
+        Render a looping animated GIF sweeping a live CT/MRI Z-tomography plane
+        from the pocket floor (-4 Å) through the ligand core to the X-ray glass
+        ceiling (+4 Å) and back.
+        """
+        from .colorschemes import load_color_scheme
+        from .pocket_strata import render_xray_movie
+        return render_xray_movie(
+            self, output_file=output_file, dpi=dpi, title=title,
+            theme=load_color_scheme(color_scheme),
+            show_hydrophobic=show_hydrophobic,
+            n_scan_planes=n_scan_planes,
+            hold_frames=hold_frames, fps=fps,
+        )
+
     def generate_publication_figure(self, output_file='publication_plate.png',
                                     journal='nature', dpi=300, title=None,
                                     color_scheme=None, confidence=None,
