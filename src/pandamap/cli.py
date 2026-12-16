@@ -13,6 +13,7 @@ from pandamap.core import (DIAGRAM_STYLES, EXTRA_STYLES, HybridProtLigMapper,
 from pandamap.create_3d_view import create_pandamap_3d_viz
 from pandamap.batch import DOCKING_LIGAND_EXTENSIONS, analyze_batch, expand_structure_paths
 from pandamap.colorschemes import load_color_scheme
+from pandamap.diff_energy import draw_diff_energy
 from pandamap.difference_diagram import draw_difference_diagram
 from pandamap.trajectory import analyze_md_trajectory
 from pandamap.interactive_network import write_network_html
@@ -187,6 +188,11 @@ def build_parser(version):
              "'strain' (Nature 183 mm 2D empirical CSD torsion strain gauges & MD "
              "conformational rotor entropy -TdS + .html), 'selectivity' (Nature "
              "183 mm 2D family conservation & clinical resistance mutation map + .html), "
+             "'esp' (Nature 183 mm Electrostatic Complementarity & Maxwell E-field "
+             "streamline map + parity plot + .html), 'tunnel' (Nature 183 mm 3D "
+             "widest-path escape tunnel & Bottleneck River channel profile + PROTAC "
+             "linker clearance), 'wiring' (Nature 183 mm secondary-structure coupling "
+             "rail, ligand domain clamp & auto-discovered 2nd-shell relays), "
              "'all' or 'none'. Default: modern, classic and 3d for one structure, "
              "modern in batch mode. Several can be given, e.g. --diagrams growth "
              "strain selectivity. The first is written to --output; the others get "
@@ -218,7 +224,7 @@ def build_parser(version):
     parser.add_argument('--no-interactive', action='store_true',
         help="Skip writing companion interactive .html pages for 'chord', "
              "'section', 'atlas', 'strata', 'xray', 'energy', 'spectrum', "
-             "'growth', 'strain', and 'selectivity' diagrams")
+             "'growth', 'strain', 'selectivity', and 'esp' diagrams")
     parser.add_argument('--smiles', metavar='SMILES',
         help="SMILES of the ligand for the 'rdkit' diagram: bond orders are taken "
              "from it instead of being perceived from the 3D structure")
@@ -238,6 +244,11 @@ def build_parser(version):
         help='Also draw a difference diagram against a second complex in the same '
              'frame (mutant, other pose, MD frame): contacts in both, only in this '
              'structure, only in FILE. Written to <name>_vs_<other>_difference.<ext>')
+    parser.add_argument('--diff-energy', action='store_true',
+        help='When used with --compare FILE, also draw the Dual-Complex ΔΔE & '
+             'Steric Volume-Delta Autopsy plate (<name>_vs_<other>_diff_energy.<ext>)')
+    parser.add_argument('--no-campaign-plot', action='store_true',
+        help='Skip drawing campaign_sar_landscape.png in batch / --all-poses mode')
     parser.add_argument('--show-nearby', action='store_true',
         help='Also show binding-site residues without a specific interaction '
              '(modern diagram)')
@@ -320,6 +331,9 @@ def build_parser(version):
         help='Skip drawing the 2D trajectory_occupancy_map.png summary diagram')
     parser.add_argument('--no-chord', action='store_true',
         help='Skip drawing trajectory_chord.png/.html (animated occupancy chord diagram)')
+    parser.add_argument('--no-microstates', action='store_true',
+        help='Skip drawing trajectory_microstates.png (MD binding-mode microstates & '
+             'cooperative contact correlation network)')
     parser.add_argument('--movie', nargs='?', const=True, default=False, metavar='FILE',
         help='Render an animated 2D contact movie (.gif or .mp4; default: '
              '<outdir>/trajectory_movie.gif)')
@@ -383,6 +397,7 @@ def _run_trajectory(args, topology_file, say, ligand_file=None, ligand_resname=N
         write_timeline=not args.no_timeline,
         write_occupancy_map=not args.no_occupancy_map,
         write_chord=not args.no_chord,
+        write_microstates=not args.no_microstates,
         min_occupancy=args.min_occupancy,
         movie=args.movie,
         chord_movie=args.chord_movie,
@@ -406,6 +421,8 @@ def _run_trajectory(args, topology_file, say, ligand_file=None, ligand_resname=N
         say(f"  Chord diagram:    {result['chord_png']}")
     if result.get('chord_html'):
         say(f"  Animated chord:   {result['chord_html']}")
+    if result.get('microstates_png'):
+        say(f"  MD microstates:   {result['microstates_png']}")
     if result.get('movie_file'):
         say(f"  Contact movie:    {result['movie_file']}")
     if result.get('chord_movie_file'):
@@ -428,12 +445,15 @@ def _run_batch(args, files, say, protein_file=None, ligand_resname=None):
         dpi=args.dpi, color_scheme=args.color_scheme, confidence=confidence,
         protein_file=protein_file, all_poses=args.all_poses,
         ligand_pose=args.pose,
+        campaign_plot=not args.no_campaign_plot,
         strict_halogens=args.strict_halogens,
         strict_hbond_geometry=args.strict_hbond_geometry,
         water_angle_check=args.water_angle_check)
     failed = [r for r in result['results'] if r['status'] != 'ok']
     say(f"Batch summary saved to: {result['summary_csv']}")
     say(f"All contacts saved to: {result['interactions_csv']}")
+    if result.get('campaign_sar_png'):
+        say(f"Campaign SAR landscape saved to: {result['campaign_sar_png']}")
     for row in failed:
         print(f"Failed: {row['file']}: {row['error']}")
     return 1 if len(failed) == len(result['results']) else 0
@@ -531,6 +551,11 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
             mapper, other, output_file=f"{base}_vs_{other_stem}_difference{diff_ext}",
             labels=(stem, other_stem), dpi=args.dpi, title=args.title,
             theme=load_color_scheme(args.color_scheme))
+        if args.diff_energy:
+            mapper.diagram_files['diff_energy'] = draw_diff_energy(
+                mapper, other, output_file=f"{base}_vs_{other_stem}_diff_energy{diff_ext}",
+                labels=(stem, other_stem), dpi=args.dpi, title=args.title,
+                theme=load_color_scheme(args.color_scheme))
 
     theme = load_color_scheme(args.color_scheme)
     for fmt in dict.fromkeys(args.export or ()):
@@ -542,7 +567,7 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
         for style, path in mapper.diagram_files.items():
             say(f"  {style:<15}{path}")
             if style in ('chord', 'section', 'atlas', 'strata', 'xray',
-                         'energy', 'spectrum', 'growth', 'strain', 'selectivity') and not path.lower().endswith('.html'):
+                         'energy', 'spectrum', 'growth', 'strain', 'selectivity', 'esp') and not path.lower().endswith('.html'):
                 html_companion = os.path.splitext(path)[0] + '.html'
                 if os.path.exists(html_companion):
                     say(f"  {style + ' (html)':<15}{html_companion}")
@@ -731,6 +756,10 @@ def main():
     # short command still gets to print the notice before it exits.
     from pandamap.utils.versioning import check_for_updates_in_background
     checker = check_for_updates_in_background()
+
+    if args.diff_energy and not args.compare:
+        print("Error: --diff-energy requires --compare FILE.")
+        return 1
 
     if args.compare and not os.path.exists(args.compare):
         print(f"Error: File not found: {args.compare}")

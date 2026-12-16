@@ -45,7 +45,7 @@ pandamap complex.pdb
 ```
 
 > **Already have PandaMap installed?** Upgrade with `pip install --upgrade pandamap`.
-> Now featuring **3-Layer Exploded Pocket Stratigraphy** (`--diagrams strata` + animated `--strata-movie` GIF & live Explode Slider `.html`), **Azimuthal Peel-Back Pocket Dome** (`--diagrams peel`), **Translucent X-Ray Glass Lid & Serial CT Tomography** (`--diagrams xray` + live Z-Plane Scrubber `.html`), and a zero-dependency **Three.js PBR Cinema Viewer** (`--cinema` / `--export cinema`, with Floor/Roof split ribbons, live Roof Explode slider, collision-free Retina residue labels & multi-pose docking animation) — alongside **separate protein + ligand loading** for docking campaigns (`--protein receptor.pdb --ligand lig.pdbqt` / `.sdf` / `.mol2`, `--pose N`, `--all-poses`), **native OpenMM `.dcd` / `.h5` trajectory & live `PandaMapReporter` integration**, and **24 diagram styles** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) — including **2D Growth-Vector & Steric Exclusion Maps** (`growth`), **2D Torsion Strain & MD Rotor Entropy Maps** (`strain`), **2D Selectivity & Clinical Resistance Maps** (`selectivity`), **360° Equal-Area Mollweide Pocket Projections** (`mollweide`), **RustWater / GIST Hydration Maps** (`--gist`), **Atomic Energy Attribution** (`energy`, powered by [AtomicDockExplain](https://github.com/pritampanda15/AtomicDockExplain)), **Pocket-Grid Cavity Lattice** (`lattice`), **SAR Biophysical Spectrum** (`spectrum`), **Tomographic 3D Pocket Cross-Sections** (`section`), **3-View Orthographic Pocket Atlases** (`atlas`), **Pharmacophore Feature Maps**, **Pocket Contours**, **Circos Chord** diagrams & **Animated MD Chord** movies, **RDKit** depictions, **Contact Matrix / Sequence Track / Sankey Flow / Geometry Check**, **Hydration Networks**, and **Difference Maps** — plus **7 exporters**, **OpenMM `.dcd` + AMBER NetCDF/`prmtop` + GROMACS `.xtc`** Rust MD engine, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and journal-ready **Publication Plates**.
+> Now featuring **27 single-structure diagram styles + 7 exporters + batch/MD intelligence plates** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) and zero new dependencies — led by **Electrostatic Complementarity & Field-Line Maps** (`--diagrams esp`), **3D Escape Tunnel & Bottleneck Channel Maps** (`--diagrams tunnel`), **Secondary-Structure Coupling & Second-Shell Wiring** (`--diagrams wiring`), **Dual-Complex ΔΔE & Steric Volume-Delta Autopsies** (`--compare mut.pdb --diff-energy`), **Hierarchically Clustered Docking-Campaign SAR Landscapes** (auto-generated in batch / `--all-poses`), and **MD Binding-Mode Microstates & Cooperative Contact Networks** (auto-generated in `--traj`), alongside **3-Layer Exploded Pocket Stratigraphy** (`strata` + `--strata-movie`), **Azimuthal Peel-Back Dome** (`peel` + `--peel-movie`), **X-Ray Glass & CT Tomography** (`xray` + `--xray-movie`), **Three.js PBR Cinema Viewer** (`--cinema`), **separate protein + ligand loading** (`--protein` / `--ligand`), **OpenMM `.dcd` + AMBER NetCDF + GROMACS `.xtc`** Rust MD engine, **Growth-Vector / Torsion-Strain / Selectivity / Mollweide / RustWater GIST**, **AtomicDockExplain Energy / LIGSITE Lattice / SAR Spectrum**, **Tomographic Section & Atlas**, **Pharmacophore / Contour / Circos Chord / RDKit / Matrix / Sequence / Flow / Geometry / Hydration / Difference**, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and **Publication Plates**.
 
 That one command writes three diagrams of the same binding site:
 
@@ -101,6 +101,18 @@ Map medicinal-chemistry **growth vectors & steric walls**, **empirical CSD torsi
 |:---:|:---:|:---:|:---:|
 | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/growth_map_1m17.png" width="215"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/torsion_strain_1m17.png" width="215"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/selectivity_map_1m17.png" width="215"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/mollweide_1m17.png" width="215"> |
 | Emerald cones (Å / Å³), exits & bumpers | Circular CSD dihedral gauges + MD −TΔS | Kinome conservation & `T790M` alert | Zero-occlusion 4π sr spherical globe |
+
+Go beyond static contact lists with **Electrostatic Complementarity & Field-Line Maps** (`esp`), **3D Escape Tunnel Bottleneck Rivers** (`tunnel`), **Secondary-Structure & Second-Shell Wiring** (`wiring`), **WT vs. Mutant ΔΔE & Steric Volume-Delta Autopsies** (`--compare mut.pdb --diff-energy`), **Hierarchically Clustered Docking-Campaign SAR Landscapes** (automatic in batch / `--all-poses`), and **MD Binding-Mode Microstates & Cooperative Contact Networks** (automatic in `--traj`):
+
+| Electrostatic field & EC (`esp`) | Escape tunnel & bottleneck (`tunnel`) | Secondary-structure wiring (`wiring`) |
+|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/esp_1m17.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/escape_tunnel_1m17.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/wiring_1m17.png" width="285"> |
+| Protein ESP + E-field lines & EC halos | 3D widest-path egress & PROTAC caliper | Motif clamp + 2nd-shell salt bridges |
+
+| WT vs. Mutant ΔΔE autopsy (`--diff-energy`) | Docking-campaign SAR (`--all-poses`) | MD microstates & correlation (`--traj`) |
+|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/diff_energy_1m17_t766m.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/campaign_sar_1m17.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_microstates_67ns.png" width="285"> |
+| `T766M` (`T790M`) clash delta + ΔΔE shift | Pure-NumPy dendrogram + Vina vs. ΔE | Markov state graph + φ correlation + barcode |
 
 <sub>EGFR kinase with erlotinib (PDB 1M17, ligand AQ4). The file is in `example/`, and the
 [example gallery](https://github.com/pritampanda15/PandaMap/tree/main/example) shows every output for five structures.</sub>
@@ -213,6 +225,9 @@ to the folder given with `--outdir`:
 | `--diagrams ... strata` | `1m17_interactions_strata.png` + `.html` | 3-Layer Exploded Pocket Stratigraphy: vertical isometric Roof Canopy (`z>0`), Suspended Ligand Core (`z=0`), Extruded Floor Basin (`z<0`), Floor vs. Roof `AtomicDockExplain` ΔE asymmetry & Z-ladder (+ interactive Explode Slider `.html`) |
 | `--diagrams ... peel` | `1m17_interactions_peel.png` | Azimuthal "Peel-Back" Pocket Dome: inner Floor Basin + radially peeled concentric Roof Collar preserving exact compass bearing + Azimuthal Enclosure Compass Rose & Floor/Roof ΔE anchors |
 | `--diagrams ... xray` | `1m17_interactions_xray.png` + `.html` | Translucent X-Ray Glass Lid over solid mineral floor + Z-depth contact ladder + 4 serial CT/MRI Z-slices (`z = −3, −1, +1, +3 Å`) (+ interactive CT Z-Plane Scrubber & Ceiling Opacity `.html`) |
+| `--diagrams ... esp` | `1m17_interactions_esp.png` + `.html` | Nature 183 mm Electrostatic Complementarity & Maxwell E-field streamline map (`−grad φ_prot`), ligand EC match/clash halos, parity scatter & sortable HTML table |
+| `--diagrams ... tunnel` | `1m17_interactions_tunnel.png` | Nature 183 mm 3D widest-path Escape Tunnel & Bottleneck River profile (`T1` primary egress + `T2` back channel, wall polarity strip, PROTAC `2.2 Å` clearance & gatekeeper residues) |
+| `--diagrams ... wiring` | `1m17_interactions_wiring.png` | Nature 183 mm Secondary-Structure Coupling & Second-Shell Wiring rail (α-helices, β-strands, ligand domain clamp, auto-discovered intra-protein salt-bridge/H-bond relays & motif ΔE) |
 | `--diagrams ... growth` | `1m17_interactions_growth.png` + `.html` | Nature 183 mm 2D Growth-Vector & Steric Exclusion Map (emerald subpocket cones Å / Å³, blue solvent/PROTAC exits & hatched steric bumpers `<3.6 Å`) + `.html` |
 | `--diagrams ... strain` | `1m17_interactions_strain.png` + `.html` | Nature 183 mm 2D Torsion Strain & Conformational Entropy Map (empirical CSD dihedral gauges, flexible-tail entropy ribbons & MD `−TΔS`) + `.html` |
 | `--diagrams ... selectivity` | `1m17_interactions_selectivity.png` + `.html` | Nature 183 mm 2D Selectivity & Clinical Resistance Map (family conservation % anchors vs. selectivity pockets + clinical resistance mutations via built-in panels, `--selectivity-data`, or `--uniprot`) + `.html` |
@@ -231,7 +246,7 @@ to the folder given with `--outdir`:
 | `--diagrams ... sequence` | `1m17_interactions_sequence.png` | Collapsed protein sequence track highlighting binding motifs |
 | `--diagrams ... flow` | `1m17_interactions_flow.png` | Alluvial (Sankey) flow: ligand part → interaction type → residue |
 | `--diagrams ... geometry` | `1m17_interactions_geometry.png` | Contact distances vs. typical ranges & detection cutoffs |
-| `--compare other.pdb` | `1m17_vs_other_difference.png` | Complex-vs-complex interaction difference diagram |
+| `--compare other.pdb` | `1m17_vs_other_difference.png` | Complex-vs-complex interaction difference diagram; add `--diff-energy` for the Dual-Complex ΔΔE & Steric Volume-Delta Autopsy plate (`_diff_energy.png`) |
 | `--export network` | `1m17_interactions_network.html` | Offline interactive draggable 2D contact network |
 | `--export cinema` | `1m17_interactions_cinema.html` | Standalone Three.js PBR Cinema Viewer with live Roof Explode & Retina residue labels |
 | `--export tikz` | `1m17_interactions_tikz.tex` | Editable LaTeX/TikZ figure with named colours |
@@ -239,8 +254,8 @@ to the folder given with `--outdir`:
 | `--export vega` / `plotly` | `_vega.vl.json` / `_plotly.json` + `.html` | Declarative Vega-Lite & Plotly specs for web/notebooks |
 
 Use `-o` to name the main image; its extension sets the format (`.png`,
-`.svg`, `.pdf`). Use `--diagrams` to pick any combination of the twenty-four styles,
-for example `--diagrams strata peel xray growth strain selectivity`. Passing `all` draws
+`.svg`, `.pdf`). Use `--diagrams` to pick any combination of the twenty-seven styles,
+for example `--diagrams esp tunnel wiring strata peel xray`. Passing `all` draws
 every style (`rdkit` automatically skipped when RDKit is not installed).
 
 ### The three diagrams
@@ -305,6 +320,28 @@ PandaMap-Color (`interaction_styles`, `element_colors`, `residue_colors`,
 `background_color`) work unchanged. In Python, pass `color_scheme=` to
 `run_analysis()` or `visualize()`. The summary figure (`--plots`) keeps its
 journal palette, and the HTML viewer its own colours.
+
+### Biophysics, Mechanism & Campaign Suite (`esp`, `tunnel`, `wiring`, `--diff-energy`, Campaign SAR & MD Microstates)
+
+Six zero-dependency plates covering electrostatics, unbinding kinetics, structural mechanism of action, mutant resistance autopsies, docking screens, and MD state-switching:
+
+- **Electrostatic Complementarity & Field-Line Map (`--diagrams esp`, `draw_esp_map()`, `compute_electrostatic_complementarity()`)**: Evaluates softened distance-dependent Coulomb potential from AMBER ff14SB protein charges and Gasteiger ligand charges to draw protein electrostatic contours, Maxwell electric field streamlines (`−grad φ_prot`), emerald match vs. crimson clash ligand halos, a `φ_lig` vs. `φ_prot` parity scatter, and an offline sortable `.html` table.
+- **Escape Tunnel & Bottleneck Channel Map (`--diagrams tunnel`, `draw_escape_tunnel()`, `analyze_escape_tunnels()`)**: Pure-NumPy 3D widest-path Dijkstra on the protein clearance grid locates the **Primary Solvent Egress (`T1`)** and an independent **Secondary Back Channel (`T2`)**, plotting the projected 3D channels, straightened **"Bottleneck River"** radius profile `±r(s)` with polar/hydrophobic wall striping and PROTAC linker clearance (`2.2 Å`), plus ranked gatekeeper residues.
+- **Secondary-Structure Coupling & Second-Shell Wiring (`--diagrams wiring`, `draw_wiring_diagram()`, `analyze_wiring()`)**: Reads PDB `HELIX`/`SHEET` records (with Cα geometry fallback for mmCIF/PDBQT) to draw an architectural protein rail linking α-helices, β-strands, and loops down to ligand functional zones, while auto-discovering **second-shell intra-protein salt bridges & H-bond relays** (e.g. EGFR `LYS 721–GLU 738` and `LYS 721–ASP 831`) and mechanical clamping ΔE per motif.
+- **Dual-Complex ΔΔE & Steric Volume-Delta Autopsy (`--compare mut.pdb --diff-energy`, `draw_diff_energy()`, `compute_diff_energy()`)**: Compares wild-type vs. resistance mutant (or pose A vs. pose B), combining hatched crimson steric wall encroachment / emerald opened void with per-atom & per-residue `AtomicDockExplain` ΔΔE waterfalls and force-field component shifts.
+- **Multi-Pose / Docking-Campaign SAR Landscape (automatic in batch / `--all-poses`, `draw_campaign_sar()`, disable via `--no-campaign-plot`)**: Pure-NumPy average-linkage hierarchical clustering (zero SciPy) over interaction fingerprints writes `campaign_sar_landscape.png` pairing the clustered glyph matrix with aligned docking score vs. `AtomicDockExplain` ΔE bars (exposing steric-clashing decoys in red) and consensus anchor conservation (`≥75%`).
+- **MD Binding-Mode Microstates & Cooperative Contact Network (automatic in `--traj`, `draw_md_microstates()`, `analyze_md_microstates()`, disable via `--no-microstates`)**: Pure-NumPy PCA + k-means++ on `trajectory_fingerprints.csv` writes `trajectory_microstates.png` revealing Markov binding-mode state populations, dwell times `τ`, transition probabilities, pairwise contact `φ`-correlation (cooperative lock vs. mutually exclusive toggle), and a time-resolved microstate switching barcode.
+
+```bash
+# Electrostatic field-line EC, 3D escape tunnel & secondary-structure wiring in one run
+pandamap example/1m17.pdb --ligand AQ4 --diagrams esp tunnel wiring
+
+# WT vs. mutant structural autopsy (contact difference + ΔΔE & steric volume delta)
+pandamap egfr_wt.pdb --compare egfr_t790m.pdb --diff-energy
+
+# Docking campaign SAR landscape (writes batch_summary.csv + campaign_sar_landscape.png)
+pandamap --protein receptor.pdb --ligand vina_poses.pdbqt --all-poses --outdir screen
+```
 
 ### Tomographic Pocket Cross-Section (`--diagrams section`) & 3-View Pocket Atlas (`--diagrams atlas`)
 
@@ -822,6 +859,7 @@ Outputs written to `--outdir`:
 | `trajectory_occupancy_map.png` | **Dynamic 2D Interaction Occupancy Map** (open-source Maestro SID style): 2D ligand with persistence-scaled line thickness, occupancy pill badges (`π 80%`, `Aπ 88%`, `W 20%`), and highlighted persistent residues (≥70%) |
 | `trajectory_chord.png` + `.html` | **Occupancy-Weighted & Animated MD Chord Diagram** (auto-generated; disable with `--no-chord`): static occupancy chord plus an offline interactive HTML player with Play/Pause, timeline sparkline scrubber, speed control, and instant `Animate MD` ↔ `Occupancy` switching |
 | `trajectory_chord_movie.gif` / `.mp4` | **Animated MD Chord Movie** (`--chord-movie`): locked Circos occupancy scaffold with active ribbons, 2-frame smooth decay trails, and a live contact timeline sparkline |
+| `trajectory_microstates.png` | **MD Binding-Mode Microstates & Cooperative Contact Network** (auto-generated for ≥6 frames; disable with `--no-microstates`): directed Markov microstate transition graph, dwell times `τ`, pairwise contact `φ`-correlation (cooperative vs. toggle), and time-resolved switching barcode |
 | `trajectory_movie.gif` / `.mp4` | **Animated 2D Contact Movie** (`--movie`): fixed ligand & residue seats showing contacts forming/breaking live with a synced timeline cursor (`.gif` built-in, `.mp4` via `ffmpeg`) |
 | `trajectory_timeline.png` | Three-panel summary: top residue occupancy (%), contacts vs time (ns) with snapshot markers, and interaction score vs time |
 | `trajectory_summary.csv` | Every frame: `frame_idx`, `step`, `time_ps`, `time_ns`, `score`, total contacts, and per-type counts |
@@ -847,6 +885,10 @@ Example run on a 67.4 ns, 686,591-atom CHARMM-GUI membrane MD trajectory (`step5
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_trajectory_timeline.png" alt="PandaMap MD trajectory timeline showing residue occupancy, contact counts and score over 67.4 ns" width="860">
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_microstates_67ns.png" alt="PandaMap MD Binding-Mode Microstates and Cooperative Contact Network over 67.4 ns" width="860">
 </p>
 
 | `t = 0 ns` (Modern 2D) | `t = 30 ns` (Modern 2D) | `t = 60 ns` (Modern 2D) | `t = 0 ns` (3D contacts) |
@@ -880,7 +922,7 @@ HEM     A      301      43
 For AutoDock Vina, Smina, GNINA, Glide, GOLD, or rDock campaigns where receptor and ligand live in separate files, pass the protein and ligand directly — PandaMap merges them cleanly on a collision-free chain while preserving receptor waters, metals, AutoDock4/Sybyl element types, and Vina/SDF docking scores (zero extra dependencies; supports **`.pdbqt`**, **`.sdf`/`.mol` V2000 & V3000**, **`.mol2`**, **`.pdb`/`.ent`** even with `ATOM` records, and **`.cif`/`.mmcif`**):
 
 ```bash
-# Single pose (works with all 24 diagrams, --3d, --cinema, --strata-movie, --pub-figure, --validate, --export)
+# Single pose (works with all 27 diagrams, --3d, --cinema, --strata-movie, --peel-movie, --xray-movie, --pub-figure, --validate, --export)
 pandamap --protein receptor.pdb --ligand lig.pdbqt
 
 # Multi-pose Three.js PBR Cinema Viewer (animates ranked poses converging into Mode #1 lock)
@@ -937,10 +979,10 @@ Diagrams:
                           pharmacophore, rdkit, matrix, sequence, flow,
                           geometry, section, atlas, mollweide, strata, peel,
                           xray, energy, lattice, spectrum, growth, strain,
-                          selectivity, all or none (default: modern, classic
-                          and 3d for one structure, modern in batch mode).
-                          The first is written to --output; the others get a
-                          _<style> suffix
+                          selectivity, esp, tunnel, wiring, all or none
+                          (default: modern, classic and 3d for one structure,
+                          modern in batch mode). The first is written to
+                          --output; the others get a _<style> suffix
   --strata-movie [FILE]   Render a smooth looping animated GIF exploding and
                           closing the 3-Layer Pocket Stratigraphy
   --peel-movie [FILE]     Render a smooth looping animated GIF radially peeling
@@ -961,13 +1003,16 @@ Diagrams:
                           mollweide, strata, peel & xray
   --no-interactive        Skip companion interactive .html pages for chord,
                           section, atlas, strata, xray, energy, spectrum,
-                          growth, strain, and selectivity
+                          growth, strain, selectivity, and esp
   --smiles SMILES         Ligand SMILES bond-order template for --diagrams rdkit
   -e, --export FORMAT [...]
                           network (offline draggable HTML), cinema (Three.js
                           PBR Cinema Viewer HTML), tikz (LaTeX), chimerax
                           (.cxc), pymol (.pml), vega, plotly
   --compare FILE          Difference diagram against a second complex
+  --diff-energy           Also draw Dual-Complex ΔΔE & Steric Volume-Delta
+                          Autopsy plate when paired with --compare FILE
+  --no-campaign-plot      Skip campaign_sar_landscape.png in batch / --all-poses
   --show-nearby           Also show binding-site residues that have no specific
                           interaction (modern diagram)
   --pocket-contour        Draw the smooth binding-pocket pharmacophore contour
@@ -1035,6 +1080,8 @@ MD trajectory / docking ensemble (Rust engine):
                           (default: 10.0)
   --no-occupancy-map      Skip drawing trajectory_occupancy_map.png
   --no-chord              Skip drawing trajectory_chord.png / animated .html
+  --no-microstates        Skip drawing trajectory_microstates.png (Markov
+                          binding-mode microstates & φ contact correlation)
   --movie [FILE]          Render an animated 2D contact movie (.gif or .mp4;
                           default: <outdir>/trajectory_movie.gif)
   --chord-movie [FILE]    Render an animated MD chord movie (.gif or .mp4;
@@ -1058,6 +1105,7 @@ given):
 |---|---|
 | `batch_summary.csv` | One row per structure: ligand, number of contacts and residues, interaction score, and the count of each interaction type |
 | `batch_interactions.csv` | One row per contact, with a `structure` column |
+| `campaign_sar_landscape.png` | Hierarchically clustered pose × pocket-residue glyph matrix, docking score vs. `AtomicDockExplain` ΔE, and consensus anchor conservation (disable with `--no-campaign-plot`) |
 
 ```bash
 pandamap docking_poses/ --ligand LIG --outdir screen --diagrams none
@@ -1119,8 +1167,18 @@ mapper.visualize("site_spectrum.pdf", style="spectrum")   # Nature 183 mm SAR bi
 mapper.visualize("site_growth.pdf", style="growth")       # 2D growth cones, solvent exits & steric bumpers (+ .html)
 mapper.visualize("site_strain.pdf", style="strain")       # 2D CSD torsion strain gauges & MD -TdS (+ .html)
 mapper.visualize("site_sel.pdf", style="selectivity")     # 2D family selectivity & clinical resistance (+ .html)
+mapper.visualize("site_esp.pdf", style="esp")             # Electrostatic complementarity & E-field streamlines (+ .html)
+mapper.visualize("site_tunnel.pdf", style="tunnel")       # 3D widest-path escape tunnel & Bottleneck River
+mapper.visualize("site_wiring.pdf", style="wiring")       # Secondary-structure coupling & 2nd-shell relays
 mapper.visualize("site_moll.pdf", style="mollweide")      # 360° equal-area Mollweide cavity globe
 mapper.visualize("site_gist.png", style="hydration", gist_data="rustwater_sites.json")
+
+# Dual-complex ΔΔE autopsy, campaign SAR & MD microstates
+from pandamap import (draw_diff_energy, draw_campaign_sar, draw_md_microstates,
+                      compute_electrostatic_complementarity, analyze_escape_tunnels,
+                      analyze_wiring, compute_diff_energy, analyze_md_microstates)
+draw_diff_energy(mapper_wt, mapper_mut, "wt_vs_mut_diff_energy.png")
+draw_md_microstates("md_results/trajectory_fingerprints.csv", "md_microstates.png")
 
 # Programmatic inference engines (AtomicDockExplain, growth vectors, CSD strain, selectivity)
 from pandamap import (attribute_energies, analyze_growth_vectors,

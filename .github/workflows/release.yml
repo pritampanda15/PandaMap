@@ -174,6 +174,19 @@ jobs:
               assert os.path.isfile(pf_p) and os.path.getsize(pf_p) > 2000
               assert os.path.isfile(xf_p) and os.path.getsize(xf_p) > 2000
               assert os.path.isfile(cn_p) and 'residue_labels' in open(cn_p, encoding='utf-8').read()
+              esp_p = os.path.join(td, 'esp.png')
+              tun_p = os.path.join(td, 'tunnel.png')
+              wir_p = os.path.join(td, 'wiring.png')
+              de_p = os.path.join(td, 'diff_e.png')
+              cmp_p = os.path.join(td, 'campaign.png')
+              pandamap.draw_esp_map(m, output_file=esp_p, dpi=72)
+              pandamap.draw_escape_tunnel(m, output_file=tun_p, dpi=72)
+              pandamap.draw_wiring_diagram(m, output_file=wir_p, dpi=72)
+              pandamap.draw_diff_energy(m, m_sep, output_file=de_p, dpi=72)
+              pandamap.draw_campaign_sar([('A', m, -9.5), ('B', m_sep, -9.1)], output_file=cmp_p, dpi=72)
+              assert os.path.isfile(esp_p) and os.path.isfile(os.path.join(td, 'esp.html'))
+              assert os.path.isfile(tun_p) and os.path.isfile(wir_p)
+              assert os.path.isfile(de_p) and os.path.isfile(cmp_p)
           print('Standalone wheel smoke test passed!')
           "
           rm -rf smoke_venv

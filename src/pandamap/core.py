@@ -53,7 +53,8 @@ DIAGRAM_STYLES = ('modern', 'classic', '3d')
 EXTRA_STYLES = ('chord', 'hydration', 'contour', 'pharmacophore', 'rdkit', 'matrix',
                 'sequence', 'flow', 'geometry', 'section', 'atlas', 'mollweide',
                 'strata', 'peel', 'xray',
-                'energy', 'lattice', 'spectrum', 'growth', 'strain', 'selectivity')   # drawn only when asked for
+                'energy', 'lattice', 'spectrum', 'growth', 'strain', 'selectivity',
+                'esp', 'tunnel', 'wiring')   # drawn only when asked for
 _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'pharmacophore': ('ligand_maps', 'draw_pharmacophore_map'),
                'rdkit': ('rdkit_view', 'draw_rdkit_depiction'),
@@ -72,7 +73,10 @@ _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'spectrum': ('sar_spectrum', 'draw_sar_spectrum'),
                'growth': ('growth_map', 'draw_growth_map'),
                'strain': ('torsion_strain', 'draw_torsion_strain'),
-               'selectivity': ('selectivity_map', 'draw_selectivity_map')}
+               'selectivity': ('selectivity_map', 'draw_selectivity_map'),
+               'esp': ('esp_map', 'draw_esp_map'),
+               'tunnel': ('escape_tunnel', 'draw_escape_tunnel'),
+               'wiring': ('wiring_diagram', 'draw_wiring_diagram')}
 _DIAGRAM_SUFFIX = {'modern': '_modern', 'classic': '_classic', '3d': '_3d'}
 
 # Water bridges: both hydrogen bonds within this distance window (Angstrom) and
@@ -1778,7 +1782,7 @@ class HybridProtLigMapper:
                                 interactive=interactive)
             elif style == 'peel':
                 extra_kw.update(show_hydrophobic=pocket_hydrophobic)
-            elif style in ('energy', 'spectrum', 'growth'):
+            elif style in ('energy', 'spectrum', 'growth', 'esp'):
                 extra_kw.update(interactive=interactive)
             elif style == 'strain':
                 extra_kw.update(interactive=interactive, traj_coords=traj_coords)

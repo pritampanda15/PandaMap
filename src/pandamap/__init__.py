@@ -59,6 +59,12 @@ from .growth_map import analyze_growth_vectors, draw_growth_map
 from .torsion_strain import compute_torsion_strain, draw_torsion_strain
 from .selectivity_map import (analyze_selectivity, draw_selectivity_map,
                               load_selectivity_data)
+from .esp_map import compute_electrostatic_complementarity, draw_esp_map
+from .escape_tunnel import analyze_escape_tunnels, draw_escape_tunnel
+from .wiring_diagram import analyze_wiring, draw_wiring_diagram
+from .diff_energy import compute_diff_energy, draw_diff_energy
+from .campaign_sar import draw_campaign_sar
+from .md_microstates import analyze_md_microstates, draw_md_microstates
 from .figure_parts import NATURE_FONT_RC, apply_nature_typography
 
 from .utils.versioning import check_for_updates_in_background
@@ -94,8 +100,14 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "analyze_growth_vectors", "draw_growth_map",
            "compute_torsion_strain", "draw_torsion_strain",
            "analyze_selectivity", "draw_selectivity_map", "load_selectivity_data",
+           "compute_electrostatic_complementarity", "draw_esp_map",
+           "analyze_escape_tunnels", "draw_escape_tunnel",
+           "analyze_wiring", "draw_wiring_diagram",
+           "compute_diff_energy", "draw_diff_energy",
+           "draw_campaign_sar",
+           "analyze_md_microstates", "draw_md_microstates",
            "NATURE_FONT_RC", "apply_nature_typography"]
-__version__ = "4.13.1"  # fallback when the package metadata is unavailable
+__version__ = "4.13.5"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:

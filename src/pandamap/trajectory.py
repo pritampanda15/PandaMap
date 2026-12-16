@@ -369,6 +369,7 @@ def analyze_md_trajectory(
     write_timeline=True,
     write_occupancy_map=True,
     write_chord=True,
+    write_microstates=True,
     min_occupancy=10.0,
     max_occupancy_residues=24,
     movie=False,
@@ -673,6 +674,20 @@ def analyze_md_trajectory(
             color_scheme=color_scheme,
         )
 
+    microstates_png = None
+    if write_microstates and fp_csv and os.path.isfile(fp_csv) and manifest['n_frames'] >= 6:
+        try:
+            from .colorschemes import load_color_scheme
+            from .md_microstates import draw_md_microstates
+            microstates_png = draw_md_microstates(
+                fp_csv,
+                output_file=os.path.join(output_dir, 'trajectory_microstates.png'),
+                dpi=max(150, min(dpi, 300)),
+                theme=load_color_scheme(color_scheme),
+            )
+        except Exception as exc:
+            logger.warning("Could not draw MD binding-mode microstates: %s", exc)
+
     return {
         'engine': manifest['engine'],
         'n_frames': manifest['n_frames'],
@@ -689,6 +704,7 @@ def analyze_md_trajectory(
         'occupancy_map_png': occupancy_map_png,
         'chord_png': chord_png,
         'chord_html': chord_html,
+        'microstates_png': microstates_png,
         'movie_file': movie_file,
         'chord_movie_file': chord_movie_file,
         'snapshots': rendered_snapshots,

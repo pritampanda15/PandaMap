@@ -30,7 +30,7 @@ def expand_structure_paths(paths, extensions=STRUCTURE_EXTENSIONS):
 def analyze_batch(paths, output_dir='pandamap_batch', ligand_resname=None,
                   diagrams=('modern',), report=False, plots=False, json_export=False,
                   dpi=150, color_scheme=None, confidence=None, protein_file=None,
-                  all_poses=False, ligand_pose=1, **mapper_options):
+                  all_poses=False, ligand_pose=1, campaign_plot=True, **mapper_options):
     """
     Analyse several structures (or many separate docked ligands/poses against a
     shared ``protein_file``) and write combined tables.
@@ -79,6 +79,7 @@ def analyze_batch(paths, output_dir='pandamap_batch', ligand_resname=None,
             jobs.append((stem, path, None, 1))
 
     results, contact_rows, all_types = [], [], []
+    campaign_records = []
     has_dock_scores = False
     seen = {}
     for number, (base_label, struct_path, lig_path, pose_idx) in enumerate(jobs, 1):
@@ -139,6 +140,31 @@ def analyze_batch(paths, output_dir='pandamap_batch', ligand_resname=None,
                     'solvent_accessible': c['solvent_accessible'],
                     'note': c.get('note', ''),
                 })
+            if campaign_plot:
+                from .diagram import _PRIORITY
+                from .energy_attribution import attribute_energies
+                from .figure_parts import residue_label
+                try:
+                    de_val = float(attribute_energies(mapper)['totals']['total'])
+                except Exception:
+                    de_val = float(score['score'])
+                rmap = {}
+                for itype, items in (mapper.interactions or {}).items():
+                    for c_hit in items:
+                        res_obj = c_hit.get('protein_residue')
+                        if res_obj is None:
+                            continue
+                        rlbl = residue_label(res_obj, False)
+                        dist_v = float(c_hit.get('distance', 3.5))
+                        if rlbl not in rmap or _PRIORITY.get(itype, 99) < _PRIORITY.get(rmap[rlbl][0], 99):
+                            rmap[rlbl] = (itype, dist_v)
+                campaign_records.append({
+                    'name': name,
+                    'docking_score': float(mapper.docking_score) if mapper.docking_score is not None else None,
+                    'de': de_val,
+                    'interaction_score': float(score['score']),
+                    'rmap': rmap,
+                })
         except Exception as exc:
             row.update({'status': 'failed', 'error': str(exc)})
             logger.warning("  failed: %s", exc)
@@ -169,10 +195,25 @@ def analyze_batch(paths, output_dir='pandamap_batch', ligand_resname=None,
         writer.writeheader()
         writer.writerows(contact_rows)
 
+    campaign_sar_png = None
+    if campaign_plot and len(campaign_records) >= 2:
+        try:
+            from .campaign_sar import draw_campaign_sar
+            from .colorschemes import load_color_scheme
+            campaign_sar_png = draw_campaign_sar(
+                campaign_records,
+                output_file=os.path.join(output_dir, 'campaign_sar_landscape.png'),
+                dpi=max(150, min(dpi, 300)),
+                theme=load_color_scheme(color_scheme),
+            )
+        except Exception as exc:
+            logger.warning("Could not draw campaign SAR landscape: %s", exc)
+
     failed = sum(1 for r in results if r['status'] != 'ok')
     logger.info("Batch complete: %d structure%s analysed, %d failed.",
                 len(results) - failed, '' if len(results) - failed == 1 else 's', failed)
     logger.info("Summary: %s", summary_csv)
     logger.info("All contacts: %s", interactions_csv)
     return {'results': results, 'summary_csv': summary_csv,
-            'interactions_csv': interactions_csv}
+            'interactions_csv': interactions_csv,
+            'campaign_sar_png': campaign_sar_png}
