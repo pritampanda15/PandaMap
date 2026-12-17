@@ -193,6 +193,10 @@ def build_parser(version):
              "widest-path escape tunnel & Bottleneck River channel profile + PROTAC "
              "linker clearance), 'wiring' (Nature 183 mm secondary-structure coupling "
              "rail, ligand domain clamp & auto-discovered 2nd-shell relays), "
+             "'metallo' (Nature 183 mm MetalloMap 1st/2nd-shell coordination wheel "
+             "with Bond Valence Sum, tau4/tau5 geometry validation & chelate bite "
+             "angle — or automatic CYP450/heme cross-section & Site-of-Metabolism "
+             "audit + .html), "
              "'all' or 'none'. Default: modern, classic and 3d for one structure, "
              "modern in batch mode. Several can be given, e.g. --diagrams growth "
              "strain selectivity. The first is written to --output; the others get "
@@ -224,7 +228,7 @@ def build_parser(version):
     parser.add_argument('--no-interactive', action='store_true',
         help="Skip writing companion interactive .html pages for 'chord', "
              "'section', 'atlas', 'strata', 'xray', 'energy', 'spectrum', "
-             "'growth', 'strain', 'selectivity', and 'esp' diagrams")
+             "'growth', 'strain', 'selectivity', 'esp', and 'metallo' diagrams")
     parser.add_argument('--smiles', metavar='SMILES',
         help="SMILES of the ligand for the 'rdkit' diagram: bond orders are taken "
              "from it instead of being perceived from the 3D structure")
@@ -567,7 +571,8 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
         for style, path in mapper.diagram_files.items():
             say(f"  {style:<15}{path}")
             if style in ('chord', 'section', 'atlas', 'strata', 'xray',
-                         'energy', 'spectrum', 'growth', 'strain', 'selectivity', 'esp') and not path.lower().endswith('.html'):
+                         'energy', 'spectrum', 'growth', 'strain', 'selectivity',
+                         'esp', 'metallo') and not path.lower().endswith('.html'):
                 html_companion = os.path.splitext(path)[0] + '.html'
                 if os.path.exists(html_companion):
                     say(f"  {style + ' (html)':<15}{html_companion}")

@@ -184,7 +184,7 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
     bonds, neighbours = layout['bonds'], layout['neighbours']
 
     ligand_ids = {id(a) for a in all_atoms}
-    partners = {}                     # non-ligand partner atoms (metal ions)
+    partners = {}                     # id(metal) -> (symbol, xy, [donor_idx, ...], [dist, ...])
 
     def target_point(itype, contact):
         """(key, xy) of the point on the ligand a contact line should reach."""
@@ -192,13 +192,28 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
         i = atom_index(atom)
         if id(atom) not in ligand_ids:
             # e.g. a metal ion bridging protein and ligand: draw it as its
-            # own node just outside the ligand atom it sits next to
-            direction = pts[i] / (np.linalg.norm(pts[i]) or 1.0)
-            if not direction.any():
-                direction = np.array([0.0, 1.0])
-            xy = pts[i] + direction * 1.5
-            partners[id(atom)] = (_element(atom).capitalize(), xy)
-            return ('partner', id(atom)), xy
+            # own node outside its coordinating ligand donor atom(s), joined
+            # to every coordinating ligand donor by a gold coordination bond.
+            if id(atom) not in partners:
+                donors = contact.get('ligand_donor_atoms') or []
+                donor_indices = []
+                donor_dists = []
+                for da in donors:
+                    di = atom_index(da)
+                    if di not in donor_indices:
+                        donor_indices.append(di)
+                        donor_dists.append(float(atom - da))
+                if not donor_indices:
+                    donor_indices = [i]
+                    donor_dists = [float(atom - heavy[i])]
+                anchor = pts[donor_indices].mean(axis=0)
+                direction = anchor / (np.linalg.norm(anchor) or 1.0)
+                if not direction.any():
+                    direction = np.array([0.0, 1.0])
+                xy = anchor + direction * 1.55
+                partners[id(atom)] = (_element(atom).capitalize(), xy,
+                                      donor_indices, donor_dists)
+            return ('partner', id(atom)), partners[id(atom)][1]
         if itype in _RING_TYPES:
             ring = _smallest_ring(i, neighbours)
             if ring:
@@ -423,10 +438,38 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
                     bbox=dict(boxstyle='circle,pad=0.12', fc=paper, ec='none',
                               alpha=0.82 if conf is not None else 1.0))
 
-    for symbol, xy in partners.values():
+    metal_col = colour_of('metal_coordination')
+    for symbol, xy, donor_indices, donor_dists in partners.values():
+        n_don = len(donor_indices)
+        center_don = pts[donor_indices].mean(axis=0)
+        for di, dist_lm in zip(donor_indices, donor_dists):
+            p_lig = pts[di]
+            v = xy - p_lig
+            vlen = float(np.linalg.norm(v))
+            if vlen > 1e-6:
+                u = v / vlen
+                a_pt = p_lig + u * 0.28
+                b_pt = xy - u * 0.42
+                ax.plot([a_pt[0], b_pt[0]], [a_pt[1], b_pt[1]],
+                        color=metal_col, ls='-', lw=2.0 * font, alpha=0.92,
+                        zorder=4)
+                if show_distances and vlen >= 1.15:
+                    mid = (a_pt + b_pt) * 0.5
+                    if n_don >= 2:
+                        # Push bidentate/tridentate distance labels cleanly outward
+                        nvec = np.array([-u[1], u[0]])
+                        out_dir = p_lig - center_don
+                        if float(np.dot(nvec, out_dir)) < 0:
+                            nvec = -nvec
+                        mid = mid + nvec * 0.30
+                    ax.text(mid[0], mid[1], f"{dist_lm:.1f} Å",
+                            ha='center', va='center', fontsize=fs(7.6),
+                            color=metal_col, zorder=8,
+                            bbox=dict(boxstyle='round,pad=0.10', fc=paper,
+                                      ec='none', alpha=0.90))
         ax.text(xy[0], xy[1], symbol, ha='center', va='center', fontsize=fs(11),
                 fontweight='bold', color='#7a5c00', zorder=9,   # above lines and labels
-                bbox=dict(boxstyle='circle,pad=0.25', fc='#fff3bf', ec='#b8860b',
+                bbox=dict(boxstyle='circle,pad=0.25', fc='#fff3bf', ec=metal_col,
                           lw=1.5 * font))
 
     # ---- residues and interaction lines ------------------------------------

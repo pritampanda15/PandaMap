@@ -45,7 +45,7 @@ pandamap complex.pdb
 ```
 
 > **Already have PandaMap installed?** Upgrade with `pip install --upgrade pandamap`.
-> Now featuring **27 single-structure diagram styles + 7 exporters + batch/MD intelligence plates** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) and zero new dependencies — led by **Electrostatic Complementarity & Field-Line Maps** (`--diagrams esp`), **3D Escape Tunnel & Bottleneck Channel Maps** (`--diagrams tunnel`), **Secondary-Structure Coupling & Second-Shell Wiring** (`--diagrams wiring`), **Dual-Complex ΔΔE & Steric Volume-Delta Autopsies** (`--compare mut.pdb --diff-energy`), **Hierarchically Clustered Docking-Campaign SAR Landscapes** (auto-generated in batch / `--all-poses`), and **MD Binding-Mode Microstates & Cooperative Contact Networks** (auto-generated in `--traj`), alongside **3-Layer Exploded Pocket Stratigraphy** (`strata` + `--strata-movie`), **Azimuthal Peel-Back Dome** (`peel` + `--peel-movie`), **X-Ray Glass & CT Tomography** (`xray` + `--xray-movie`), **Three.js PBR Cinema Viewer** (`--cinema`), **separate protein + ligand loading** (`--protein` / `--ligand`), **OpenMM `.dcd` + AMBER NetCDF + GROMACS `.xtc`** Rust MD engine, **Growth-Vector / Torsion-Strain / Selectivity / Mollweide / RustWater GIST**, **AtomicDockExplain Energy / LIGSITE Lattice / SAR Spectrum**, **Tomographic Section & Atlas**, **Pharmacophore / Contour / Circos Chord / RDKit / Matrix / Sequence / Flow / Geometry / Hydration / Difference**, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and **Publication Plates**.
+> Now featuring **28 single-structure diagram styles + 7 exporters + batch/MD intelligence plates** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) and zero new dependencies — led by **MetalloMap Coordination Wheels & CYP450/Heme Site-of-Metabolism Audits** (`--diagrams metallo`, with full metalloprotein docking support for `ATOM`-record PDBQT metals, AutoDock4Zn `TZ` stripping, heme `FE` cofactors, explicit `ligand ↔ metal` chelation bonds, Bond Valence Sum, and Yang $\tau_4$ / Addison $\tau_5$ geometry validation), **Electrostatic Complementarity & Field-Line Maps** (`--diagrams esp`), **3D Escape Tunnel & Bottleneck Channel Maps** (`--diagrams tunnel`), **Secondary-Structure Coupling & Second-Shell Wiring** (`--diagrams wiring`), **Dual-Complex ΔΔE & Steric Volume-Delta Autopsies** (`--compare mut.pdb --diff-energy`), **Hierarchically Clustered Docking-Campaign SAR Landscapes** (auto-generated in batch / `--all-poses`), and **MD Binding-Mode Microstates & Cooperative Contact Networks** (auto-generated in `--traj`), alongside **3-Layer Exploded Pocket Stratigraphy** (`strata` + `--strata-movie`), **Azimuthal Peel-Back Dome** (`peel` + `--peel-movie`), **X-Ray Glass & CT Tomography** (`xray` + `--xray-movie`), **Three.js PBR Cinema Viewer** (`--cinema`), **separate protein + ligand loading** (`--protein` / `--ligand`), **OpenMM `.dcd` + AMBER NetCDF + GROMACS `.xtc`** Rust MD engine, **Growth-Vector / Torsion-Strain / Selectivity / Mollweide / RustWater GIST**, **AtomicDockExplain Energy / LIGSITE Lattice / SAR Spectrum**, **Tomographic Section & Atlas**, **Pharmacophore / Contour / Circos Chord / RDKit / Matrix / Sequence / Flow / Geometry / Hydration / Difference**, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and **Publication Plates**.
 
 That one command writes three diagrams of the same binding site:
 
@@ -113,6 +113,13 @@ Go beyond static contact lists with **Electrostatic Complementarity & Field-Line
 |:---:|:---:|:---:|
 | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/diff_energy_1m17_t766m.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/campaign_sar_1m17.png" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/md_microstates_67ns.png" width="285"> |
 | `T766M` (`T790M`) clash delta + ΔΔE shift | Pure-NumPy dendrogram + Vina vs. ΔE | Markov state graph + φ correlation + barcode |
+
+Inspect metalloprotein & CYP450 docking poses on exact 183 mm Nature Portfolio plates with **MetalloMap** (`--diagrams metallo`) — automatically rendering **1st/2nd-shell coordination wheels** (Brown–Altermatt Bond Valence Sum, Yang τ₄ / Addison τ₅ geometry validation, chelate bite angle & ideal-polyhedron RMSD) for catalytic metal ions (`Zn²⁺`, `Mg²⁺`, `Fe²⁺`, `Mn²⁺`, `Ca²⁺`, `Cu²⁺`, …), or switching automatically to **Heme / CYP450 Cross-Section & Site-of-Metabolism (SoM) Audits** (Type-II DDI ligation vs. 5.0 Å Compound-I SoM profiling) for heme cofactors (`HEM`/`HEC`):
+
+| MetalloMap Zn²⁺ coordination wheel (`1T69 · HDAC8 + SAHA`) | MetalloMap CYP450 heme & SoM audit (`2V0M · CYP3A4 + Ketoconazole`) |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/metallo_1t69_zn.png" width="435"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/metallo_2v0m_heme.png" width="435"> |
+| 1st/2nd-shell wheel, bond valence bar chart & Addison τ₅ / BVS booktabs audit | Protoporphyrin IX cross-section, Type-II Fe lock, 5.0 Å SoM profile & DDI audit |
 
 <sub>EGFR kinase with erlotinib (PDB 1M17, ligand AQ4). The file is in `example/`, and the
 [example gallery](https://github.com/pritampanda15/PandaMap/tree/main/example) shows every output for five structures.</sub>
@@ -228,6 +235,7 @@ to the folder given with `--outdir`:
 | `--diagrams ... esp` | `1m17_interactions_esp.png` + `.html` | Nature 183 mm Electrostatic Complementarity & Maxwell E-field streamline map (`−grad φ_prot`), ligand EC match/clash halos, parity scatter & sortable HTML table |
 | `--diagrams ... tunnel` | `1m17_interactions_tunnel.png` | Nature 183 mm 3D widest-path Escape Tunnel & Bottleneck River profile (`T1` primary egress + `T2` back channel, wall polarity strip, PROTAC `2.2 Å` clearance & gatekeeper residues) |
 | `--diagrams ... wiring` | `1m17_interactions_wiring.png` | Nature 183 mm Secondary-Structure Coupling & Second-Shell Wiring rail (α-helices, β-strands, ligand domain clamp, auto-discovered intra-protein salt-bridge/H-bond relays & motif ΔE) |
+| `--diagrams ... metallo` | `complex_interactions_metallo.png` + `.html` | Nature 183 mm MetalloMap: 1st/2nd-shell coordination wheel, bond-length & Brown–Altermatt BVS bar chart, Yang τ₄ / Addison τ₅ / ideal-polyhedron RMSD & pocket stratigraphy — or automatic CYP450 heme cross-section & Type-II / 5.0 Å Site-of-Metabolism (SoM) audit (+ `.html`) |
 | `--diagrams ... growth` | `1m17_interactions_growth.png` + `.html` | Nature 183 mm 2D Growth-Vector & Steric Exclusion Map (emerald subpocket cones Å / Å³, blue solvent/PROTAC exits & hatched steric bumpers `<3.6 Å`) + `.html` |
 | `--diagrams ... strain` | `1m17_interactions_strain.png` + `.html` | Nature 183 mm 2D Torsion Strain & Conformational Entropy Map (empirical CSD dihedral gauges, flexible-tail entropy ribbons & MD `−TΔS`) + `.html` |
 | `--diagrams ... selectivity` | `1m17_interactions_selectivity.png` + `.html` | Nature 183 mm 2D Selectivity & Clinical Resistance Map (family conservation % anchors vs. selectivity pockets + clinical resistance mutations via built-in panels, `--selectivity-data`, or `--uniprot`) + `.html` |
@@ -979,7 +987,7 @@ Diagrams:
                           pharmacophore, rdkit, matrix, sequence, flow,
                           geometry, section, atlas, mollweide, strata, peel,
                           xray, energy, lattice, spectrum, growth, strain,
-                          selectivity, esp, tunnel, wiring, all or none
+                          selectivity, esp, tunnel, wiring, metallo, all or none
                           (default: modern, classic and 3d for one structure,
                           modern in batch mode). The first is written to
                           --output; the others get a _<style> suffix
@@ -1170,13 +1178,15 @@ mapper.visualize("site_sel.pdf", style="selectivity")     # 2D family selectivit
 mapper.visualize("site_esp.pdf", style="esp")             # Electrostatic complementarity & E-field streamlines (+ .html)
 mapper.visualize("site_tunnel.pdf", style="tunnel")       # 3D widest-path escape tunnel & Bottleneck River
 mapper.visualize("site_wiring.pdf", style="wiring")       # Secondary-structure coupling & 2nd-shell relays
+mapper.visualize("site_metallo.pdf", style="metallo")     # MetalloMap coordination wheel / CYP450 heme SoM (+ .html)
 mapper.visualize("site_moll.pdf", style="mollweide")      # 360° equal-area Mollweide cavity globe
 mapper.visualize("site_gist.png", style="hydration", gist_data="rustwater_sites.json")
 
 # Dual-complex ΔΔE autopsy, campaign SAR & MD microstates
 from pandamap import (draw_diff_energy, draw_campaign_sar, draw_md_microstates,
                       compute_electrostatic_complementarity, analyze_escape_tunnels,
-                      analyze_wiring, compute_diff_energy, analyze_md_microstates)
+                      analyze_wiring, compute_diff_energy, analyze_md_microstates,
+                      analyze_metal_coordination, draw_metallo_map)
 draw_diff_energy(mapper_wt, mapper_mut, "wt_vs_mut_diff_energy.png")
 draw_md_microstates("md_results/trajectory_fingerprints.csv", "md_microstates.png")
 

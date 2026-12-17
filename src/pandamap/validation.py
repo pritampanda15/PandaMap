@@ -242,6 +242,9 @@ def unsatisfied_polar(mapper):
     paired = {id(c['ligand_atom']) for itype in _POLAR_TYPES
               for c in mapper.interactions.get(itype) or ()
               if c.get('ligand_atom') is not None}
+    for bond in getattr(mapper, 'ligand_metal_bonds', None) or ():
+        if bond.get('ligand_atom') is not None:
+            paired.add(id(bond['ligand_atom']))
     protein = _heavy(mapper.protein_atoms)
     search = NeighborSearch(protein) if protein else None
     out = []

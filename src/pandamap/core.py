@@ -54,7 +54,7 @@ EXTRA_STYLES = ('chord', 'hydration', 'contour', 'pharmacophore', 'rdkit', 'matr
                 'sequence', 'flow', 'geometry', 'section', 'atlas', 'mollweide',
                 'strata', 'peel', 'xray',
                 'energy', 'lattice', 'spectrum', 'growth', 'strain', 'selectivity',
-                'esp', 'tunnel', 'wiring')   # drawn only when asked for
+                'esp', 'tunnel', 'wiring', 'metallo')   # drawn only when asked for
 _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'pharmacophore': ('ligand_maps', 'draw_pharmacophore_map'),
                'rdkit': ('rdkit_view', 'draw_rdkit_depiction'),
@@ -76,7 +76,8 @@ _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'selectivity': ('selectivity_map', 'draw_selectivity_map'),
                'esp': ('esp_map', 'draw_esp_map'),
                'tunnel': ('escape_tunnel', 'draw_escape_tunnel'),
-               'wiring': ('wiring_diagram', 'draw_wiring_diagram')}
+               'wiring': ('wiring_diagram', 'draw_wiring_diagram'),
+               'metallo': ('metallo_map', 'draw_metallo_map')}
 _DIAGRAM_SUFFIX = {'modern': '_modern', 'classic': '_classic', '3d': '_3d'}
 
 # Water bridges: both hydrogen bonds within this distance window (Angstrom) and
@@ -129,7 +130,8 @@ from .structure_io import (parse_pdbqt, MultiFormatParser, _looks_like_mmcif,   
                            _ligand_candidates, list_ligands, _select_ligand,
                            is_ligand_file, parse_ligand_poses,
                            merge_protein_ligand, merge_protein_ligand_ensemble,
-                           LIGAND_FILE_EXTENSIONS)
+                           LIGAND_FILE_EXTENSIONS,
+                           METAL_ELEMENTS, HEME_RESNAMES, METAL_COFACTOR_RESNAMES)
 from .classic_ligand import SimpleLigandStructure                                # noqa: E402,F401
 
 
@@ -235,8 +237,10 @@ class HybridProtLigMapper:
         self._protein_residues_by_chain = {}
         self.ligand_residue = None
         
-        # Store atom information including metals
+        # Store atom information including metals & metalloprotein cofactors
         self.metal_atoms = []
+        self.metal_cofactor_residues = {}  # id(metal_atom) -> cofactor Residue (e.g. HEM)
+        self.ligand_metal_bonds = []       # direct ligand donor <-> metal coordination bonds
         self.halogen_atoms = []
         self.water_atoms = []
         
@@ -247,11 +251,24 @@ class HybridProtLigMapper:
                                          resname=ligand_resname,
                                          chain=ligand_chain, resnum=ligand_resnum)
 
+        _standard_aa = frozenset({
+            'ALA', 'ARG', 'ASN', 'ASP', 'CYS', 'GLN', 'GLU', 'GLY', 'HIS',
+            'ILE', 'LEU', 'LYS', 'MET', 'PHE', 'PRO', 'SER', 'THR', 'TRP',
+            'TYR', 'VAL', 'HID', 'HIE', 'HIP', 'CYX', 'CYM', 'ASH', 'GLH',
+            'LYN', 'MSE', 'SEC', 'PYL',
+        })
+        _cofactor_metals = frozenset({
+            'FE', 'ZN', 'MG', 'MN', 'CU', 'CO', 'NI', 'MO', 'PT', 'PD', 'RU',
+            'CD', 'HG', 'V', 'W',
+        })
+
         for residue in self.model.get_residues():
+            rname_up = residue.resname.strip().upper()
+            res_atoms = list(residue.get_atoms())
             # Store ligand atoms (HETATM records)
             if residue.id[0] != ' ':  # Non-standard residue (HETATM)
                 if residue is selected_ligand:
-                    for atom in residue:
+                    for atom in res_atoms:
                         self.ligand_atoms.append(atom)
                         # Identify halogen atoms in ligand.
                         # BioPython returns PDB element symbols upper-cased
@@ -261,26 +278,37 @@ class HybridProtLigMapper:
                             self.halogen_atoms.append(atom)
                     if self.ligand_residue is None:
                         self.ligand_residue = residue
-                elif residue.resname.strip().upper() in WATER_RESNAMES:
+                elif rname_up in WATER_RESNAMES:
                     # Waters can bridge ligand and protein (see water bridges)
                     self.water_atoms.extend(
-                        a for a in residue if (a.element or '').strip().upper() == 'O')
+                        a for a in res_atoms if (a.element or '').strip().upper() == 'O')
+                elif len(res_atoms) == 1:
+                    # Single-atom HETATM metal ions
+                    atom = res_atoms[0]
+                    el = (atom.element or '').strip().upper() or rname_up
+                    if el in METAL_ELEMENTS:
+                        self.metal_atoms.append(atom)
                 else:
-                    # Check for metal ions (typically single-atom HETATM residues)
-                    res_atoms = list(residue.get_atoms())
-                    if len(res_atoms) == 1:
-                        atom = res_atoms[0]
-                        if (atom.element or '').strip().upper() in {
-                            'MG', 'ZN', 'CA', 'FE', 'MN', 'CU', 'NA', 'K', 'LI', 'CO', 'NI'
-                        }:
+                    # Multi-atom metalloprotein cofactors (e.g. heme HEM/HEC Fe,
+                    # Fe-S clusters SF4, chlorophyll CLA Mg, cobalamin B12 Co)
+                    for atom in res_atoms:
+                        el = (atom.element or '').strip().upper()
+                        if el in _cofactor_metals:
                             self.metal_atoms.append(atom)
+                            self.metal_cofactor_residues[id(atom)] = residue
                     
-            else:  # Standard residues (protein)
+            else:  # Standard ATOM records (protein — or ATOM-record metals from PDBQT prep)
+                if len(res_atoms) == 1 and rname_up not in _standard_aa:
+                    atom = res_atoms[0]
+                    el = (atom.element or '').strip().upper() or rname_up
+                    if el in METAL_ELEMENTS:
+                        self.metal_atoms.append(atom)
+                        continue
                 chain_id = residue.get_parent().id if residue.get_parent() is not None else ''
                 res_id = (residue.resname, residue.id[1])
                 self.protein_residues[res_id] = residue
                 self._protein_residues_by_chain[(chain_id, residue.resname.strip(), residue.id[1])] = residue
-                for atom in residue:
+                for atom in res_atoms:
                     self.protein_atoms.append(atom)
         
         # Check if we found a ligand
@@ -847,27 +875,112 @@ class HybridProtLigMapper:
                     }
                     all_interactions['halogen_bonds'].append(interaction_info)
         
-        # Handle metal coordination
+        # Handle metal coordination (single-atom ions + heme/cofactor metals)
+        self.ligand_metal_bonds = []
+        _lig_metal_donors = frozenset({'O', 'N', 'S', 'P', 'SE', 'CL', 'F', 'BR'})
+        _heavy_lig = [a for a in self.ligand_atoms if (a.element or '').strip().upper() != 'H']
+
+        def _first_shell_limit(m_el, d_el, default_lim, is_heme_flag=False):
+            m_u = (m_el or '').strip().upper()
+            d_u = (d_el or '').strip().upper()
+            is_large_donor = d_u in ('S', 'P', 'CL', 'BR', 'SE')
+            if is_heme_flag and is_large_donor:
+                return max(default_lim, 2.90)
+            if m_u in ('ZN', 'CU', 'NI', 'CO'):
+                return min(default_lim, 2.65 if is_large_donor else 2.48)
+            if m_u in ('MG', 'MN', 'FE'):
+                return min(default_lim, 2.75 if is_large_donor else 2.58)
+            return default_lim
+
+        def _filter_chelators(metal_xyz, candidates):
+            """Keep genuine 1st-shell ligand donors; drop non-chelating covalent
+            bridge atoms (e.g. hydroxamate N1 covalently bonded to O1 at < 50 deg)."""
+            accepted = []
+            for d_lm, atom in sorted(candidates, key=lambda item: item[0]):
+                a_xyz = np.asarray(atom.coord, dtype=float)
+                skip = False
+                for _, prev in accepted:
+                    p_xyz = np.asarray(prev.coord, dtype=float)
+                    if float(np.linalg.norm(a_xyz - p_xyz)) < 1.65:
+                        u = p_xyz - metal_xyz
+                        v = a_xyz - metal_xyz
+                        cos_a = float(np.dot(u, v) / ((np.linalg.norm(u) * np.linalg.norm(v)) or 1.0))
+                        ang = math.degrees(math.acos(max(-1.0, min(1.0, cos_a))))
+                        if ang < 50.0:
+                            skip = True
+                            break
+                if not skip:
+                    accepted.append((d_lm, atom))
+            return accepted
+
         for metal_atom in self.metal_atoms:
-            # Only a metal that is itself bound to the ligand mediates a
-            # protein-ligand contact; a structural ion elsewhere in the
-            # protein (e.g. a zinc finger 30 A away) is not an interaction.
-            if min(metal_atom - lig_atom for lig_atom in self.ligand_atoms) > METAL_LIGAND_CUTOFF:
+            m_el = (metal_atom.element or '').strip().upper()
+            m_xyz = np.asarray(metal_atom.coord, dtype=float)
+            cofactor_res = self.metal_cofactor_residues.get(id(metal_atom))
+            is_heme = (cofactor_res is not None
+                       and cofactor_res.resname.strip().upper() in HEME_RESNAMES)
+            # Identify direct ligand donor atoms coordinating this metal ion
+            tight_pairs = []
+            loose_pairs = []
+            nearest_any = None
+            for lig_atom in _heavy_lig:
+                d_lm = float(metal_atom - lig_atom)
+                if nearest_any is None or d_lm < nearest_any[0]:
+                    nearest_any = (d_lm, lig_atom)
+                el_l = (lig_atom.element or '').strip().upper()
+                if el_l in _lig_metal_donors and d_lm <= METAL_LIGAND_CUTOFF:
+                    loose_pairs.append((d_lm, lig_atom))
+                    if d_lm <= _first_shell_limit(m_el, el_l, METAL_LIGAND_CUTOFF, is_heme):
+                        tight_pairs.append((d_lm, lig_atom))
+            donor_pairs = _filter_chelators(m_xyz, tight_pairs or loose_pairs)
+            # Organometallic / unannotated fallback within 2.6 A
+            if not donor_pairs and nearest_any is not None and nearest_any[0] <= 2.6:
+                donor_pairs = [nearest_any]
+            if not donor_pairs:
                 continue
-            for prot_atom in ns.search(metal_atom.get_coord(), metal_coord_cutoff):
-                prot_res = prot_atom.get_parent()
+            donor_pairs.sort(key=lambda item: item[0])
+            closest_lig_dist, closest_lig_donor = donor_pairs[0]
+            lig_donor_atoms = [a for _, a in donor_pairs]
+            for d_lm, lig_atom in donor_pairs:
+                self.ligand_metal_bonds.append({
+                    'ligand_atom': lig_atom,
+                    'metal_atom': metal_atom,
+                    'distance': d_lm,
+                    'is_heme': is_heme,
+                    'cofactor_residue': cofactor_res,
+                })
+            # Proximal Cys SG <-> Heme Fe can be up to ~2.9 A in crystal/docked poses
+            search_cut = max(metal_coord_cutoff, 2.95) if is_heme else metal_coord_cutoff
+            prot_hits = []
+            for prot_atom in ns.search(m_xyz, search_cut):
                 distance = float(metal_atom - prot_atom)
-                if distance <= metal_coord_cutoff and is_metal_coordinator(prot_atom):
-                    res_id = (prot_res.resname, prot_res.id[1])
-                    self.interacting_residues.add(res_id)
-                    
-                    interaction_info = {
-                        'ligand_atom': metal_atom,
-                        'protein_atom': prot_atom,
-                        'protein_residue': prot_res,
-                        'distance': distance
-                    }
-                    all_interactions['metal_coordination'].append(interaction_info)
+                if distance <= search_cut and is_metal_coordinator(prot_atom):
+                    prot_hits.append((distance, prot_atom))
+            # Prefer tight element-aware 1st-shell bonds (excludes distal non-coordinating
+            # carboxylate oxygens like Asp178 OD1 at 2.78 A), falling back if none exist.
+            tight_prot = [
+                (d, pa) for d, pa in prot_hits
+                if d <= _first_shell_limit(m_el, pa.element, search_cut, is_heme)
+            ]
+            chosen_prot = tight_prot or prot_hits
+            for distance, prot_atom in chosen_prot:
+                prot_res = prot_atom.get_parent()
+                res_id = (prot_res.resname, prot_res.id[1])
+                self.interacting_residues.add(res_id)
+
+                interaction_info = {
+                    'ligand_atom': metal_atom,
+                    'protein_atom': prot_atom,
+                    'protein_residue': prot_res,
+                    'distance': distance,
+                    'metal_atom': metal_atom,
+                    'ligand_donor_atom': closest_lig_donor,
+                    'ligand_metal_distance': closest_lig_dist,
+                    'ligand_donor_atoms': lig_donor_atoms,
+                    'is_heme': is_heme,
+                    'cofactor_residue': cofactor_res,
+                }
+                all_interactions['metal_coordination'].append(interaction_info)
         
         # ---- water bridges: ligand N/O ... water [... water] ... protein N/O
         def _angle_ok(a, centre, b):
@@ -1778,7 +1891,7 @@ class HybridProtLigMapper:
                                 interactive=interactive)
             elif style == 'peel':
                 extra_kw.update(show_hydrophobic=pocket_hydrophobic)
-            elif style in ('energy', 'spectrum', 'growth', 'esp'):
+            elif style in ('energy', 'spectrum', 'growth', 'esp', 'metallo'):
                 extra_kw.update(interactive=interactive)
             elif style == 'strain':
                 extra_kw.update(interactive=interactive, traj_coords=traj_coords)
@@ -2795,6 +2908,21 @@ class HybridProtLigMapper:
             show_hydrophobic=show_hydrophobic,
             n_scan_planes=n_scan_planes,
             hold_frames=hold_frames, fps=fps,
+        )
+
+    def create_metallo_map(self, output_file='metallo_map.png', dpi=300,
+                           title=None, color_scheme=None, interactive=True):
+        """
+        Draw the MetalloMap coordination-sphere / heme Site-of-Metabolism plate
+        (1st-shell coordination wheel with Bond Valence Sum, Addison tau_5 /
+        Yang tau_4 geometry validation, chelate bite angle, 2nd-shell H-bond
+        halo, or CYP450 heme cross-section & Type-II / SoM audit).
+        """
+        from .colorschemes import load_color_scheme
+        from .metallo_map import draw_metallo_map
+        return draw_metallo_map(
+            self, output_file=output_file, dpi=dpi, title=title,
+            theme=load_color_scheme(color_scheme), interactive=interactive,
         )
 
     def generate_publication_figure(self, output_file='publication_plate.png',

@@ -28,7 +28,31 @@ LIGAND_FILE_EXTENSIONS = ('.pdbqt', '.pdb', '.ent', '.cif', '.mmcif', '.sdf', '.
 _TWO_LETTER_ELEMENTS = {
     'CL', 'BR', 'FE', 'ZN', 'MG', 'MN', 'CA', 'CU', 'CO', 'NI', 'NA', 'LI',
     'SE', 'SI', 'AS', 'AL', 'CD', 'HG', 'PT', 'PD', 'AU', 'AG', 'SR', 'BA',
+    'RU', 'MO',
 }
+
+# Biological & medicinal-chemistry metal ions recognized across crystal and
+# docking workflows (PDB, mmCIF, PDBQT, SDF, MOL2).
+METAL_ELEMENTS = frozenset({
+    'MG', 'ZN', 'CA', 'FE', 'MN', 'CU', 'NA', 'K', 'LI', 'CO', 'NI',
+    'CD', 'HG', 'PT', 'PD', 'RU', 'MO', 'V', 'W', 'SR', 'BA',
+})
+
+# Porphyrin / heme cofactors whose central metal ion mediates ligand binding
+# (e.g., CYP450, IDO1, nitric oxide synthase, myoglobin, peroxidases).
+HEME_RESNAMES = frozenset({
+    'HEM', 'HEC', 'HEA', 'HEB', 'HDD', 'DDH', 'SRM', 'FDE', 'HAS', 'HEO',
+    'DHE', 'VER', 'CLN', 'CLA', 'BCL',
+})
+
+# Multi-atom metalloprotein cofactors deprioritized behind real small-molecule
+# ligands during auto-selection (still selectable explicitly via --ligand).
+METAL_COFACTOR_RESNAMES = HEME_RESNAMES | frozenset({
+    'SF4', 'FES', 'F3S', 'CLF', 'B12', 'CNC', 'CBL', 'COH', 'F43', 'MGD', 'MOS',
+})
+
+# AutoDock4Zn tetrahedral zinc pseudo-atom types stripped during PDBQT parsing.
+_PDBQT_PSEUDO_TYPES = frozenset({'TZ', 'LP', 'DU'})
 
 
 def is_ligand_file(value):
@@ -483,14 +507,33 @@ _PDBQT_ELEMENT_MAP = {
     'F': 'F', 'CL': 'CL', 'BR': 'BR', 'I': 'I', 'SI': 'SI', 'B': 'B',
     'FE': 'FE', 'ZN': 'ZN', 'MG': 'MG', 'MN': 'MN', 'CA': 'CA', 'CU': 'CU',
     'CO': 'CO', 'NI': 'NI', 'NA+': 'NA', 'K': 'K', 'LI': 'LI', 'SE': 'SE',
+    'CD': 'CD', 'HG': 'HG', 'PT': 'PT', 'PD': 'PD', 'RU': 'RU', 'MO': 'MO',
+    'SR': 'SR', 'BA': 'BA',
 }
+
+_SODIUM_RESNAMES = frozenset({'NA', 'SOD', 'NA+'})
 
 
 def _pdbqt_line_to_pdb(line):
-    """Convert one PDBQT ATOM/HETATM line to valid PDB while preserving element."""
+    """Convert one PDBQT ATOM/HETATM line to valid PDB while preserving element.
+
+    Returns ``None`` for AutoDock4Zn tetrahedral pseudo-atoms (``TZ``) and
+    lone-pair dummy sites (``LP``/``DU``) so they do not pollute coordinates.
+    """
     raw = line.rstrip('\r\n')
     ad_type = raw[76:].strip().upper() if len(raw) > 76 else ''
-    elem = _PDBQT_ELEMENT_MAP.get(ad_type, '')
+    atom_name = raw[12:16].strip().upper() if len(raw) >= 16 else ''
+    resname = raw[17:20].strip().upper() if len(raw) >= 20 else ''
+
+    # Strip AutoDock4Zn tetrahedral zinc pseudo-atoms (TZ) and dummy sites
+    if ad_type in _PDBQT_PSEUDO_TYPES or (atom_name == 'TZ' and resname in ('TZ', 'ZN', 'ZNP')):
+        return None
+
+    # Disambiguate AutoDock4 'NA' (H-bond acceptor N vs. sodium ion Na+)
+    if ad_type == 'NA' and resname in _SODIUM_RESNAMES:
+        elem = 'NA'
+    else:
+        elem = _PDBQT_ELEMENT_MAP.get(ad_type, '')
     if not elem and ad_type:
         # Fallback for two-letter element types not listed above
         alpha = ''.join(ch for ch in ad_type if ch.isalpha())
@@ -515,7 +558,9 @@ def parse_pdbqt(pdbqt_file):
             open(temp_pdb_path, 'w', encoding='utf-8') as f_pdb:
         for line in f_pdbqt:
             if line.startswith(('ATOM', 'HETATM')):
-                f_pdb.write(_pdbqt_line_to_pdb(line))
+                converted = _pdbqt_line_to_pdb(line)
+                if converted is not None:
+                    f_pdb.write(converted)
             elif line.startswith(('MODEL', 'ENDMDL', 'TER', 'END')):
                 f_pdb.write(line)
             elif not line.startswith(('REMARK', 'TORSDOF', 'ROOT', 'ENDROOT', 'BRANCH', 'ENDBRANCH')):
@@ -661,9 +706,15 @@ def _select_ligand(model, structure_file, resname=None, chain=None, resnum=None)
                          f"Available ligands: {available}")
 
     if resname is None:
-        # Auto-detect: prefer real small molecules over ions and additives.
+        # Auto-detect: prefer real small molecules over ions, additives, and
+        # catalytic metalloprotein cofactors (e.g. heme HEM in CYP450s),
+        # falling back to cofactors when no other organic ligand is present.
         preferred = [r for r in matches
-                     if r.resname.strip().upper() not in NON_LIGAND_RESNAMES]
+                     if r.resname.strip().upper() not in NON_LIGAND_RESNAMES
+                     and r.resname.strip().upper() not in METAL_COFACTOR_RESNAMES]
+        if not preferred:
+            preferred = [r for r in matches
+                         if r.resname.strip().upper() not in NON_LIGAND_RESNAMES]
         matches = preferred or matches
         ligand = matches[0]
         others = [r for r in candidates if r is not ligand]

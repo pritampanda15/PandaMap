@@ -146,6 +146,7 @@ def render_contacts_3d(mapper, output_file='contacts_3d.png', figsize=(11, 11.6)
         link = links[rkey].setdefault(patom.get_name(), {
             'types': [], 'atom_name': patom.get_name(), 'element': _element(patom),
             'end': end, 'lig_label': lig_label, 'external': external,
+            'ligand_donor_atoms': contact.get('ligand_donor_atoms') or [],
             'distance': contact['distance']})
         link['types'].append(itype)
 
@@ -291,11 +292,20 @@ def render_contacts_3d(mapper, output_file='contacts_3d.png', figsize=(11, 11.6)
                             fontsize=9 * scale, fontweight='bold', color=ink,
                             zorder=8, path_effects=halo)
             if link['external'] is not None:
+                m_col = colour_of('metal_coordination')
+                for da in link.get('ligand_donor_atoms') or ():
+                    di = index.get(id(da))
+                    if di is not None:
+                        lp = lig[di]
+                        ax.plot([lp[0], q[0]], [lp[1], q[1]], color=paper,
+                                lw=4.0 * scale, zorder=6)
+                        ax.plot([lp[0], q[0]], [lp[1], q[1]], color=m_col,
+                                ls='-', lw=2.2 * scale, zorder=6.2)
                 ax.scatter(q[0], q[1], s=330 * scale ** 2, color='#fff3bf',
-                           edgecolors='#b8860b', linewidths=2, zorder=7)
+                           edgecolors=m_col, linewidths=2, zorder=7.6)
                 ax.text(q[0], q[1], _element(link['external']).capitalize(), ha='center',
                         va='center', fontsize=9 * scale, fontweight='bold',
-                        color='#7a5c00', zorder=8)
+                        color='#7a5c00', zorder=8.2)
             else:
                 ax.scatter(q[0], q[1], s=55 * scale ** 2, color=paper, edgecolors=colour,
                            linewidths=1.8 * scale, zorder=7)

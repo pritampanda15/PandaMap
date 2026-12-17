@@ -65,6 +65,7 @@ from .wiring_diagram import analyze_wiring, draw_wiring_diagram
 from .diff_energy import compute_diff_energy, draw_diff_energy
 from .campaign_sar import draw_campaign_sar
 from .md_microstates import analyze_md_microstates, draw_md_microstates
+from .metallo_map import analyze_metal_coordination, draw_metallo_map
 from .figure_parts import NATURE_FONT_RC, apply_nature_typography
 
 from .utils.versioning import check_for_updates_in_background
@@ -106,8 +107,9 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "compute_diff_energy", "draw_diff_energy",
            "draw_campaign_sar",
            "analyze_md_microstates", "draw_md_microstates",
+           "analyze_metal_coordination", "draw_metallo_map",
            "NATURE_FONT_RC", "apply_nature_typography"]
-__version__ = "4.13.6"  # fallback when the package metadata is unavailable
+__version__ = "4.14.0"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:
