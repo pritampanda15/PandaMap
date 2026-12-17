@@ -1522,23 +1522,21 @@ class HybridProtLigMapper:
             res_id = (residue.resname, residue.id[1])
             residue_sasa[res_id] = max(residue_sasa.get(res_id, 0.0), total_area)
         
-        # Step 3: Determine solvent accessibility based on SASA thresholds
-        # (Typically: >20Å² for small residues, >40Å² for large residues)
+        # Step 3: Determine solvent accessibility via Relative Solvent Accessibility (RSA > 0.25)
+        # Tien et al. (2013) theoretical MaxASA values (Angstrom^2)
+        max_asa_table = {
+            'ALA': 129.0, 'ARG': 274.0, 'ASN': 195.0, 'ASP': 193.0,
+            'CYS': 167.0, 'GLN': 225.0, 'GLU': 223.0, 'GLY': 104.0,
+            'HIS': 224.0, 'ILE': 197.0, 'LEU': 201.0, 'LYS': 236.0,
+            'MET': 224.0, 'PHE': 240.0, 'PRO': 159.0, 'SER': 155.0,
+            'THR': 172.0, 'TRP': 285.0, 'TYR': 263.0, 'VAL': 174.0,
+        }
         self.solvent_accessible = set()
         self._solvent_accessible_chains = set()
         for chain_key, sasa in chain_sasa.items():
             _, resname, resnum = chain_key
-            
-            # Define threshold based on residue size
-            if resname in {'GLY', 'ALA', 'SER', 'CYS', 'THR'}:
-                threshold = 20  # Small residues
-            elif resname in {'ARG', 'LYS', 'TRP', 'TYR', 'PHE'}:
-                threshold = 40  # Large residues
-            else:
-                threshold = 30  # Medium residues
-            
-            # Mark as solvent accessible if above threshold
-            if sasa >= threshold:
+            max_asa = max_asa_table.get(resname, 180.0)
+            if (sasa / max_asa) > 0.25:
                 self.solvent_accessible.add((resname, resnum))
                 self._solvent_accessible_chains.add(chain_key)
         
