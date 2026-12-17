@@ -283,4 +283,11 @@ def test_mapper_visualize_and_cli_integration(tmp_path, monkeypatch):
     assert custom_gif.is_file() and custom_gif.stat().st_size > 3000
     assert custom_peel.is_file() and custom_peel.stat().st_size > 3000
     assert custom_xray.is_file() and custom_xray.stat().st_size > 3000
-    assert pandamap.__version__ == "4.13.6"
+    from pathlib import Path as _Path
+    import re as _re
+    pyproject_ver = _re.search(
+        r'^version\s*=\s*"([^"]+)"',
+        (_Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8"),
+        _re.MULTILINE,
+    ).group(1)
+    assert pandamap.__version__ == pyproject_ver

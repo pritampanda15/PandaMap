@@ -205,7 +205,14 @@ def test_cli_esp_tunnel_wiring_and_diff_energy(tmp_path, monkeypatch):
     # --diff-energy without --compare fails cleanly with code 1
     monkeypatch.setattr(sys, "argv", ["pandamap", PDB_1M17, "--diff-energy", "--diagrams", "none"])
     assert cli_main() == 1
-    assert pandamap.__version__ == "4.13.6"
+    from pathlib import Path as _Path
+    import re as _re
+    pyproject_ver = _re.search(
+        r'^version\s*=\s*"([^"]+)"',
+        (_Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8"),
+        _re.MULTILINE,
+    ).group(1)
+    assert pandamap.__version__ == pyproject_ver
 
 
 def test_calculate_sasa_maxasa_rsa_threshold(mapper_1m17):
