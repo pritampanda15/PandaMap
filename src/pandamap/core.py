@@ -1348,11 +1348,9 @@ class HybridProtLigMapper:
         """
         Tier-2 solvent-accessibility estimate (dependency-free).
 
-        Previously every call site referenced this name but no such method
-        existed, so the DSSP and pure-Python tiers raised AttributeError and
-        silently degraded to the geometric estimator.  Routing it to the
-        Shrake-Rupley implementation makes the documented three-tier fallback
-        actually reachable.
+        Delegates to ``calculate_python_solvent_accessibility`` (a pure-Python
+        ``NeighborSearch`` heavy-atom neighbor-count heuristic, falling back to
+        the geometric estimator if too few residues are marked accessible).
         """
         return self.calculate_python_solvent_accessibility(probe_radius=probe_radius)
 
