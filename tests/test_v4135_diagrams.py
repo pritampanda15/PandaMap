@@ -205,4 +205,12 @@ def test_cli_esp_tunnel_wiring_and_diff_energy(tmp_path, monkeypatch):
     # --diff-energy without --compare fails cleanly with code 1
     monkeypatch.setattr(sys, "argv", ["pandamap", PDB_1M17, "--diff-energy", "--diagrams", "none"])
     assert cli_main() == 1
-    assert pandamap.__version__ == "4.13.5"
+    assert pandamap.__version__ == "4.13.6"
+
+
+def test_calculate_sasa_maxasa_rsa_threshold(mapper_1m17):
+    """PR #22: normalized Tien et al. (2013) MaxASA RSA > 0.25 marks buried gatekeeper THR 766 buried."""
+    sasa = mapper_1m17.calculate_sasa()
+    assert len(sasa) > 10
+    assert ("PRO", 770) in mapper_1m17.solvent_accessible
+    assert ("THR", 766) not in mapper_1m17.solvent_accessible
