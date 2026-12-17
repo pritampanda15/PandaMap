@@ -441,6 +441,41 @@ def test_calculate_external_sasa_falls_back_on_nonzero_exit(tmp_path, monkeypatc
     assert called["fallback"] is True
 
 
+def test_strict_hbond_geometry_accepts_linear_and_rejects_backwards(tmp_path):
+    """_check_hbond_geometry() must accept linear D···A geometries (~180 deg)
+    and reject backwards geometries (<110 deg) when explicit H are absent."""
+    linear_pdb = (
+        "ATOM      1  CB  SER A  10      -1.400   0.000   0.000  1.00 20.00           C\n"
+        "ATOM      2  OG  SER A  10       0.000   0.000   0.000  1.00 20.00           O\n"
+        "HETATM    3  O1  LIG B   1       2.800   0.000   0.000  1.00 20.00           O\n"
+        "HETATM    4  C1  LIG B   1       4.200   0.000   0.000  1.00 20.00           C\n"
+        "END\n"
+    )
+    m_lin = HybridProtLigMapper(
+        _write(tmp_path, "hb_linear.pdb", linear_pdb),
+        ligand_resname="LIG",
+        strict_hbond_geometry=True,
+    )
+    m_lin.detect_interactions()
+    assert len(m_lin.interactions["hydrogen_bonds"]) == 1
+
+    # Backwards: covalent heavy neighbors lie between donor and acceptor (D-H···A ~ 0-35 deg)
+    backwards_pdb = (
+        "ATOM      1  CB  SER A  10       1.400   0.000   0.000  1.00 20.00           C\n"
+        "ATOM      2  OG  SER A  10       0.000   0.000   0.000  1.00 20.00           O\n"
+        "HETATM    3  O1  LIG B   1       2.800   0.000   0.000  1.00 20.00           O\n"
+        "HETATM    4  C1  LIG B   1       1.400   0.500   0.000  1.00 20.00           C\n"
+        "END\n"
+    )
+    m_back = HybridProtLigMapper(
+        _write(tmp_path, "hb_backwards.pdb", backwards_pdb),
+        ligand_resname="LIG",
+        strict_hbond_geometry=True,
+    )
+    m_back.detect_interactions()
+    assert len(m_back.interactions["hydrogen_bonds"]) == 0
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
 
