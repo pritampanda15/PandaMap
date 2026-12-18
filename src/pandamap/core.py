@@ -467,27 +467,18 @@ class HybridProtLigMapper:
 
         # Collect covalently bonded heavy-atom neighbours of the donor
         donor_res = donor_atom.get_parent()
+        if donor_is_protein and donor_res is None:
+            return True
+        candidate_atoms = donor_res.get_atoms() if donor_is_protein else self.ligand_atoms
         cov_neighbor_coords = []
-
-        if donor_is_protein:
-            for atom in donor_res.get_atoms():
-                if atom.get_id() == donor_atom.get_id():
-                    continue
-                if atom.element == 'H':
-                    continue
-                d = np.linalg.norm(atom.get_coord() - donor_coord)
-                if 0.9 < d < 1.8:
-                    cov_neighbor_coords.append(atom.get_coord())
-        else:
-            # Ligand donor — search within ligand atoms
-            for atom in self.ligand_atoms:
-                if atom.get_id() == donor_atom.get_id():
-                    continue
-                if atom.element == 'H':
-                    continue
-                d = np.linalg.norm(atom.get_coord() - donor_coord)
-                if 0.9 < d < 1.8:
-                    cov_neighbor_coords.append(atom.get_coord())
+        for atom in candidate_atoms:
+            if atom.get_id() == donor_atom.get_id():
+                continue
+            if (atom.element or '').strip().upper() == 'H':
+                continue
+            d = np.linalg.norm(atom.get_coord() - donor_coord)
+            if 0.9 < d < 1.8:
+                cov_neighbor_coords.append(atom.get_coord())
 
         if not cov_neighbor_coords:
             return True  # No geometry constraint possible; accept by default
@@ -508,11 +499,12 @@ class HybridProtLigMapper:
 
         cos_angle = np.dot(estimated_h_dir, donor_to_acceptor) / (n1 * n2)
         cos_angle = float(np.clip(cos_angle, -1.0, 1.0))
-        angle = math.degrees(math.acos(cos_angle))
+        deviation_angle = math.degrees(math.acos(cos_angle))
+        estimated_dha_angle = 180.0 - deviation_angle
 
-        # Require estimated D-H···A angle > 110° (relaxed from ideal 120° to
-        # tolerate small errors from the heavy-atom approximation)
-        return angle > 110.0
+        # Require estimated D-H···A angle > 110° (deviation < 70°; relaxed from
+        # ideal 120° to tolerate small errors from the heavy-atom approximation)
+        return estimated_dha_angle > 110.0
 
 
 
