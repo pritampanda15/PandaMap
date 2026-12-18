@@ -66,6 +66,11 @@ from .diff_energy import compute_diff_energy, draw_diff_energy
 from .campaign_sar import draw_campaign_sar
 from .md_microstates import analyze_md_microstates, draw_md_microstates
 from .metallo_map import analyze_metal_coordination, draw_metallo_map
+from .covalent_map import analyze_covalent_warhead, draw_covalent_map
+from .ternary_map import analyze_ternary_interface, draw_ternary_map
+from .confidence_map import analyze_confidence_audit, draw_confidence_map
+from .pocket_morph import analyze_pocket_morph, draw_pocket_morph
+from .fragment_merge import analyze_fragment_merge, draw_fragment_merge
 from .figure_parts import NATURE_FONT_RC, apply_nature_typography
 
 from .utils.versioning import check_for_updates_in_background
@@ -108,8 +113,13 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "draw_campaign_sar",
            "analyze_md_microstates", "draw_md_microstates",
            "analyze_metal_coordination", "draw_metallo_map",
+           "analyze_covalent_warhead", "draw_covalent_map",
+           "analyze_ternary_interface", "draw_ternary_map",
+           "analyze_confidence_audit", "draw_confidence_map",
+           "analyze_pocket_morph", "draw_pocket_morph",
+           "analyze_fragment_merge", "draw_fragment_merge",
            "NATURE_FONT_RC", "apply_nature_typography"]
-__version__ = "4.14.1"  # fallback when the package metadata is unavailable
+__version__ = "4.15.0"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:

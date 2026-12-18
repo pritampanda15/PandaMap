@@ -54,7 +54,8 @@ EXTRA_STYLES = ('chord', 'hydration', 'contour', 'pharmacophore', 'rdkit', 'matr
                 'sequence', 'flow', 'geometry', 'section', 'atlas', 'mollweide',
                 'strata', 'peel', 'xray',
                 'energy', 'lattice', 'spectrum', 'growth', 'strain', 'selectivity',
-                'esp', 'tunnel', 'wiring', 'metallo')   # drawn only when asked for
+                'esp', 'tunnel', 'wiring', 'metallo',
+                'covalent', 'ternary', 'confidence')   # drawn only when asked for
 _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'pharmacophore': ('ligand_maps', 'draw_pharmacophore_map'),
                'rdkit': ('rdkit_view', 'draw_rdkit_depiction'),
@@ -77,7 +78,10 @@ _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'esp': ('esp_map', 'draw_esp_map'),
                'tunnel': ('escape_tunnel', 'draw_escape_tunnel'),
                'wiring': ('wiring_diagram', 'draw_wiring_diagram'),
-               'metallo': ('metallo_map', 'draw_metallo_map')}
+               'metallo': ('metallo_map', 'draw_metallo_map'),
+               'covalent': ('covalent_map', 'draw_covalent_map'),
+               'ternary': ('ternary_map', 'draw_ternary_map'),
+               'confidence': ('confidence_map', 'draw_confidence_map')}
 _DIAGRAM_SUFFIX = {'modern': '_modern', 'classic': '_classic', '3d': '_3d'}
 
 # Water bridges: both hydrogen bonds within this distance window (Angstrom) and
@@ -1887,8 +1891,10 @@ class HybridProtLigMapper:
                                 interactive=interactive)
             elif style == 'peel':
                 extra_kw.update(show_hydrophobic=pocket_hydrophobic)
-            elif style in ('energy', 'spectrum', 'growth', 'esp', 'metallo'):
+            elif style in ('energy', 'spectrum', 'growth', 'esp', 'metallo', 'covalent', 'ternary'):
                 extra_kw.update(interactive=interactive)
+            elif style == 'confidence':
+                extra_kw.update(interactive=interactive, confidence=confidence)
             elif style == 'strain':
                 extra_kw.update(interactive=interactive, traj_coords=traj_coords)
             elif style == 'selectivity':

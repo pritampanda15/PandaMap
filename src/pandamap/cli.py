@@ -15,6 +15,8 @@ from pandamap.batch import DOCKING_LIGAND_EXTENSIONS, analyze_batch, expand_stru
 from pandamap.colorschemes import load_color_scheme
 from pandamap.diff_energy import draw_diff_energy
 from pandamap.difference_diagram import draw_difference_diagram
+from pandamap.fragment_merge import draw_fragment_merge
+from pandamap.pocket_morph import draw_pocket_morph
 from pandamap.trajectory import analyze_md_trajectory
 from pandamap.interactive_network import write_network_html
 from pandamap.cinema_view import write_cinema_html
@@ -196,7 +198,12 @@ def build_parser(version):
              "'metallo' (Nature 183 mm MetalloMap 1st/2nd-shell coordination wheel "
              "with Bond Valence Sum, tau4/tau5 geometry validation & chelate bite "
              "angle — or automatic CYP450/heme cross-section & Site-of-Metabolism "
-             "audit + .html), "
+             "audit + .html), 'covalent' (Nature 183 mm covalent warhead & "
+             "Bürgi–Dunitz attack geometry, oxyanion hole & scaffold ΔE audit + .html), "
+             "'ternary' (Nature 183 mm PROTAC / molecular glue split-hemisphere "
+             "interface & direct de novo PPI cooperativity map + .html), "
+             "'confidence' (Nature 183 mm AlphaFold 3 / Boltz-2 / Chai-1 pLDDT & "
+             "zoomed Pocket×Ligand PAE hallucination-risk autopsy + .html), "
              "'all' or 'none'. Default: modern, classic and 3d for one structure, "
              "modern in batch mode. Several can be given, e.g. --diagrams growth "
              "strain selectivity. The first is written to --output; the others get "
@@ -228,7 +235,8 @@ def build_parser(version):
     parser.add_argument('--no-interactive', action='store_true',
         help="Skip writing companion interactive .html pages for 'chord', "
              "'section', 'atlas', 'strata', 'xray', 'energy', 'spectrum', "
-             "'growth', 'strain', 'selectivity', 'esp', and 'metallo' diagrams")
+             "'growth', 'strain', 'selectivity', 'esp', 'metallo', 'covalent', "
+             "'ternary', 'confidence', '--morph', and '--merge' diagrams")
     parser.add_argument('--smiles', metavar='SMILES',
         help="SMILES of the ligand for the 'rdkit' diagram: bond orders are taken "
              "from it instead of being perceived from the 3D structure")
@@ -251,6 +259,17 @@ def build_parser(version):
     parser.add_argument('--diff-energy', action='store_true',
         help='When used with --compare FILE, also draw the Dual-Complex ΔΔE & '
              'Steric Volume-Delta Autopsy plate (<name>_vs_<other>_diff_energy.<ext>)')
+    parser.add_argument('--morph', action='store_true',
+        help='When used with --compare APO_FILE, draw the Apo-to-Holo Induced-Fit '
+             'Pocket Morph map (Kabsch Cα alignment, side-chain tip shifts & χ1 '
+             'rotamer flips; accepts ligand-free apo PDB/mmCIF files)')
+    parser.add_argument('--merge', action='store_true',
+        help='When used with --compare FRAG2_FILE, draw the FBDD Fragment Merging & '
+             'Linker-Vector Blueprint (3D-aligned overlay, merge junctions, steric-'
+             'clear synthetic bridges & merged Ligand Efficiency)')
+    parser.add_argument('--compare-ligand', metavar='NAME', default=None,
+        help='Optional 3-letter ligand residue name inside --compare FILE '
+             '(useful with --merge when two fragments have different residue names)')
     parser.add_argument('--no-campaign-plot', action='store_true',
         help='Skip drawing campaign_sar_landscape.png in batch / --all-poses mode')
     parser.add_argument('--show-nearby', action='store_true',
@@ -536,30 +555,70 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
 
     if args.compare:
         cmp_ext = os.path.splitext(args.compare)[1].lower()
-        if ligand_file is not None and cmp_ext in ('.sdf', '.mol', '.mol2'):
-            other = HybridProtLigMapper(structure_file, ligand_resname=ligand_resname,
-                                        ligand_file=args.compare, ligand_pose=1,
-                                        strict_halogens=args.strict_halogens,
-                                        strict_hbond_geometry=args.strict_hbond_geometry,
-                                        water_angle_check=args.water_angle_check)
-        else:
-            other = HybridProtLigMapper(args.compare, ligand_resname=ligand_resname,
-                                        ligand_chain=args.chain, ligand_resnum=args.resnum,
-                                        strict_halogens=args.strict_halogens,
-                                        strict_hbond_geometry=args.strict_hbond_geometry,
-                                        water_angle_check=args.water_angle_check)
-        other.detect_interactions()
         other_stem = os.path.splitext(os.path.basename(args.compare))[0]
         diff_ext = os.path.splitext(output_file)[1] or '.png'
-        mapper.diagram_files['difference'] = draw_difference_diagram(
-            mapper, other, output_file=f"{base}_vs_{other_stem}_difference{diff_ext}",
-            labels=(stem, other_stem), dpi=args.dpi, title=args.title,
-            theme=load_color_scheme(args.color_scheme))
-        if args.diff_energy:
-            mapper.diagram_files['diff_energy'] = draw_diff_energy(
-                mapper, other, output_file=f"{base}_vs_{other_stem}_diff_energy{diff_ext}",
-                labels=(stem, other_stem), dpi=args.dpi, title=args.title,
-                theme=load_color_scheme(args.color_scheme))
+        cmp_theme = load_color_scheme(args.color_scheme)
+
+        # Apo-to-holo pocket morph accepts ligand-free apo files directly
+        if args.morph:
+            mapper.diagram_files['morph'] = draw_pocket_morph(
+                mapper, args.compare,
+                output_file=f"{base}_vs_{other_stem}_morph{diff_ext}",
+                labels=(other_stem.upper(), stem.upper()),
+                dpi=args.dpi, title=args.title, theme=cmp_theme,
+                interactive=not args.no_interactive,
+            )
+
+        # Load second holo complex for difference / diff_energy / fragment merge
+        need_other_mapper = (not args.morph) or args.diff_energy or args.merge
+        other = None
+        if need_other_mapper:
+            cmp_lig = args.compare_ligand if args.compare_ligand is not None else (
+                None if args.merge else ligand_resname
+            )
+            try:
+                if ligand_file is not None and cmp_ext in ('.sdf', '.mol', '.mol2'):
+                    other = HybridProtLigMapper(
+                        structure_file, ligand_resname=cmp_lig,
+                        ligand_file=args.compare, ligand_pose=1,
+                        strict_halogens=args.strict_halogens,
+                        strict_hbond_geometry=args.strict_hbond_geometry,
+                        water_angle_check=args.water_angle_check,
+                    )
+                else:
+                    other = HybridProtLigMapper(
+                        args.compare, ligand_resname=cmp_lig,
+                        ligand_chain=None if args.merge else args.chain,
+                        ligand_resnum=None if args.merge else args.resnum,
+                        strict_halogens=args.strict_halogens,
+                        strict_hbond_geometry=args.strict_hbond_geometry,
+                        water_angle_check=args.water_angle_check,
+                    )
+                other.detect_interactions()
+            except ValueError:
+                if args.morph and not args.diff_energy and not args.merge:
+                    other = None
+                else:
+                    raise
+
+        if other is not None:
+            if not (args.morph or args.merge) or args.diff_energy:
+                mapper.diagram_files['difference'] = draw_difference_diagram(
+                    mapper, other, output_file=f"{base}_vs_{other_stem}_difference{diff_ext}",
+                    labels=(stem, other_stem), dpi=args.dpi, title=args.title,
+                    theme=cmp_theme)
+            if args.diff_energy:
+                mapper.diagram_files['diff_energy'] = draw_diff_energy(
+                    mapper, other, output_file=f"{base}_vs_{other_stem}_diff_energy{diff_ext}",
+                    labels=(stem, other_stem), dpi=args.dpi, title=args.title,
+                    theme=cmp_theme)
+            if args.merge:
+                mapper.diagram_files['merge'] = draw_fragment_merge(
+                    mapper, other, output_file=f"{base}_vs_{other_stem}_merge{diff_ext}",
+                    labels=(stem.upper(), other_stem.upper()),
+                    dpi=args.dpi, title=args.title, theme=cmp_theme,
+                    interactive=not args.no_interactive,
+                )
 
     theme = load_color_scheme(args.color_scheme)
     for fmt in dict.fromkeys(args.export or ()):
@@ -572,7 +631,8 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
             say(f"  {style:<15}{path}")
             if style in ('chord', 'section', 'atlas', 'strata', 'xray',
                          'energy', 'spectrum', 'growth', 'strain', 'selectivity',
-                         'esp', 'metallo') and not path.lower().endswith('.html'):
+                         'esp', 'metallo', 'covalent', 'ternary', 'confidence',
+                         'morph', 'merge') and not path.lower().endswith('.html'):
                 html_companion = os.path.splitext(path)[0] + '.html'
                 if os.path.exists(html_companion):
                     say(f"  {style + ' (html)':<15}{html_companion}")
@@ -764,6 +824,12 @@ def main():
 
     if args.diff_energy and not args.compare:
         print("Error: --diff-energy requires --compare FILE.")
+        return 1
+    if args.morph and not args.compare:
+        print("Error: --morph requires --compare APO_FILE.")
+        return 1
+    if args.merge and not args.compare:
+        print("Error: --merge requires --compare FRAG2_FILE.")
         return 1
 
     if args.compare and not os.path.exists(args.compare):
