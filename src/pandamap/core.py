@@ -133,6 +133,12 @@ from .structure_io import (parse_pdbqt, MultiFormatParser, _looks_like_mmcif,   
                            LIGAND_FILE_EXTENSIONS,
                            METAL_ELEMENTS, HEME_RESNAMES, METAL_COFACTOR_RESNAMES)
 from .classic_ligand import SimpleLigandStructure                                # noqa: E402,F401
+from .validation import VDW_RADII                                                # noqa: E402
+
+
+def _atom_element(atom):
+    """Return an atom's stripped uppercase element symbol (empty string if missing)."""
+    return (atom.element or '').strip().upper()
 
 
 class HybridProtLigMapper:
@@ -407,7 +413,7 @@ class HybridProtLigMapper:
             return []
         origin = heavy_atom.get_coord()
         return [a for a in parent.get_atoms()
-                if a.element.strip().upper() == 'H'
+                if _atom_element(a) == 'H'
                 and np.linalg.norm(a.get_coord() - origin) < max_dist]
 
     def _best_hbond_angle(self, prot_atom, lig_atom):
@@ -474,7 +480,7 @@ class HybridProtLigMapper:
         for atom in candidate_atoms:
             if atom.get_id() == donor_atom.get_id():
                 continue
-            if (atom.element or '').strip().upper() == 'H':
+            if _atom_element(atom) == 'H':
                 continue
             d = np.linalg.norm(atom.get_coord() - donor_coord)
             if 0.9 < d < 1.8:
@@ -567,10 +573,11 @@ class HybridProtLigMapper:
         
         # Helper functions
         def is_halogen_acceptor(atom):
-            return atom.element in ['O', 'N', 'S'] or (atom.element == 'C' and atom.name in ['CE1', 'CD2'])
+            el = _atom_element(atom)
+            return el in ('O', 'N', 'S') or (el == 'C' and atom.name in ('CE1', 'CD2'))
         
         def is_metal_coordinator(atom):
-            return atom.element in ['O', 'N', 'S'] or atom.name in ['SD', 'OD1', 'OD2', 'OE1', 'OE2', 'NE2', 'ND1']
+            return _atom_element(atom) in ('O', 'N', 'S') or atom.name in ('SD', 'OD1', 'OD2', 'OE1', 'OE2', 'NE2', 'ND1')
         
         # Initialize temporary storage for all interactions
         all_interactions = {key: [] for key in self.interactions.keys()}
@@ -587,12 +594,13 @@ class HybridProtLigMapper:
             # Ligand aromaticity: planar aromatic ring carbon membership (excludes
             # non-planar sp3 rings such as cyclohexane/piperidine while keeping
             # alkyl-pi/hydrophobic carbon-pair deduplication consistent)
-            lig_el = (lig_atom.element or '').strip().upper()
+            lig_el = _atom_element(lig_atom)
             is_lig_aromatic = (lig_el == 'C' and
                                lig_atom.get_id() in self.ligand_aromatic_atoms)
             
             for prot_atom in nearby_atoms:
                 prot_res = prot_atom.get_parent()
+                prot_el = _atom_element(prot_atom)
                 distance = lig_atom - prot_atom
                 
                 # Skip if distance is too small (likely a clash or error)
@@ -609,7 +617,7 @@ class HybridProtLigMapper:
                 # HBOND_DON_ANGLE_MIN (100°, PLIP's default).  Otherwise the
                 # angle is approximated from the donor's heavy-atom geometry.
                 if distance <= h_bond_cutoff and distance >= 2.5:
-                    if lig_atom.element in ['N', 'O'] and prot_atom.element in ['N', 'O']:
+                    if lig_el in ('N', 'O') and prot_el in ('N', 'O'):
                         res_id = (prot_res.resname, prot_res.id[1])
 
                         hb_angle, angle_source = self._best_hbond_angle(
@@ -640,10 +648,10 @@ class HybridProtLigMapper:
 
                         # Determine directionality
                         interaction_key = (res_id, 'hydrogen_bonds')
-                        is_donor_prot = prot_res.resname in h_bond_donors and prot_atom.element == 'N'
-                        is_acceptor_prot = prot_res.resname in h_bond_acceptors and prot_atom.element in ['O', 'N']
-                        is_donor_lig = lig_atom.element == 'N'
-                        is_acceptor_lig = lig_atom.element in ['O', 'N']
+                        is_donor_prot = prot_res.resname in h_bond_donors and prot_el == 'N'
+                        is_acceptor_prot = prot_res.resname in h_bond_acceptors and prot_el in ('O', 'N')
+                        is_donor_lig = lig_el == 'N'
+                        is_acceptor_lig = lig_el in ('O', 'N')
 
                         if (is_donor_prot and is_acceptor_lig) and (is_donor_lig and is_acceptor_prot):
                             self.interaction_direction[interaction_key] = 'bidirectional'
@@ -657,8 +665,8 @@ class HybridProtLigMapper:
                 # 2. Pi-stacking - only between aromatic residues and aromatic ligand parts
                 
                 if distance <= pi_stack_cutoff:
-                    is_prot_pos_charged = prot_res.resname in pos_charged and prot_atom.element in ['N']
-                    is_lig_aromatic_ring = is_lig_aromatic and lig_atom.element == 'C'
+                    is_prot_pos_charged = prot_res.resname in pos_charged and prot_el == 'N'
+                    is_lig_aromatic_ring = is_lig_aromatic and lig_el == 'C'
                     
                     if is_prot_pos_charged and is_lig_aromatic_ring:
                         interaction_info = {
@@ -680,7 +688,7 @@ class HybridProtLigMapper:
                 # 2. Alkyl-Pi interactions - between alkyl groups and aromatic systems
                 if distance <= pi_stack_cutoff:
                     # Check for alkyl groups in protein interacting with aromatic ligand
-                    is_prot_alkyl = prot_res.resname in alkyl_residues and prot_atom.element == 'C'
+                    is_prot_alkyl = prot_res.resname in alkyl_residues and prot_el == 'C'
                     
                     if is_prot_alkyl and is_lig_aromatic:
                         interaction_info = {
@@ -692,8 +700,8 @@ class HybridProtLigMapper:
                         all_interactions['alkyl_pi'].append(interaction_info)
             
                     # Check for aromatic groups in protein interacting with alkyl in ligand
-                    is_prot_aromatic = is_prot_ring_atom and prot_atom.element == 'C'
-                    is_lig_alkyl = lig_atom.element == 'C' and not is_lig_aromatic
+                    is_prot_aromatic = is_prot_ring_atom and prot_el == 'C'
+                    is_lig_alkyl = lig_el == 'C' and not is_lig_aromatic
 
                     # NB: this test was previously dedented out of the enclosing
                     # distance check, so it read is_prot_aromatic/is_lig_alkyl
@@ -720,8 +728,8 @@ class HybridProtLigMapper:
                 # produce genuine electrostatic repulsion (independent of ionic_cutoff).
                 if distance <= 4.0:
                     # Define charges for protein residue explicitly
-                    is_prot_pos_charged = prot_res.resname in pos_charged and prot_atom.element in ['N']
-                    is_prot_neg_charged = prot_res.resname in neg_charged and prot_atom.element in ['O']
+                    is_prot_pos_charged = prot_res.resname in pos_charged and prot_el == 'N'
+                    is_prot_neg_charged = prot_res.resname in neg_charged and prot_el == 'O'
                     
                     if (is_prot_pos_charged and is_lig_pos_charged) or (is_prot_neg_charged and is_lig_neg_charged):
                         interaction_info = {
@@ -734,7 +742,7 @@ class HybridProtLigMapper:
                 
                 if distance <= pi_stack_cutoff:
                     if is_prot_ring_atom and is_lig_aromatic and \
-                    lig_atom.element == 'C' and prot_atom.element == 'C':
+                    lig_el == 'C' and prot_el == 'C':
                         interaction_info = {
                             'ligand_atom': lig_atom,
                             'protein_atom': prot_atom,
@@ -745,7 +753,7 @@ class HybridProtLigMapper:
 
                 # 3. Carbon-Pi - between carbon atoms and aromatic ring atoms
                 if distance <= pi_stack_cutoff:
-                    if is_prot_ring_atom and lig_atom.element == 'C':
+                    if is_prot_ring_atom and lig_el == 'C':
                         interaction_info = {
                             'ligand_atom': lig_atom,
                             'protein_atom': prot_atom,
@@ -779,7 +787,7 @@ class HybridProtLigMapper:
                 # 6. Hydrophobic interactions - carbon atoms in hydrophobic residues
                 if distance <= hydrophobic_cutoff:
                     if prot_res.resname in hydrophobic_residues and \
-                    lig_atom.element == 'C' and prot_atom.element == 'C':
+                    lig_el == 'C' and prot_el == 'C':
                         interaction_info = {
                             'ligand_atom': lig_atom,
                             'protein_atom': prot_atom,
@@ -790,8 +798,8 @@ class HybridProtLigMapper:
                 
                 # 7. Ionic/salt bridge interactions - charged residues and groups
                 if distance <= ionic_cutoff:
-                    is_prot_pos = prot_res.resname in pos_charged and prot_atom.element == 'N'
-                    is_prot_neg = prot_res.resname in neg_charged and prot_atom.element == 'O'
+                    is_prot_pos = prot_res.resname in pos_charged and prot_el == 'N'
+                    is_prot_neg = prot_res.resname in neg_charged and prot_el == 'O'
                     
                     if (is_prot_pos and is_lig_neg_charged) or (is_prot_neg and is_lig_pos_charged):
                         interaction_info = {
@@ -989,7 +997,7 @@ class HybridProtLigMapper:
         def _protein_partners(water, previous):
             """Protein N/O hydrogen-bonded to `water` at an allowed angle."""
             for prot_atom in ns.search(water.get_coord(), WATER_BRIDGE_MAX):
-                if prot_atom.element in ('N', 'O') and _hbond_range(prot_atom, water):
+                if _atom_element(prot_atom) in ('N', 'O') and _hbond_range(prot_atom, water):
                     ok, omega = _angle_ok(previous, water, prot_atom)
                     if ok:
                         yield prot_atom, omega
@@ -1017,7 +1025,7 @@ class HybridProtLigMapper:
         water_ns = NeighborSearch(self.water_atoms) if self.water_atoms else None
         for water in self.water_atoms:
             lig_side = [(a, water - a) for a in self.ligand_atoms
-                        if a.element in ('N', 'O') and _hbond_range(a, water)]
+                        if _atom_element(a) in ('N', 'O') and _hbond_range(a, water)]
             for lig_atom, d_lig in lig_side:
                 # one water: ligand ... W ... protein
                 for prot_atom, omega in _protein_partners(water, lig_atom):
@@ -1394,7 +1402,7 @@ class HybridProtLigMapper:
         """Heavy-atom covalent neighbours of a ligand atom."""
         out = []
         for other in self.ligand_atoms:
-            if other is atom or other.element.strip().upper() == 'H':
+            if other is atom or _atom_element(other) == 'H':
                 continue
             if np.linalg.norm(other.get_coord() - atom.get_coord()) < cutoff:
                 out.append(other)
@@ -1410,20 +1418,20 @@ class HybridProtLigMapper:
         Here an oxygen counts as anionic if it is terminal on a carboxylate,
         phosphate/phosphonate, or sulfate/sulfonate group.
         """
-        if atom.element.strip().upper() != 'O':
+        if _atom_element(atom) != 'O':
             return False
         neighbours = self._ligand_neighbours(atom)
         if len(neighbours) != 1:
             return False                      # bridging or hydroxyl-like
         centre = neighbours[0]
-        centre_el = centre.element.strip().upper()
+        centre_el = _atom_element(centre)
         if centre_el not in ('C', 'P', 'S', 'N'):
             return False
         # Count terminal oxygens on the central atom: >=2 implies a
         # delocalised, formally charged group (COO-, PO3-, SO3-, NO2-).
         terminal_o = sum(
             1 for nb in self._ligand_neighbours(centre)
-            if nb.element.strip().upper() == 'O' and len(self._ligand_neighbours(nb)) == 1
+            if _atom_element(nb) == 'O' and len(self._ligand_neighbours(nb)) == 1
         )
         return terminal_o >= 2
 
@@ -1435,16 +1443,16 @@ class HybridProtLigMapper:
         neighbours) and guanidinium/amidinium nitrogens (terminal N on a
         carbon bearing two or more nitrogens).
         """
-        if atom.element.strip().upper() != 'N':
+        if _atom_element(atom) != 'N':
             return False
         neighbours = self._ligand_neighbours(atom)
         if len(neighbours) >= 3:
             return True                        # quaternary / protonated amine
         for nb in neighbours:
-            if nb.element.strip().upper() != 'C':
+            if _atom_element(nb) != 'C':
                 continue
             n_count = sum(1 for x in self._ligand_neighbours(nb)
-                          if x.element.strip().upper() == 'N')
+                          if _atom_element(x) == 'N')
             if n_count >= 2:
                 return True                    # guanidinium / amidinium
         return False
@@ -1484,28 +1492,25 @@ class HybridProtLigMapper:
             or (residue.resname, residue.id[1]) in self.interacting_residues
         ]
 
-        vdw_radii = {'H': 1.2, 'C': 1.7, 'N': 1.55, 'O': 1.52, 'S': 1.8}
-
         for chain_key, residue in target_entries:
             exposed_atoms = 0
             all_res_atoms = list(residue.get_atoms())
             residue_atoms = [
                 a for a in all_res_atoms
-                if (a.element or '').strip().upper() != 'H'
+                if _atom_element(a) != 'H'
             ] or all_res_atoms
             total_atoms = len(residue_atoms)
 
             for atom in residue_atoms:
                 atom_coord = atom.get_coord()
-                element = (atom.element or '').strip().upper()
-                atom_radius = vdw_radii.get(element, 1.7)
+                atom_radius = VDW_RADII.get(_atom_element(atom), 1.7)
                 cutoff = atom_radius + 1.8 + probe_radius
                 is_exposed = True
                 nearby_atom_count = 0
                 for other_atom in prot_ns.search(atom_coord, cutoff):
                     if other_atom.get_parent() == residue:
                         continue
-                    if (other_atom.element or '').strip().upper() == 'H':
+                    if _atom_element(other_atom) == 'H':
                         continue
                     nearby_atom_count += 1
                     if nearby_atom_count > 15:
@@ -1562,12 +1567,11 @@ class HybridProtLigMapper:
             points.append(np.array([x, y, z]))
         
         # Step 2: Calculate SASA for each residue (chain-aware)
-        vdw_radii = {'H': 1.2, 'C': 1.7, 'N': 1.55, 'O': 1.52, 'S': 1.8}
         def _atom_radius(a):
-            return vdw_radii.get((a.element or '').strip().upper(), 1.7)
+            return VDW_RADII.get(_atom_element(a), 1.7)
 
         prot_ns = NeighborSearch(self.protein_atoms) if self.protein_atoms else None
-        max_other_expanded = 1.8 + probe_radius
+        max_other_expanded = max(VDW_RADII.values()) + probe_radius
 
         target_entries = []
         for chain_key, residue in self._protein_residues_by_chain.items():
