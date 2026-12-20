@@ -476,6 +476,21 @@ def test_strict_hbond_geometry_accepts_linear_and_rejects_backwards(tmp_path):
     assert len(m_back.interactions["hydrogen_bonds"]) == 0
 
 
+def test_calculate_enhanced_solvent_accessibility_is_deprecated_and_delegates(tmp_path):
+    """calculate_enhanced_solvent_accessibility() emits DeprecationWarning and
+    delegates to calculate_realistic_solvent_accessibility()."""
+    mapper = HybridProtLigMapper(
+        _write(tmp_path, "enh_sasa.pdb", SALT_BRIDGE_COMPLEX), ligand_resname="LIG"
+    )
+    mapper.detect_interactions()
+    with pytest.warns(DeprecationWarning, match="calculate_realistic_solvent_accessibility"):
+        via_deprecated = mapper.calculate_enhanced_solvent_accessibility(exposure_threshold=0.25)
+    chains_via_deprecated = set(mapper._solvent_accessible_chains)
+    via_realistic = mapper.calculate_realistic_solvent_accessibility(exposure_threshold=0.25)
+    assert via_deprecated == via_realistic
+    assert chains_via_deprecated == mapper._solvent_accessible_chains
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
 

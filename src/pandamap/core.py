@@ -1220,112 +1220,19 @@ class HybridProtLigMapper:
 
     def calculate_enhanced_solvent_accessibility(self, probe_radius=1.4, exposure_threshold=0.15):
         """
-        Enhanced solvent accessibility calculation with better debugging and less stringent criteria.
-        
-        Parameters:
-        -----------
-        probe_radius : float
-            Radius of solvent probe in Angstroms (default: 1.4)
-        exposure_threshold : float
-            Threshold ratio for considering a residue solvent accessible (default: 0.15)
+        Deprecated alias for :meth:`calculate_realistic_solvent_accessibility`.
         """
-        self.solvent_accessible = set()
-        self._solvent_accessible_chains = set()
-
-        # Define which residues are typically surface-exposed
-        likely_exposed = {'ARG', 'LYS', 'ASP', 'GLU', 'ASN', 'GLN', 'HIS', 'SER', 'THR', 'TYR'}
-
-        # First get all protein atoms (including non-interacting ones)
-        all_protein_atoms = []
-        for residue in self.model.get_residues():
-            if residue.id[0] == ' ':  # Standard amino acid
-                for atom in residue:
-                    all_protein_atoms.append(atom)
-        
-        # Calculate protein center
-        protein_center = np.zeros(3)
-        for atom in all_protein_atoms:
-            protein_center += atom.get_coord()
-        protein_center /= len(all_protein_atoms) if all_protein_atoms else 1
-        
-        # For each interacting residue, estimate accessibility
-        for res_id in self.interacting_residues:
-            residue = self.protein_residues.get(res_id)
-            if residue is None:
-                continue
-            
-            # Calculate residue center
-            residue_center = np.zeros(3)
-            residue_atoms = list(residue.get_atoms())
-            for atom in residue_atoms:
-                residue_center += atom.get_coord()
-            residue_center /= len(residue_atoms) if residue_atoms else 1
-            
-            # Calculate vector from protein center to residue center
-            direction = residue_center - protein_center
-            direction_length = np.linalg.norm(direction)
-            if direction_length > 0:
-                direction = direction / direction_length
-            
-            # Count exposed atoms
-            exposed_atoms = 0
-            total_atoms = len(residue_atoms)
-            
-            for atom in residue_atoms:
-                atom_coord = atom.get_coord()
-                
-                # Check if atom is on the protein surface
-                is_exposed = True
-                nearby_atom_count = 0
-                
-                for other_atom in all_protein_atoms:
-                    if other_atom.get_parent() == residue:
-                        continue  # Skip atoms in same residue
-                    
-                    distance = np.linalg.norm(atom_coord - other_atom.get_coord())
-                    
-                    # Simple distance threshold for exposure
-                    if distance < 3.0:
-                        nearby_atom_count += 1
-                    
-                    # If more than 12 atoms are nearby, consider it buried
-                    if nearby_atom_count > 12:
-                        is_exposed = False
-                        break
-                
-                if is_exposed:
-                    exposed_atoms += 1
-            
-            # Calculate exposure ratio and make decision
-            exposure_ratio = exposed_atoms / total_atoms if total_atoms > 0 else 0
-            
-            # Three criteria for solvent accessibility:
-            # 1. Reasonable exposure ratio
-            # 2. Residue type typically found on protein surface
-            # 3. Residue closer to protein surface than center
-            
-            surface_bias = 1.2 if residue.resname in likely_exposed else 0.8
-            distance_from_center_ratio = direction_length / 10.0  # Normalize to ~0-1 scale
-            
-            # Combined score for exposure
-            exposure_score = exposure_ratio * surface_bias * min(1.5, distance_from_center_ratio)
-            
-            if exposure_score > exposure_threshold:
-                self.solvent_accessible.add(res_id)
-
-        min_expected = max(2, int(len(self.interacting_residues) * 0.15))
-        if len(self.solvent_accessible) < min_expected:
-            remaining = sorted(
-                [r for r in self.interacting_residues if r not in self.solvent_accessible],
-                key=lambda r: 2 if r[0] in likely_exposed else 1,
-                reverse=True
-            )
-            for res_id in remaining:
-                if len(self.solvent_accessible) >= min_expected:
-                    break
-                self.solvent_accessible.add(res_id)
-
-        return self.solvent_accessible
+        import warnings
+        warnings.warn(
+            "calculate_enhanced_solvent_accessibility() is deprecated; "
+            "use calculate_realistic_solvent_accessibility() instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.calculate_realistic_solvent_accessibility(
+            probe_radius=probe_radius,
+            exposure_threshold=exposure_threshold,
+        )
     
     def calculate_dssp_solvent_accessibility(self, dssp_executable='dssp'):
         """
