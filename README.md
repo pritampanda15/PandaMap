@@ -156,13 +156,14 @@ dark mode, or in your own colours (`--color-scheme`, see
 pip install pandamap
 ```
 
-Python 3.8 or newer. Two optional tools improve the output; PandaMap works
-without either:
+Python 3.8 or newer. Optional tools improve the output; PandaMap works
+without them:
 
 | Optional | What it adds | Install |
 |---|---|---|
 | RDKit | Chemically accurate 2D ligand layout (otherwise a projection of the 3D pose); needed for `--diagrams rdkit` | `conda install -c conda-forge rdkit` or `pip install rdkit` |
-| DSSP | More accurate solvent accessibility (otherwise a built-in estimate) | `brew install dssp` (macOS), `sudo apt-get install dssp` (Linux) |
+| DSSP | More accurate solvent accessibility (auto-detected first when `--sasa-method auto`) | `brew install dssp` (macOS), `sudo apt-get install dssp` (Linux) |
+| FreeSASA | Alternative external solvent accessibility (`--sasa-method freesasa` or fallback in `auto`) | `brew install freesasa` / `pip install freesasa` |
 
 ## Quick start
 
@@ -1067,6 +1068,9 @@ Detection:
                           structures without explicit hydrogens
   --water-distance-only   Accept water bridges on distances alone (no angle
                           test at the water)
+  --sasa-method METHOD    Solvent-accessibility backend: auto (DSSP -> FreeSASA
+                          -> built-in; default), dssp, freesasa, shrake-rupley,
+                          or realistic
 
 MD trajectory / docking ensemble (Rust engine):
   -x, --traj FILE         MD trajectory file (OpenMM/CHARMM/NAMD .dcd, OpenMM
@@ -1325,8 +1329,12 @@ contacts.
 3 Å of a ligand atom, that is, when it bridges ligand and protein. A
 structural metal elsewhere in the protein is ignored.
 
-**Solvent accessibility.** DSSP is used when installed; otherwise a built-in
-geometric estimate. The result is the same on every run of the same file.
+**Solvent accessibility.** By default (`--sasa-method auto`), PandaMap tries
+DSSP (`mkdssp`/`dssp`), then FreeSASA (`freesasa`) if installed, and otherwise
+falls back to its built-in geometric estimator. You can also select a backend
+explicitly (`dssp`, `freesasa`, `shrake-rupley` for pure-Python Shrake–Rupley
+SASA with MaxASA `RSA > 0.25`, or `realistic`). The result is the same on
+every run of the same file.
 
 **Ligand drawing.** Structure files do not store bond orders, so double bonds
 and aromatic rings in the diagrams are inferred from the 3D geometry (bond
@@ -1344,8 +1352,8 @@ The angular criterion is applied in two tiers:
   directions and must exceed **100°**, matching PLIP's `HBOND_DON_ANGLE_MIN`.
 - **No hydrogens** (most X-ray structures) — distance only, as before. A
   heavy-atom angular proxy is available via `--strict-hbond-geometry`, but it
-  is off by default: without hydrogens it cannot tell donor from acceptor and
-  rejects many genuine bonds.
+  is opt-in because without explicit hydrogens it is only an approximation of
+  the donor's H-direction.
 
 Each detected bond records `angle` and `angle_source` (`explicit_H` or
 `heavy_atom`) so you can tell which rule applied.
