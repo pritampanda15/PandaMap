@@ -491,6 +491,57 @@ def test_calculate_enhanced_solvent_accessibility_is_deprecated_and_delegates(tm
     assert chains_via_deprecated == mapper._solvent_accessible_chains
 
 
+def test_run_analysis_sasa_method_dispatch_and_cli(tmp_path, monkeypatch):
+    """run_analysis(sasa_method=...) and CLI --sasa-method select the requested backend
+    and 'auto' tries DSSP -> FreeSASA -> realistic."""
+    import shutil
+    import sys
+    from pandamap import cli
+
+    pdb_path = _write(tmp_path, "sasa_dispatch.pdb", SALT_BRIDGE_COMPLEX)
+    mapper = HybridProtLigMapper(pdb_path, ligand_resname="LIG")
+
+    # 1) Explicit 'shrake-rupley' calls calculate_sasa()
+    called = []
+    orig_sasa = mapper.calculate_sasa
+    monkeypatch.setattr(mapper, "calculate_sasa", lambda *a, **kw: (called.append("sasa"), orig_sasa(*a, **kw))[1])
+    mapper.run_analysis(diagrams=(), sasa_method="shrake-rupley")
+    assert called == ["sasa"]
+
+    # 2) 'auto' falls back from missing DSSP to FreeSASA when freesasa is on PATH
+    mapper2 = HybridProtLigMapper(pdb_path, ligand_resname="LIG")
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/freesasa" if name == "freesasa" else None)
+    ext_called = []
+
+    def _fake_ext(executable_path=None):
+        ext_called.append(executable_path)
+        mapper2.solvent_accessible = set(mapper2.interacting_residues)
+        return mapper2.solvent_accessible
+
+    monkeypatch.setattr(mapper2, "calculate_external_sasa", _fake_ext)
+    mapper2.run_analysis(diagrams=(), sasa_method="auto")
+    assert ext_called == ["/usr/bin/freesasa"]
+
+    # 3) CLI --sasa-method forwards to run_analysis()
+    seen_methods = []
+    orig_run = HybridProtLigMapper.run_analysis
+
+    def _spy_run(self, *args, **kwargs):
+        seen_methods.append(kwargs.get("sasa_method"))
+        return orig_run(self, *args, **kwargs)
+
+    monkeypatch.setattr(HybridProtLigMapper, "run_analysis", _spy_run)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["pandamap", pdb_path, "--ligand", "LIG", "--diagrams", "none",
+         "--sasa-method", "shrake-rupley", "--outdir", str(tmp_path)],
+    )
+    rc = cli.main()
+    assert rc == 0
+    assert seen_methods == ["shrake-rupley"]
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
 

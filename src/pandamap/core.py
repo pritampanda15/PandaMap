@@ -50,6 +50,7 @@ HBOND_DON_ANGLE_MIN = 100.0
 # The 2D/3D diagrams PandaMap can draw; run_analysis() writes all of them
 # unless told otherwise.
 DIAGRAM_STYLES = ('modern', 'classic', '3d')
+SASA_METHODS = ('auto', 'dssp', 'freesasa', 'shrake-rupley', 'realistic')
 EXTRA_STYLES = ('chord', 'hydration', 'contour', 'pharmacophore', 'rdkit', 'matrix',
                 'sequence', 'flow', 'geometry', 'section', 'atlas', 'mollweide',
                 'strata', 'peel', 'xray',
@@ -2854,7 +2855,7 @@ class HybridProtLigMapper:
                      smiles=None, validate=False, section_color='mineral_chemistry',
                      pocket_hydrophobic=True, interactive=True, gist_data=None,
                      selectivity_data=None, uniprot_id=None, fetch_uniprot=False,
-                     atlas_projection='ortho', traj_coords=None):
+                     atlas_projection='ortho', traj_coords=None, sasa_method='auto'):
         """
         Run the complete analysis pipeline.
         
@@ -2890,35 +2891,52 @@ class HybridProtLigMapper:
         
         # Calculate solvent accessibility
         logger.info("Calculating solvent accessibility...")
+        method = (sasa_method or 'auto').strip().lower()
+        if method == 'sasa':
+            method = 'shrake-rupley'
+        if method not in SASA_METHODS:
+            raise ValueError(f"Unknown sasa_method {sasa_method!r}. Use one of: {', '.join(SASA_METHODS)}.")
+
         try:
             import shutil as _shutil
             dssp_exe = _shutil.which('mkdssp') or _shutil.which('dssp')
-            if use_dssp and dssp_exe is None:
-                # DSSP is optional; the built-in estimate needs no extra tools
+            freesasa_exe = _shutil.which('freesasa')
+
+            if method == 'dssp':
+                logger.info("Calculating SASA with DSSP...")
+                self.calculate_dssp_solvent_accessibility(dssp_executable=dssp_exe or 'dssp')
+            elif method == 'freesasa':
+                logger.info("Calculating SASA with FreeSASA...")
+                self.calculate_external_sasa(executable_path=freesasa_exe or 'freesasa')
+            elif method == 'shrake-rupley':
+                logger.info("Calculating SASA with built-in Shrake-Rupley...")
+                self.calculate_sasa()
+            elif method == 'realistic':
                 self.calculate_realistic_solvent_accessibility()
-            elif use_dssp:
-                # Try DSSP first
-                logger.info("Trying DSSP method first...")
-                self.calculate_dssp_solvent_accessibility(dssp_executable=dssp_exe)
-                
-                # Check if DSSP found too many solvent accessible residues
-                if len(self.solvent_accessible) > len(self.interacting_residues) * 0.5:
-                    logger.info("DSSP found too many solvent accessible residues, using realistic method")
+            else:  # 'auto': DSSP -> FreeSASA -> built-in realistic fallback
+                used_external = False
+                if use_dssp and dssp_exe is not None:
+                    logger.info("Trying DSSP method first...")
+                    self.calculate_dssp_solvent_accessibility(dssp_executable=dssp_exe)
+                    if (len(self.solvent_accessible) <= len(self.interacting_residues) * 0.5
+                            and (len(self.solvent_accessible) >= 2 or len(self.interacting_residues) <= 1)):
+                        used_external = True
+                    else:
+                        logger.info("DSSP result out of expected range, trying next SASA method")
+                if not used_external and freesasa_exe is not None:
+                    logger.info("Trying FreeSASA...")
+                    self.calculate_external_sasa(executable_path=freesasa_exe)
+                    if self.solvent_accessible or len(self.interacting_residues) == 0:
+                        used_external = True
+                if not used_external:
                     self.calculate_realistic_solvent_accessibility()
-                # Check if DSSP found too few or no solvent accessible residues
-                elif len(self.solvent_accessible) < 2:
-                    logger.info("DSSP didn't find enough solvent accessible residues, using realistic method")
-                    self.calculate_realistic_solvent_accessibility()
-            else:
-                # Use our realistic method
-                self.calculate_realistic_solvent_accessibility()
         except Exception as e:
             logger.warning(f"Error calculating solvent accessibility: {str(e)}")
             logger.info("Falling back to realistic method")
             self.calculate_realistic_solvent_accessibility(exposure_threshold=0.2)
         
         # Make sure we don't have all residues marked as solvent accessible
-        if len(self.solvent_accessible) == len(self.interacting_residues):
+        if len(self.interacting_residues) > 1 and len(self.solvent_accessible) == len(self.interacting_residues):
             logger.warning("WARNING: All residues marked as solvent accessible - this is likely incorrect")
             logger.info("Applying stricter filtering")
             

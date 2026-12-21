@@ -295,6 +295,12 @@ def build_parser(version):
         help='Also apply the heavy-atom angular proxy when the structure has '
              'no explicit hydrogens (the exact D-H...A test always applies '
              'when hydrogens are present)')
+    parser.add_argument('--sasa-method', default='auto',
+        choices=['auto', 'dssp', 'freesasa', 'shrake-rupley', 'realistic'],
+        help="Solvent-accessibility backend: 'auto' tries DSSP (mkdssp/dssp), "
+             "then FreeSASA (freesasa), then the built-in geometric estimator "
+             "(default: auto); 'shrake-rupley' uses PandaMap's pure-Python "
+             "Shrake-Rupley SASA with MaxASA RSA > 0.25")
     parser.add_argument('--strict-halogens', action='store_true',
         dest='strict_halogens',
         help='Restrict halogen bonds to Cl/Br/I (Auffinger 2004); '
@@ -532,6 +538,7 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
         uniprot_id=args.uniprot,
         fetch_uniprot=bool(args.uniprot),
         atlas_projection=args.atlas_projection,
+        sasa_method=args.sasa_method,
     )
 
     if args.compare:
