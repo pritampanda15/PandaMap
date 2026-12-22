@@ -119,7 +119,7 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "analyze_pocket_morph", "draw_pocket_morph",
            "analyze_fragment_merge", "draw_fragment_merge",
            "NATURE_FONT_RC", "apply_nature_typography"]
-__version__ = "4.15.0"  # fallback when the package metadata is unavailable
+__version__ = "4.15.1"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:
