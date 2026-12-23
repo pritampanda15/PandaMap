@@ -28,11 +28,11 @@ jobs:
             platform_tag: manylinux_2_17_aarch64
             install_musl: true
             smoke_test: true
-          - os: macos-latest
-            rust_target: aarch64-apple-darwin
-            platform_tag: macosx_11_0_arm64
-            extra_rust_target: x86_64-apple-darwin
-            extra_platform_tag: macosx_10_12_x86_64
+          - os: macos-15-intel
+            rust_target: x86_64-apple-darwin
+            platform_tag: macosx_10_12_x86_64
+            extra_rust_target: aarch64-apple-darwin
+            extra_platform_tag: macosx_11_0_arm64
             install_musl: false
             smoke_test: true
           - os: windows-latest
@@ -65,7 +65,7 @@ jobs:
           --platform-tag ${{ matrix.platform_tag }}
           --outdir dist
 
-      - name: Cross-compile companion macOS x86_64 wheel on same runner
+      - name: Cross-compile companion macOS wheel on same runner
         if: matrix.extra_rust_target != ''
         run: |
           rustup target add ${{ matrix.extra_rust_target }}
