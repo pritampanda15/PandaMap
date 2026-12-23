@@ -40,6 +40,7 @@ from .diagram import _element
 from .energy_attribution import NATURE_RC
 from .figure_parts import colours, default_title, ligand_drawing, residue_label
 from .ligand2d import find_bonds
+from .ligand_charges import atom_display_label
 from .validation import radius_of
 
 logger = logging.getLogger("pandamap")
@@ -697,13 +698,19 @@ def draw_growth_map(
 
         for i, a in enumerate(heavy):
             el = _element(a)
-            if el != 'C':
+            lbl, is_chg = atom_display_label(a, fmt='mpl')
+            if el != 'C' or is_chg:
                 ecol = {'O': '#E64B35', 'N': col_navy, 'S': '#B45309',
                         'P': '#C2410C', 'F': '#00A087', 'CL': '#00A087',
                         'BR': '#A0522D'}.get(el, ink)
-                ax_a.scatter([pts[i, 0]], [pts[i, 1]], s=62, fc=paper, ec='none', zorder=5.5)
-                ax_a.text(pts[i, 0], pts[i, 1], el.capitalize(), ha='center', va='center',
-                          fontsize=6.2, fontweight='bold', color=ecol, zorder=6)
+                if is_chg:
+                    ax_a.text(pts[i, 0], pts[i, 1], lbl, ha='center', va='center',
+                              fontsize=5.5, fontweight='bold', color=ecol, zorder=6,
+                              bbox=dict(boxstyle='round,pad=0.12', fc=paper, ec='none'))
+                else:
+                    ax_a.scatter([pts[i, 0]], [pts[i, 1]], s=62, fc=paper, ec='none', zorder=5.5)
+                    ax_a.text(pts[i, 0], pts[i, 1], lbl, ha='center', va='center',
+                              fontsize=6.2, fontweight='bold', color=ecol, zorder=6)
 
         ext_all = np.vstack(all_extents)
         x0, y0 = ext_all.min(axis=0) - unit * 0.55

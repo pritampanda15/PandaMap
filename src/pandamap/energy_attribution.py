@@ -45,6 +45,7 @@ from matplotlib.patches import Circle, Patch, Rectangle
 from .diagram import _element
 from .figure_parts import NATURE_FONT_RC, colours, default_title, ligand_drawing, residue_label
 from .ligand2d import find_bonds
+from .ligand_charges import atom_display_label
 
 logger = logging.getLogger("pandamap")
 
@@ -618,12 +619,18 @@ def _draw_2d_energy_field(ax, mapper, attr, c, dark=False):
 
     for i, a in enumerate(drawing['heavy']):
         el = _element(a)
-        if el != 'C':
+        lbl, is_chg = atom_display_label(a, fmt='mpl')
+        if el != 'C' or is_chg:
             col = {'O': '#E64B35', 'N': '#3C5488' if not dark else '#4DBBD5',
                    'S': '#B45309', 'P': '#C2410C'}.get(el, ink)
-            ax.scatter([xy[i, 0]], [xy[i, 1]], s=52, fc=paper, ec='none', alpha=0.92, zorder=6)
-            ax.text(xy[i, 0], xy[i, 1], el.capitalize(), ha='center', va='center',
-                    fontsize=6.2, fontweight='bold', color=col, zorder=7)
+            if is_chg:
+                ax.text(xy[i, 0], xy[i, 1], lbl, ha='center', va='center',
+                        fontsize=5.6, fontweight='bold', color=col, zorder=7,
+                        bbox=dict(boxstyle='round,pad=0.12', fc=paper, ec='none', alpha=0.92))
+            else:
+                ax.scatter([xy[i, 0]], [xy[i, 1]], s=52, fc=paper, ec='none', alpha=0.92, zorder=6)
+                ax.text(xy[i, 0], xy[i, 1], lbl, ha='center', va='center',
+                        fontsize=6.2, fontweight='bold', color=col, zorder=7)
 
     ranked = sorted(range(len(lig_atoms)), key=lambda idx: -abs(energies[idx]))
     picks = []

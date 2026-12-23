@@ -1029,7 +1029,17 @@ Diagrams:
   --no-interactive        Skip companion interactive .html pages for chord,
                           section, atlas, strata, xray, energy, spectrum,
                           growth, strain, selectivity, and esp
-  --smiles SMILES         Ligand SMILES bond-order template for --diagrams rdkit
+  --smiles SMILES         Ligand SMILES template: transfers formal charges
+                          (e.g. [NH2+], [O-]) across all diagrams when RDKit
+                          is installed, and supplies bond orders for --diagrams rdkit
+  --protonate             Perceive physiological pH protonation states on
+                          heavy-atom-only ligands (e.g. basic aliphatic amines
+                          -> NH2+, amidines/guanidines, carboxylates -> O-)
+  --ph PH                 Target pH for ligand protonation perception (implies
+                          --protonate; default: 7.4)
+  --charge ATOM:CHG [...] Explicit formal charge override(s) for ligand atoms
+                          (e.g. --charge N1:+1 O2:-1 or --charge N:+1; :0 forces
+                          neutral)
   -e, --export FORMAT [...]
                           network (offline draggable HTML), cinema (Three.js
                           PBR Cinema Viewer HTML), tikz (LaTeX), chimerax
@@ -1364,6 +1374,19 @@ falls back to its built-in geometric estimator. You can also select a backend
 explicitly (`dssp`, `freesasa`, `shrake-rupley` for pure-Python Shrake–Rupley
 SASA with MaxASA `RSA > 0.25`, or `realistic`). The result is the same on
 every run of the same file.
+
+**Ligand formal charges & protonation states.** PandaMap preserves explicit
+formal charges stored in PDB (columns 79–80), mmCIF (`pdbx_formal_charge`),
+SDF/MOL (V2000 atom-block charges & `M  CHG`, V3000 `CHG=`), and MOL2 (Sybyl
+`N.4` / `O.co2`), and automatically infers protonation from explicit hydrogens
+(e.g. 4-coordinate `NH3+`, `NH2+`, `NH+` in PDB/mmCIF/PDBQT/SDF/MOL2) and
+permanent quaternary ammonium (`N+`). For heavy-atom-only structures lacking
+hydrogens or formal charges, pass `--protonate` (default pH 7.4, or `--ph PH`),
+`--charge ATOM:+1` (e.g. `--charge N1:+1` or `--charge N:+1`), or `--smiles`
+(e.g. protonated Maprotiline `C[NH2+]CCCC12c3ccccc3C(CC1)c1ccccc21`). Charged
+groups render cleanly as `NH₂⁺`, `NH₃⁺`, `NH⁺`, `N⁺`, and `O⁻` across all 2D,
+3D, pharmacophore, contour, RDKit, growth, and energy diagrams and feed directly
+into ionic / salt-bridge and cation–π detection.
 
 **Ligand drawing.** Structure files do not store bond orders, so double bonds
 and aromatic rings in the diagrams are inferred from the 3D geometry (bond

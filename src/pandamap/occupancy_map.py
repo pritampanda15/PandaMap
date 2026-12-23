@@ -38,6 +38,7 @@ from .diagram import (
     _spread_angles,
 )
 from .ligand2d import element_of, layout_ligand, smallest_ring
+from .ligand_charges import atom_display_label
 from .structure_io import MultiFormatParser
 
 logger = logging.getLogger("pandamap")
@@ -306,11 +307,13 @@ def draw_occupancy_map(
                             lw=1.5 * font, zorder=3))
     for i, atom in enumerate(heavy):
         el = element_of(atom)
-        if el != 'C' or not neighbours[i]:
-            ax.text(pts[i][0], pts[i][1], el.capitalize(), ha='center', va='center',
-                    fontsize=fs(13), fontweight='bold', zorder=5,
+        lbl, is_chg = atom_display_label(atom, fmt='mpl')
+        if el != 'C' or is_chg or not neighbours[i]:
+            ax.text(pts[i][0], pts[i][1], lbl, ha='center', va='center',
+                    fontsize=fs(11.0 if is_chg else 13), fontweight='bold', zorder=5,
                     color=atom_colours.get(el, ink),
-                    bbox=dict(boxstyle='circle,pad=0.12', fc=paper, ec='none'))
+                    bbox=dict(boxstyle='round,pad=0.14' if is_chg else 'circle,pad=0.12',
+                              fc=paper, ec='none'))
 
     for symbol, xy in partners.values():
         ax.text(xy[0], xy[1], symbol, ha='center', va='center', fontsize=fs(11),

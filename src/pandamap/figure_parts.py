@@ -18,6 +18,7 @@ from .diagram import (ATOM_COLOURS, INTERACTION_STYLE, _BOX_H, _BOX_W, _OTHER_RE
                       _PRIORITY, _R_LIGAND, _RESIDUE_CLASS, _RING_TYPES, _element,
                       _smallest_ring, _spread_angles)
 from .ligand2d import layout_ligand
+from .ligand_charges import atom_display_label
 
 # Nature Portfolio publication typography applied globally across all PandaMap figures:
 # Arial / Helvetica (complete Unicode Greek/arrow/Angstrom coverage, editable PDF/SVG text).
@@ -120,11 +121,13 @@ def draw_ligand(ax, drawing, c, font=1.0):
         ax.add_patch(Circle(centre, r * 0.58, fill=False, ec=ink, lw=1.5 * font, zorder=3))
     for i, atom in enumerate(drawing['heavy']):
         element = _element(atom)
-        if element != 'C' or not layout['neighbours'][i]:
-            ax.text(*pts[i], element.capitalize(), ha='center', va='center',
-                    fontsize=13 * font, fontweight='bold', zorder=5,
+        lbl, is_chg = atom_display_label(atom, fmt='mpl')
+        if element != 'C' or is_chg or not layout['neighbours'][i]:
+            ax.text(*pts[i], lbl, ha='center', va='center',
+                    fontsize=(11.0 if is_chg else 13) * font, fontweight='bold', zorder=5,
                     color=c['atoms'].get(element, ink),
-                    bbox=dict(boxstyle='circle,pad=0.12', fc=c['paper'], ec='none'))
+                    bbox=dict(boxstyle='round,pad=0.14' if is_chg else 'circle,pad=0.12',
+                              fc=c['paper'], ec='none'))
 
 
 def contact_list(mapper, drawing):

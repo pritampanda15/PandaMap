@@ -238,8 +238,20 @@ def build_parser(version):
              "'growth', 'strain', 'selectivity', 'esp', 'metallo', 'covalent', "
              "'ternary', 'confidence', '--morph', and '--merge' diagrams")
     parser.add_argument('--smiles', metavar='SMILES',
-        help="SMILES of the ligand for the 'rdkit' diagram: bond orders are taken "
-             "from it instead of being perceived from the 3D structure")
+        help="SMILES of the ligand: transfers formal charges (e.g. [NH2+], [O-]) "
+             "across all diagrams when RDKit is installed, and provides exact bond "
+             "orders for the 'rdkit' diagram")
+    parser.add_argument('--protonate', action='store_true',
+        help="Perceive physiological pH protonation states on heavy-atom-only "
+             "ligands lacking explicit hydrogens or formal charges (e.g. basic "
+             "aliphatic amines such as Maprotiline -> NH2+, amidines/guanidines, "
+             "carboxylates -> O-)")
+    parser.add_argument('--ph', type=float, default=None, metavar='PH',
+        help="Target pH for ligand protonation perception (implies --protonate; "
+             "default when --protonate is used: 7.4)")
+    parser.add_argument('--charge', nargs='+', default=None, metavar='ATOM:CHG',
+        help="Explicit formal charge override(s) for ligand atoms, e.g. "
+             "--charge N1:+1 O2:-1 or --charge N:+1 (use :0 to force neutral)")
     parser.add_argument('--export', '-e', nargs='+', choices=list(EXPORTS), metavar='FORMAT',
         help="Also write the contacts in other formats: 'network' (interactive network "
              "page, offline HTML: drag residues, hover, filter, download SVG/PNG), "
@@ -477,7 +489,11 @@ def _run_batch(args, files, say, protein_file=None, ligand_resname=None):
         campaign_plot=not args.no_campaign_plot,
         strict_halogens=args.strict_halogens,
         strict_hbond_geometry=args.strict_hbond_geometry,
-        water_angle_check=args.water_angle_check)
+        water_angle_check=args.water_angle_check,
+        protonate=bool(args.protonate or args.ph is not None),
+        ph=7.4 if args.ph is None else args.ph,
+        charge_overrides=args.charge,
+        smiles=args.smiles)
     failed = [r for r in result['results'] if r['status'] != 'ok']
     say(f"Batch summary saved to: {result['summary_csv']}")
     say(f"All contacts saved to: {result['interactions_csv']}")
@@ -527,6 +543,8 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
     out_stem = os.path.splitext(output_file)[0]
 
     confidence = args.confidence if args.confidence else (True if args.plddt else None)
+    use_protonate = bool(args.protonate or args.ph is not None)
+    target_ph = 7.4 if args.ph is None else args.ph
     mapper = HybridProtLigMapper(structure_file, ligand_resname=ligand_resname,
                                  ligand_chain=args.chain,
                                  ligand_resnum=args.resnum,
@@ -534,7 +552,11 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
                                  ligand_pose=args.pose,
                                  strict_halogens=args.strict_halogens,
                                  strict_hbond_geometry=args.strict_hbond_geometry,
-                                 water_angle_check=args.water_angle_check)
+                                 water_angle_check=args.water_angle_check,
+                                 protonate=use_protonate,
+                                 ph=target_ph,
+                                 charge_overrides=args.charge,
+                                 smiles=args.smiles)
     mapper.run_analysis(
         output_file=output_file,
         generate_report=args.report or args.validate,
@@ -591,6 +613,8 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
                         strict_halogens=args.strict_halogens,
                         strict_hbond_geometry=args.strict_hbond_geometry,
                         water_angle_check=args.water_angle_check,
+                        protonate=use_protonate,
+                        ph=target_ph,
                     )
                 else:
                     other = HybridProtLigMapper(
@@ -600,6 +624,8 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
                         strict_halogens=args.strict_halogens,
                         strict_hbond_geometry=args.strict_hbond_geometry,
                         water_angle_check=args.water_angle_check,
+                        protonate=use_protonate,
+                        ph=target_ph,
                     )
                 other.detect_interactions()
             except ValueError:

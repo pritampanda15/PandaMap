@@ -138,6 +138,7 @@ from .structure_io import (parse_pdbqt, MultiFormatParser, _looks_like_mmcif,   
                            LIGAND_FILE_EXTENSIONS,
                            METAL_ELEMENTS, HEME_RESNAMES, METAL_COFACTOR_RESNAMES)
 from .classic_ligand import SimpleLigandStructure                                # noqa: E402,F401
+from .ligand_charges import perceive_ligand_protonation                            # noqa: E402
 from .validation import VDW_RADII                                                # noqa: E402
 
 
@@ -154,7 +155,8 @@ class HybridProtLigMapper:
     
     def __init__(self, structure_file, ligand_resname=None, strict_halogens=False,
                  strict_hbond_geometry=False, ligand_chain=None, ligand_resnum=None,
-                 water_angle_check=True, ligand_file=None, ligand_pose=1):
+                 water_angle_check=True, ligand_file=None, ligand_pose=1,
+                 protonate=False, ph=7.4, charge_overrides=None, smiles=None):
         """
         Initialize with a structure file containing a protein-ligand complex,
         or a separate protein file plus a docked/standalone ``ligand_file``.
@@ -194,6 +196,10 @@ class HybridProtLigMapper:
         self.water_angle_check = water_angle_check
         self.strict_hbond_geometry = strict_hbond_geometry
         self.structure_file = structure_file
+        self.protonate = bool(protonate)
+        self.ph = float(ph)
+        self.charge_overrides = charge_overrides
+        self.smiles = smiles
 
         # Allow passing a standalone ligand file path either via ligand_file=
         # or transparently via ligand_resname= (e.g. --protein xyz.pdb --ligand lig.pdbqt)
@@ -358,8 +364,20 @@ class HybridProtLigMapper:
         self.solvent_accessible = set()
         self._solvent_accessible_chains = set()
         
+        # Perceive formal charges and protonation states (explicit file charges,
+        # explicit hydrogens, quaternary amines, SMILES, --charge, or --protonate)
+        self.ligand_charges = perceive_ligand_protonation(
+            self.ligand_atoms,
+            protonate=self.protonate,
+            ph=self.ph,
+            charge_overrides=self.charge_overrides,
+            smiles=self.smiles,
+        )
+
         # Create the simple ligand structure
-        self.ligand_structure = SimpleLigandStructure(self.ligand_atoms)
+        self.ligand_structure = SimpleLigandStructure(
+            self.ligand_atoms, ligand_charges=self.ligand_charges
+        )
 
         # Pre-compute ligand ring atoms and planar aromatic ring atoms
         self.ligand_ring_atoms = self.ligand_structure.detect_rings()
@@ -1322,14 +1340,17 @@ class HybridProtLigMapper:
 
     def _is_ligand_anion(self, atom):
         """
-        Formally anionic ligand oxygen.
-
-        The previous rule ("oxygen with no carbon neighbour") excluded every
-        carboxylate, which is the single most common anionic group in
-        drug-like ligands, so carboxylate salt bridges were never detected.
-        Here an oxygen counts as anionic if it is terminal on a carboxylate,
-        phosphate/phosphonate, or sulfate/sulfonate group.
+        Formally anionic ligand atom (typically carboxylate/phosphate/sulfonate O-
+        or any ligand atom with perceived negative formal charge).
         """
+        if getattr(atom, '_pandamap_neutral_override', False):
+            return False
+        chg_info = getattr(self, 'ligand_charges', {}).get(id(atom))
+        if chg_info is not None:
+            if chg_info.get('charge', 0) < 0:
+                return True
+            if chg_info.get('charge', 0) > 0:
+                return False
         if _atom_element(atom) != 'O':
             return False
         neighbours = self._ligand_neighbours(atom)
@@ -1349,12 +1370,18 @@ class HybridProtLigMapper:
 
     def _is_ligand_cation(self, atom):
         """
-        Formally cationic ligand nitrogen.
-
-        Counts quaternary/protonated amines (three or more heavy-atom
-        neighbours) and guanidinium/amidinium nitrogens (terminal N on a
-        carbon bearing two or more nitrogens).
+        Formally cationic ligand atom (protonated 1°/2°/3° amines such as
+        Maprotiline NH2+, quaternary ammonium N+, pyridinium, guanidinium,
+        amidinium, or any atom with perceived positive formal charge).
         """
+        if getattr(atom, '_pandamap_neutral_override', False):
+            return False
+        chg_info = getattr(self, 'ligand_charges', {}).get(id(atom))
+        if chg_info is not None:
+            if chg_info.get('charge', 0) > 0:
+                return True
+            if chg_info.get('charge', 0) < 0:
+                return False
         if _atom_element(atom) != 'N':
             return False
         neighbours = self._ligand_neighbours(atom)
@@ -1783,7 +1810,7 @@ class HybridProtLigMapper:
             draw = getattr(importlib.import_module(f'.{module}', __package__), name)
             extra_kw = {}
             if style == 'rdkit':
-                extra_kw['smiles'] = smiles
+                extra_kw['smiles'] = smiles or getattr(self, 'smiles', None)
             elif style == 'section':
                 extra_kw.update(color_by=section_color,
                                 show_hydrophobic=pocket_hydrophobic,
@@ -2611,6 +2638,21 @@ class HybridProtLigMapper:
             'residues': sorted(residues.values(),
                                key=lambda r: (-r['n_contacts'], r['closest_distance'])),
         }
+        if getattr(self, 'ligand_charges', None):
+            out['ligand']['formal_charges'] = [
+                {
+                    'atom': info['atom_name'],
+                    'element': info['element'],
+                    'charge': info['charge'],
+                    'h_count': info['h_count'],
+                    'label': info['plain_label'],
+                    'source': info['source'],
+                }
+                for info in self.ligand_charges.values()
+            ]
+            out['ligand']['net_charge'] = sum(
+                info['charge'] for info in self.ligand_charges.values()
+            )
         if getattr(self, 'ligand_file', None):
             out['ligand']['file'] = os.path.basename(str(self.ligand_file))
             out['ligand']['pose'] = int(getattr(self, 'ligand_pose', 1))
@@ -2892,7 +2934,20 @@ class HybridProtLigMapper:
         if output_file is None:
             base_name = os.path.splitext(os.path.basename(self.structure_file))[0]
             output_file = f"{base_name}_interactions.png"
-        
+
+        # If SMILES was supplied at run_analysis() time rather than __init__(),
+        # refresh ligand formal-charge perception before interaction detection.
+        if smiles and smiles != getattr(self, 'smiles', None):
+            self.smiles = smiles
+            self.ligand_charges = perceive_ligand_protonation(
+                self.ligand_atoms,
+                protonate=self.protonate,
+                ph=self.ph,
+                charge_overrides=self.charge_overrides,
+                smiles=self.smiles,
+            )
+            self.ligand_structure.ligand_charges = self.ligand_charges
+
         # Detect protein-ligand interactions
         logger.info("Detecting interactions...")
         self.detect_interactions() 

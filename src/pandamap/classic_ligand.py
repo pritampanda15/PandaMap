@@ -16,6 +16,8 @@ from matplotlib.patches import Circle, FancyArrowPatch, Wedge, Rectangle, Polygo
 from matplotlib.lines import Line2D
 import matplotlib.patheffects as path_effects
 
+from .ligand_charges import atom_display_label
+
 logger = logging.getLogger("pandamap")
 
 
@@ -25,7 +27,7 @@ class SimpleLigandStructure:
     with enhanced 3D cues without requiring RDKit or other external dependencies.
     """
     
-    def __init__(self, ligand_atoms):
+    def __init__(self, ligand_atoms, ligand_charges=None):
         """
         Initialize with a list of ligand atoms from a BioPython structure.
         
@@ -33,8 +35,12 @@ class SimpleLigandStructure:
         -----------
         ligand_atoms : list
             List of BioPython Atom objects from the ligand
+        ligand_charges : dict, optional
+            Formal-charge / protonation map returned by
+            ``perceive_ligand_protonation`` (keyed by ``id(atom)``).
         """
         self.ligand_atoms = ligand_atoms
+        self.ligand_charges = ligand_charges or {}
         self.atom_coords = {}
         self.element_colors = {
             'C': '#808080',  # Grey
@@ -54,7 +60,8 @@ class SimpleLigandStructure:
             atom_id = atom.get_id()
             self.atom_coords[atom_id] = {
                 'element': atom.element,
-                'coord': atom.get_coord()  # 3D coordinates from PDB
+                'coord': atom.get_coord(),  # 3D coordinates from PDB
+                'atom': atom,
             }
     
     def generate_2d_coords(self):
@@ -497,37 +504,46 @@ class SimpleLigandStructure:
             else:
                 color = base_color
             
+            # Check if this atom carries a perceived formal charge (e.g. NH2+, O-)
+            atom_obj = self.atom_coords[atom_id].get('atom')
+            lbl, is_chg = (
+                atom_display_label(atom_obj, self.ligand_charges, fmt='mpl')
+                if atom_obj is not None else (element, False)
+            )
+            atom_r = size * 1.32 if is_chg else size
+
             # Draw atom with 3D effect (gradient fill)
             if show_3d_cues:
                 # First draw a shadow/outline for 3D effect
-                outline = Circle(pos, size + 1, facecolor='black', alpha=0.2, zorder=3.8)
+                outline = Circle(pos, atom_r + 1, facecolor='black', alpha=0.2, zorder=3.8)
                 ax.add_patch(outline)
                 
                 # Main atom circle
-                atom_circle = Circle(pos, size, facecolor=color, edgecolor=ink, 
+                atom_circle = Circle(pos, atom_r, facecolor=color, edgecolor=ink, 
                                     linewidth=1, alpha=1.0, zorder=4)
                 ax.add_patch(atom_circle)
                 
                 # Highlight to give 3D appearance (small white circle in upper left)
                 if element != 'H':  # Skip highlight for hydrogen
-                    highlight_offset = size * 0.3
-                    highlight_size = size * 0.35
+                    highlight_offset = atom_r * 0.3
+                    highlight_size = atom_r * 0.35
                     highlight_pos = (pos[0] - highlight_offset, pos[1] - highlight_offset)
                     highlight = Circle(highlight_pos, highlight_size, facecolor='white', 
                                     alpha=0.5, zorder=4.5)
                     ax.add_patch(highlight)
             else:
                 # Simple 2D representation
-                atom_circle = Circle(pos, size, facecolor=color, edgecolor=ink, 
+                atom_circle = Circle(pos, atom_r, facecolor=color, edgecolor=ink, 
                                 linewidth=1, alpha=0.8, zorder=3)
                 ax.add_patch(atom_circle)
             
-            # Add element label (except for carbon)
-            if element != 'C':
+            # Add element / formal-charge label (except neutral carbon)
+            if element != 'C' or is_chg:
                 # Adjust text color for contrast
                 text_color = 'white' if element != 'S' else 'black'
-                text = ax.text(pos[0], pos[1], element, ha='center', va='center', 
-                            fontsize=8, fontweight='bold', color=text_color, zorder=5)
+                text = ax.text(pos[0], pos[1], lbl, ha='center', va='center',
+                            fontsize=6.6 if is_chg else 8, fontweight='bold',
+                            color=text_color, zorder=5)
                 if show_3d_cues:
                     # Add subtle drop shadow for better text visibility
                     text.set_path_effects([

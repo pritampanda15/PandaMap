@@ -304,7 +304,14 @@ def write_text_report(mapper, output_file=None, interactions=None, validate=Fals
             p_txt += f", {mapper.docking_score:.2f} kcal/mol"
         overview.append(('Ligand file', f"{lf} ({p_txt})"))
     overview += [('Ligand', f"{hetid} · chain {lig_chain or '-'} · residue {lig.id[1]}"),
-                 ('Composition', composition), ('Binding site', site),
+                 ('Composition', composition)]
+    lig_chgs = getattr(mapper, 'ligand_charges', None)
+    if lig_chgs:
+        net = sum(info['charge'] for info in lig_chgs.values())
+        net_s = f"{net:+d}" if net != 0 else "0"
+        chg_parts = [f"{info['atom_name']} ({info['plain_label']})" for info in lig_chgs.values()]
+        overview.append(('Protonation', f"{', '.join(chg_parts)} · net charge {net_s}"))
+    overview += [('Binding site', site),
                  ('Contacts', f"{len(rows)} across {_plural(len(order), 'interaction type')}")]
     out += [f"  {k:<15}{v}" for k, v in overview]
 

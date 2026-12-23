@@ -198,7 +198,12 @@ def draw_pharmacophore_map(mapper, output_file='pharmacophore_map.png', figsize=
             out = xy - (pts[neighbours[where]].mean(axis=0) if neighbours[where] else centroid)
         out = out / (np.linalg.norm(out) or 1.0)
         if itype in HBOND_TYPES:
-            donor = any(protein_donates(mapper, x['residue'], x['protein_atom']) for x in group)
+            lig_atom = drawing['heavy'][group[0]['i']]
+            chg_info = getattr(mapper, 'ligand_charges', {}).get(id(lig_atom))
+            if chg_info and chg_info.get('charge', 0) > 0 and chg_info.get('h_count', 0) > 0:
+                donor = False  # Protonated amine (NH2+/NH3+/NH+) is strictly an H-bond donor
+            else:
+                donor = any(protein_donates(mapper, x['residue'], x['protein_atom']) for x in group)
             colour = '#e03131' if donor else '#2f9e44'          # ligand acceptor red, donor green
             feature = 'H-bond acceptor' if donor else 'H-bond donor'
             tip, tail = xy + out * 0.45, xy + out * 2.1
@@ -211,14 +216,29 @@ def draw_pharmacophore_map(mapper, output_file='pharmacophore_map.png', figsize=
                         color='#1971c2', fontweight='bold', zorder=6)
                 used.append(('water-mediated', '#1971c2'))
             label_at = tail + out * (1.3 if itype == 'water_bridges' else 0.8)
-        elif itype in ('ionic', 'salt_bridge', 'attractive_charge'):
-            positive = _element(drawing['heavy'][group[0]['i']]) == 'N'
+        elif itype in ('ionic', 'salt_bridge', 'attractive_charge', 'cation_pi'):
+            lig_atom = drawing['heavy'][group[0]['i']]
+            chg_info = getattr(mapper, 'ligand_charges', {}).get(id(lig_atom))
+            if itype == 'cation_pi':
+                positive = True
+            elif chg_info and chg_info.get('charge', 0) != 0:
+                positive = chg_info['charge'] > 0
+            else:
+                positive = _element(lig_atom) == 'N'
             colour = '#1c7ed6' if positive else '#e03131'
             feature = 'positive ionisable' if positive else 'negative ionisable'
-            ax.add_patch(Circle(xy, 0.55, fc=colour, ec=colour, alpha=0.35, zorder=1))
-            ax.text(*(xy + out * 0.75), '+' if positive else '−', ha='center', va='center',
-                    color=colour, fontweight='bold', fontsize=15, zorder=6)
-            label_at = xy + out * 1.7
+            ax.add_patch(Circle(xy, 0.62, fc=colour, ec=colour, alpha=0.32, zorder=1))
+            has_hbond_here = any(
+                (where, hb) in groups for hb in HBOND_TYPES
+            )
+            if has_hbond_here:
+                perp = np.array([-out[1], out[0]])
+                sign_pos = xy + out * 0.48 - perp * 0.52
+            else:
+                sign_pos = xy + out * 0.85
+            ax.text(*sign_pos, '+' if positive else '−', ha='center', va='center',
+                    color=colour, fontweight='bold', fontsize=14, zorder=6)
+            label_at = xy + out * 1.8
         else:
             feature, colour = _FEATURE.get(itype, (INTERACTION_STYLE.get(itype, (itype,))[0],
                                                    '#868e96'))

@@ -25,7 +25,7 @@ from .figure_parts import (colours, contact_list, default_title, ligand_drawing,
 logger = logging.getLogger(__name__)
 
 
-def _molecule(drawing, smiles):
+def _molecule(drawing, smiles, charges=None):
     from rdkit import Chem, RDLogger
     from rdkit.Chem import AllChem
     RDLogger.DisableLog('rdApp.*')
@@ -52,11 +52,32 @@ def _molecule(drawing, smiles):
             order = Chem.BondType.SINGLE
         mol.AddBond(i, j, order)
     mol = mol.GetMol()
+
+    smiles_applied = False
     if smiles:
         try:
             mol = AllChem.AssignBondOrdersFromTemplate(Chem.MolFromSmiles(smiles), mol)
+            smiles_applied = True
         except Exception as error:            # template does not match the structure
             logger.warning("SMILES template not applied (%s); using perceived bond orders", error)
+
+    # Apply perceived formal charges & explicit H counts (from PDB/mmCIF/SDF/MOL2,
+    # explicit hydrogens, --protonate, or --charge) so RDKit renders e.g. H2N+ / O-
+    # accurately even without --smiles.
+    for idx, atom in enumerate(drawing['heavy']):
+        info = (charges.get(id(atom)) if charges else None) or getattr(atom, '_pandamap_perceived', None)
+        if not info or info.get('charge', 0) == 0:
+            if smiles_applied and getattr(atom, '_pandamap_neutral_override', False):
+                rd_atom = mol.GetAtomWithIdx(idx)
+                rd_atom.SetFormalCharge(0)
+            continue
+        if smiles_applied and info.get('source') != 'override':
+            continue
+        rd_atom = mol.GetAtomWithIdx(idx)
+        rd_atom.SetFormalCharge(int(info['charge']))
+        rd_atom.SetNumExplicitHs(int(info.get('h_count', 0)))
+        rd_atom.SetNoImplicit(True)
+
     try:
         Chem.SanitizeMol(mol)
     except Exception:                         # e.g. a charged atom PandaMap cannot see
@@ -79,7 +100,8 @@ def draw_rdkit_depiction(mapper, output_file='rdkit_depiction.png', smiles=None,
     c = colours(theme)
     drawing = ligand_drawing(mapper.ligand_atoms)
     contacts = contact_list(mapper, drawing)
-    mol = _molecule(drawing, smiles)
+    mol = _molecule(drawing, smiles or getattr(mapper, 'smiles', None),
+                    charges=getattr(mapper, 'ligand_charges', None))
 
     highlight, notes = {}, {}
     for x in contacts:                        # strongest type first, so it wins the colour

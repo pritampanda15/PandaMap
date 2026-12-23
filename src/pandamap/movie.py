@@ -42,6 +42,7 @@ from .diagram import (
     _spread_angles,
 )
 from .ligand2d import element_of, layout_ligand, smallest_ring
+from .ligand_charges import atom_display_label
 from .occupancy_map import _load_contact_occupancy, _load_ligand_heavy_atoms
 
 logger = logging.getLogger("pandamap")
@@ -425,11 +426,13 @@ def create_trajectory_movie(
 
     for i, atom in enumerate(heavy):
         el = element_of(atom)
-        if el != 'C' or not neighbours[i]:
-            ax.text(pts[i, 0], pts[i, 1], el.capitalize(), ha='center', va='center',
-                    fontsize=fs(12.2), fontweight=weight,
+        lbl, is_chg = atom_display_label(atom, fmt='mpl')
+        if el != 'C' or is_chg or not neighbours[i]:
+            ax.text(pts[i, 0], pts[i, 1], lbl, ha='center', va='center',
+                    fontsize=fs(10.6 if is_chg else 12.2), fontweight=weight,
                     color=atom_colours.get(el, ink), zorder=5,
-                    bbox=dict(boxstyle='circle,pad=0.12', fc=paper, ec='none'))
+                    bbox=dict(boxstyle='round,pad=0.14' if is_chg else 'circle,pad=0.12',
+                              fc=paper, ec='none'))
 
     for sym, xy in partners.values():
         ax.add_patch(Circle(xy, 0.36, fc='#fff3bf', ec='#d9480f', lw=1.5 * font, zorder=5))

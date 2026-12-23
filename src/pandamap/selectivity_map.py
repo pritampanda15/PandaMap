@@ -49,6 +49,7 @@ from .figure_parts import (
     place_residues,
     residue_label,
 )
+from .ligand_charges import atom_display_label
 
 logger = logging.getLogger("pandamap")
 
@@ -502,12 +503,18 @@ def draw_selectivity_map(
 
         for i, a in enumerate(heavy):
             el = _element(a)
-            if el != 'C':
+            lbl, is_chg = atom_display_label(a, fmt='mpl')
+            if el != 'C' or is_chg:
                 ecol = {'O': '#E64B35', 'N': col_anchor, 'S': '#B45309',
                         'P': '#C2410C', 'F': '#00A087', 'CL': '#00A087'}.get(el, ink)
-                ax_a.scatter([pts[i, 0]], [pts[i, 1]], s=54, fc=paper, ec='none', zorder=5)
-                ax_a.text(pts[i, 0], pts[i, 1], el.capitalize(), ha='center', va='center',
-                          fontsize=5.8, fontweight='bold', color=ecol, zorder=5.5)
+                if is_chg:
+                    ax_a.text(pts[i, 0], pts[i, 1], lbl, ha='center', va='center',
+                              fontsize=5.3, fontweight='bold', color=ecol, zorder=5.5,
+                              bbox=dict(boxstyle='round,pad=0.12', fc=paper, ec='none'))
+                else:
+                    ax_a.scatter([pts[i, 0]], [pts[i, 1]], s=54, fc=paper, ec='none', zorder=5)
+                    ax_a.text(pts[i, 0], pts[i, 1], lbl, ha='center', va='center',
+                              fontsize=5.8, fontweight='bold', color=ecol, zorder=5.5)
 
         # Draw flat Nature-style residue badges color-coded by conservation + resistance callout
         extents = [pts.copy()]

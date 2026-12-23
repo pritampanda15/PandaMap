@@ -25,6 +25,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Circle, FancyBboxPatch
 
 from .ligand2d import element_of, find_bonds, layout_ligand, smallest_ring
+from .ligand_charges import atom_display_label
 
 logger = logging.getLogger("pandamap")
 
@@ -429,13 +430,16 @@ def draw_interaction_diagram(mapper, output_file='protein_ligand_interactions.pn
         radius = np.linalg.norm(pts[ring] - centre_xy, axis=1).mean()
         ax.add_patch(Circle(centre_xy, radius * 0.58, fill=False, ec=ink,
                             lw=1.5 * font, zorder=3))
+    lig_charges = getattr(mapper, 'ligand_charges', None)
     for i, atom in enumerate(heavy):
         element = _element(atom)
-        if element != 'C' or not neighbours[i]:
-            ax.text(pts[i][0], pts[i][1], element.capitalize(), ha='center', va='center',
-                    fontsize=fs(13), fontweight='bold', zorder=5,
+        lbl, is_chg = atom_display_label(atom, lig_charges, fmt='mpl')
+        if element != 'C' or is_chg or not neighbours[i]:
+            ax.text(pts[i][0], pts[i][1], lbl, ha='center', va='center',
+                    fontsize=fs(11.0 if is_chg else 13), fontweight='bold', zorder=5,
                     color=atom_colours.get(element, ink),
-                    bbox=dict(boxstyle='circle,pad=0.12', fc=paper, ec='none',
+                    bbox=dict(boxstyle='round,pad=0.14' if is_chg else 'circle,pad=0.12',
+                              fc=paper, ec='none',
                               alpha=0.82 if conf is not None else 1.0))
 
     metal_col = colour_of('metal_coordination')

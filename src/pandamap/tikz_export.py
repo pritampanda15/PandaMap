@@ -17,6 +17,7 @@ import numpy as np
 from .diagram import INTERACTION_STYLE, _element
 from .figure_parts import (colours, contact_list, default_title, ligand_drawing, place_residues,
                            residue_fill, residue_label, type_colour)
+from .ligand_charges import atom_display_label
 
 _TEX = {'π': r'$\pi$', 'Å': r'\AA{}', '–': '--', '→': r'$\rightarrow$', '·': r'$\cdot$',
         '₂': r'$_2$', '&': r'\&', '%': r'\%', '_': r'\_', '#': r'\#', '$': r'\$',
@@ -109,9 +110,11 @@ def write_tikz(mapper, output_file='contacts.tex', title=None, theme=None):
         lines.append(f"\\draw[pmink, line width=0.6pt] {_xy(mid)} circle ({r:.2f});")
     for i, atom in enumerate(drawing['heavy']):
         element = _element(atom)
-        if element != 'C' or not layout['neighbours'][i]:
+        tikz_lbl, is_chg = atom_display_label(atom, fmt='tikz')
+        if element != 'C' or is_chg or not layout['neighbours'][i]:
+            rendered = tikz_lbl if is_chg else tex(tikz_lbl)
             lines.append(f"\\node[atom, text={_name('pmatom', element) if element != 'C' else 'pmink'}]"
-                         f" at {_xy(pts[i])} {{{tex(element.capitalize())}}};")
+                         f" at {_xy(pts[i])} {{{rendered}}};")
 
     lines.append("% residues")
     for n, k in enumerate(keys):

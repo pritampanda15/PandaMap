@@ -17,6 +17,7 @@ import numpy as np
 from .diagram import INTERACTION_STYLE, _element
 from .figure_parts import (colours, contact_list, default_title, ligand_drawing, place_residues,
                            residue_fill, residue_label, type_colour)
+from .ligand_charges import atom_display_label
 
 _DASH = {'-': '', '--': '0.28 0.16', ':': '0.04 0.14'}
 _BOX = (2.3, 0.78)                                 # residue node, drawing units
@@ -45,11 +46,30 @@ def _ligand_svg(drawing, c):
                    f'stroke="{c["ink"]}" stroke-width="0.05"/>')
     for i, atom in enumerate(drawing['heavy']):
         element = _element(atom)
-        if element != 'C' or not layout['neighbours'][i]:
+        plain_lbl, is_chg = atom_display_label(atom, fmt='plain')
+        if element != 'C' or is_chg or not layout['neighbours'][i]:
             x, y = pts[i]
-            out.append(f'<circle cx="{x:.3f}" cy="{-y:.3f}" r="0.3" fill="{c["paper"]}"/>'
-                       f'<text class="atom" x="{x:.3f}" y="{-y:.3f}" fill="'
-                       f'{c["atoms"].get(element, c["ink"])}">{element.capitalize()}</text>')
+            if is_chg:
+                info = getattr(atom, '_pandamap_perceived', None) or {}
+                el_d = html.escape(element.capitalize())
+                chg = int(info.get('charge', 0))
+                nh = int(info.get('h_count', 0))
+                mag = abs(chg)
+                sgn = f"{mag if mag > 1 else ''}{'+' if chg > 0 else '−'}"
+                svg_lbl = el_d
+                if nh == 1:
+                    svg_lbl += 'H'
+                elif nh >= 2:
+                    svg_lbl += f'H<tspan dy="0.22em" font-size="70%">{nh}</tspan><tspan dy="-0.22em"></tspan>'
+                svg_lbl += f'<tspan dy="-0.35em" font-size="72%">{html.escape(sgn)}</tspan>'
+                out.append(f'<rect x="{x - 0.48:.3f}" y="{-y - 0.30:.3f}" width="0.96" height="0.60" '
+                           f'rx="0.22" fill="{c["paper"]}"/>'
+                           f'<text class="atom" style="font-size:0.46px" x="{x:.3f}" y="{-y:.3f}" fill="'
+                           f'{c["atoms"].get(element, c["ink"])}">{svg_lbl}</text>')
+            else:
+                out.append(f'<circle cx="{x:.3f}" cy="{-y:.3f}" r="0.3" fill="{c["paper"]}"/>'
+                           f'<text class="atom" x="{x:.3f}" y="{-y:.3f}" fill="'
+                           f'{c["atoms"].get(element, c["ink"])}">{html.escape(plain_lbl)}</text>')
     return ''.join(out)
 
 

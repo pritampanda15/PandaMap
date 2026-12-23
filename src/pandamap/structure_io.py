@@ -21,6 +21,8 @@ from Bio.PDB.Model import Model
 from Bio.PDB.Residue import Residue
 from Bio.PDB.Structure import Structure
 
+from .ligand_charges import parse_formal_charge_token
+
 logger = logging.getLogger("pandamap")
 
 LIGAND_FILE_EXTENSIONS = ('.pdbqt', '.pdb', '.ent', '.cif', '.mmcif', '.sdf', '.mol', '.mol2')
@@ -110,6 +112,9 @@ def _make_unique_atom_names(elements, raw_names=None):
     return out
 
 
+_V2000_CHARGE_MAP = {1: 3, 2: 2, 3: 1, 5: -1, 6: -2, 7: -3}
+
+
 def _parse_sdf_poses(path):
     """Zero-dependency pure-Python parser for V2000 and V3000 SDF/MOL files."""
     with open(path, 'r', encoding='utf-8', errors='replace') as fh:
@@ -134,6 +139,7 @@ def _parse_sdf_poses(path):
         mol_title = lines[0].strip()
         counts_line = lines[3]
         atoms = []
+        atom_charges = []
 
         if 'V3000' in counts_line or any('M  V30 BEGIN ATOM' in ln for ln in lines[:12]):
             in_atom = False
@@ -149,7 +155,13 @@ def _parse_sdf_poses(path):
                     if len(parts) >= 6:
                         el = _norm_element(parts[1])
                         x, y, z = float(parts[2]), float(parts[3]), float(parts[4])
+                        chg = 0
+                        for tok in parts[6:]:
+                            if tok.upper().startswith('CHG='):
+                                chg = parse_formal_charge_token(tok.split('=', 1)[1])
+                                break
                         atoms.append((el, x, y, z, None))
+                        atom_charges.append(chg)
         else:
             try:
                 n_atoms = int(counts_line[0:3].strip())
@@ -157,17 +169,57 @@ def _parse_sdf_poses(path):
                 parts = counts_line.split()
                 n_atoms = int(parts[0]) if parts else 0
             for ln in lines[4:4 + n_atoms]:
+                chg = 0
                 if len(ln) < 34:
                     parts = ln.split()
                     if len(parts) >= 4:
                         x, y, z, el = float(parts[0]), float(parts[1]), float(parts[2]), _norm_element(parts[3])
+                        if len(parts) >= 6:
+                            try:
+                                chg = _V2000_CHARGE_MAP.get(int(parts[5]), 0)
+                            except ValueError:
+                                chg = 0
                         atoms.append((el, x, y, z, None))
+                        atom_charges.append(chg)
                 else:
                     x = float(ln[0:10])
                     y = float(ln[10:20])
                     z = float(ln[20:30])
                     el = _norm_element(ln[31:34])
+                    if len(ln) >= 39:
+                        try:
+                            chg = _V2000_CHARGE_MAP.get(int(ln[36:39].strip() or '0'), 0)
+                        except ValueError:
+                            chg = 0
                     atoms.append((el, x, y, z, None))
+                    atom_charges.append(chg)
+
+            # Per CTfile V2000 spec, M  CHG property lines supersede atom-block charge codes.
+            m_chg_entries = []
+            for ln in lines[4 + n_atoms:]:
+                if ln.startswith('M  END'):
+                    break
+                if ln.startswith('M  CHG'):
+                    parts = ln[6:].split()
+                    if parts:
+                        try:
+                            n_pairs = int(parts[0])
+                        except ValueError:
+                            n_pairs = (len(parts) - 1) // 2
+                        for p in range(n_pairs):
+                            i_tok = 1 + 2 * p
+                            if i_tok + 1 < len(parts):
+                                try:
+                                    aidx = int(parts[i_tok]) - 1
+                                    achg = int(parts[i_tok + 1])
+                                    m_chg_entries.append((aidx, achg))
+                                except ValueError:
+                                    pass
+            if m_chg_entries:
+                atom_charges = [0] * len(atoms)
+                for aidx, achg in m_chg_entries:
+                    if 0 <= aidx < len(atom_charges):
+                        atom_charges[aidx] = achg
 
         if not atoms:
             continue
@@ -196,7 +248,8 @@ def _parse_sdf_poses(path):
         atom_recs = [
             {'name': names[k], 'element': atoms[k][0],
              'coord': np.array([atoms[k][1], atoms[k][2], atoms[k][3]], dtype=float),
-             'bfactor': 0.0, 'occupancy': 1.0}
+             'bfactor': 0.0, 'occupancy': 1.0,
+             'formal_charge': atom_charges[k] if k < len(atom_charges) else 0}
             for k in range(len(atoms))
         ]
         resname = 'LIG'
@@ -237,17 +290,19 @@ def _parse_mol2_poses(path):
             if in_atom and s:
                 parts = s.split()
                 if len(parts) >= 6:
-                    sybyl_base = parts[5].split('.', 1)[0].strip().upper()
+                    sybyl_raw = parts[5].strip()
+                    sybyl_base = sybyl_raw.split('.', 1)[0].strip().upper()
                     if sybyl_base in ('LP', 'DU', 'DUMMY'):
                         continue
                     aname = parts[1]
                     x, y, z = float(parts[2]), float(parts[3]), float(parts[4])
-                    el = _norm_element(parts[5], pdbqt=False)
+                    el = _norm_element(sybyl_raw, pdbqt=False)
+                    fchg = 1 if sybyl_raw.lower() == 'n.4' else 0
                     if len(parts) >= 8 and resname is None:
                         cand_r = re.sub(r'[^A-Za-z0-9]', '', parts[7])[:3].upper()
                         if cand_r and cand_r not in WATER_RESNAMES:
                             resname = cand_r
-                    atoms.append((el, x, y, z))
+                    atoms.append((el, x, y, z, fchg, sybyl_raw))
                     raw_names.append(aname)
         if not atoms:
             continue
@@ -255,7 +310,9 @@ def _parse_mol2_poses(path):
         atom_recs = [
             {'name': names[k], 'element': atoms[k][0],
              'coord': np.array([atoms[k][1], atoms[k][2], atoms[k][3]], dtype=float),
-             'bfactor': 0.0, 'occupancy': 1.0}
+             'bfactor': 0.0, 'occupancy': 1.0,
+             'formal_charge': atoms[k][4],
+             'sybyl_type': atoms[k][5]}
             for k in range(len(atoms))
         ]
         poses.append({
@@ -329,6 +386,8 @@ def parse_ligand_poses(ligand_file, resname_override=None):
                     'coord': np.asarray(all_atoms[k].coord, dtype=float),
                     'bfactor': float(all_atoms[k].get_bfactor()),
                     'occupancy': float(all_atoms[k].get_occupancy() if all_atoms[k].get_occupancy() is not None else 1.0),
+                    'formal_charge': int(getattr(all_atoms[k], '_pandamap_charge', 0) or 0),
+                    'sybyl_type': getattr(all_atoms[k], '_pandamap_sybyl', None),
                 }
                 for k in range(len(all_atoms))
             ]
@@ -377,6 +436,11 @@ def _build_ligand_residue(pose_dict, resnum=999):
             serial_number=idx,
             element=el,
         )
+        fchg = int(rec.get('formal_charge', 0) or 0)
+        if fchg != 0:
+            atom._pandamap_charge = fchg
+        if rec.get('sybyl_type'):
+            atom._pandamap_sybyl = rec['sybyl_type']
         res.add(atom)
     return res
 
@@ -568,6 +632,130 @@ def parse_pdbqt(pdbqt_file):
 
     return temp_pdb_path
 
+def _attach_pdb_formal_charges(structure, file_path):
+    """Read PDB columns 79-80 formal charges (e.g. ``1+``, ``1-``) onto Atom objects."""
+    charges_full = {}
+    charges_short = {}
+    model_idx = 0
+    saw_model = False
+    try:
+        with open(file_path, 'r', encoding='utf-8', errors='replace') as fh:
+            for line in fh:
+                if line.startswith('MODEL'):
+                    if saw_model:
+                        model_idx += 1
+                    saw_model = True
+                elif line.startswith(('ATOM  ', 'HETATM')) and len(line) >= 79:
+                    tok = line[78:80].strip()
+                    if not tok:
+                        continue
+                    chg = parse_formal_charge_token(tok)
+                    if chg == 0:
+                        continue
+                    atom_name = line[12:16].strip()
+                    altloc = line[16:17] or ' '
+                    resname = line[17:20].strip()
+                    chain_id = line[21:22]
+                    try:
+                        resseq = int(line[22:26].strip())
+                    except ValueError:
+                        continue
+                    icode = line[26:27] or ' '
+                    charges_full[(model_idx, chain_id, resseq, icode, resname, atom_name, altloc)] = chg
+                    charges_short[(model_idx, chain_id, resseq, atom_name)] = chg
+    except OSError:
+        return
+    if not charges_full:
+        return
+
+    for m_i, model in enumerate(structure.get_models()):
+        for chain in model.get_chains():
+            for res in chain.get_residues():
+                resseq = res.id[1]
+                icode = res.id[2]
+                resname = res.resname.strip()
+                for atom in res.get_atoms():
+                    aname = atom.get_name().strip()
+                    alt = atom.get_altloc() or ' '
+                    chg = charges_full.get(
+                        (m_i, chain.id, resseq, icode, resname, aname, alt),
+                        charges_short.get((m_i, chain.id, resseq, aname), 0),
+                    )
+                    if chg != 0:
+                        atom._pandamap_charge = chg
+
+
+def _attach_mmcif_formal_charges(structure, file_path):
+    """Read mmCIF ``_atom_site.pdbx_formal_charge`` values onto Atom objects."""
+    try:
+        with open(file_path, 'r', encoding='utf-8', errors='replace') as fh:
+            if 'pdbx_formal_charge' not in fh.read():
+                return
+    except OSError:
+        return
+
+    try:
+        from Bio.PDB.MMCIF2Dict import MMCIF2Dict
+        mm = MMCIF2Dict(file_path)
+    except Exception:
+        return
+
+    raw_charges = mm.get('_atom_site.pdbx_formal_charge')
+    if not raw_charges:
+        return
+    if isinstance(raw_charges, str):
+        raw_charges = [raw_charges]
+
+    def _col(primary, fallback=None):
+        vals = mm.get(primary)
+        if vals is None and fallback:
+            vals = mm.get(fallback)
+        if vals is None:
+            return None
+        return [vals] if isinstance(vals, str) else vals
+
+    chains = _col('_atom_site.auth_asym_id', '_atom_site.label_asym_id')
+    seqs = _col('_atom_site.auth_seq_id', '_atom_site.label_seq_id')
+    atoms = _col('_atom_site.auth_atom_id', '_atom_site.label_atom_id')
+    models = _col('_atom_site.pdbx_PDB_model_num')
+    if not (chains and seqs and atoms):
+        return
+
+    charges_by_model = {}
+    charges_any_model = {}
+    n_rows = min(len(raw_charges), len(chains), len(seqs), len(atoms))
+    for i in range(n_rows):
+        chg = parse_formal_charge_token(raw_charges[i])
+        if chg == 0:
+            continue
+        ch = chains[i].strip()
+        try:
+            seq = int(seqs[i])
+        except (ValueError, TypeError):
+            continue
+        aname = atoms[i].strip().strip('"').strip("'")
+        m_num = str(models[i]).strip() if models and i < len(models) else '1'
+        charges_by_model[(m_num, ch, seq, aname)] = chg
+        charges_any_model[(ch, seq, aname)] = chg
+
+    if not charges_any_model:
+        return
+
+    for m_i, model in enumerate(structure.get_models()):
+        m_num = str(getattr(model, 'serial_num', m_i + 1))
+        for chain in model.get_chains():
+            for res in chain.get_residues():
+                seq = res.id[1]
+                for atom in res.get_atoms():
+                    aname = atom.get_name().strip()
+                    chg = charges_by_model.get(
+                        (m_num, chain.id, seq, aname),
+                        charges_any_model.get((chain.id, seq, aname), 0),
+                    )
+                    if chg != 0:
+                        atom._pandamap_charge = chg
+
+
 class MultiFormatParser:
     """
     Parser class that can handle multiple molecular file formats.
@@ -595,10 +783,14 @@ class MultiFormatParser:
         file_ext = os.path.splitext(file_path)[1].lower()
         
         if file_ext == '.pdb':
-            return self.pdb_parser.get_structure('complex', file_path)
+            structure = self.pdb_parser.get_structure('complex', file_path)
+            _attach_pdb_formal_charges(structure, file_path)
+            return structure
         
         elif file_ext in ('.cif', '.mmcif'):
-            return self.mmcif_parser.get_structure('complex', file_path)
+            structure = self.mmcif_parser.get_structure('complex', file_path)
+            _attach_mmcif_formal_charges(structure, file_path)
+            return structure
         
         elif file_ext == '.pdbqt':
             # Convert PDBQT to PDB format temporarily
@@ -617,8 +809,12 @@ class MultiFormatParser:
             # Unknown extension (e.g. .ent, .pdb1, no extension): decide from
             # the content rather than refusing or prompting the user.
             if _looks_like_mmcif(file_path):
-                return self.mmcif_parser.get_structure('complex', file_path)
-            return self.pdb_parser.get_structure('complex', file_path)
+                structure = self.mmcif_parser.get_structure('complex', file_path)
+                _attach_mmcif_formal_charges(structure, file_path)
+                return structure
+            structure = self.pdb_parser.get_structure('complex', file_path)
+            _attach_pdb_formal_charges(structure, file_path)
+            return structure
 
 
 def _looks_like_mmcif(file_path):

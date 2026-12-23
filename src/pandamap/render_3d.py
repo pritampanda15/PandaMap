@@ -34,6 +34,7 @@ logger = logging.getLogger("pandamap")
 from .diagram import (INTERACTION_STYLE, ATOM_COLOURS, _PRIORITY, _RING_TYPES,
                       _RESIDUE_CLASS, _OTHER_RESIDUE, _element, _ligand_bonds,
                       _smallest_ring, _spread_angles)
+from .ligand_charges import atom_display_label
 
 # stick colour of the transparent residues, by residue class label
 _STICK_COLOURS = {
@@ -257,13 +258,16 @@ def render_contacts_3d(mapper, output_file='contacts_3d.png', figsize=(11, 11.6)
                 color=atom_colours.get(_element(heavy[i]), carbon), zorder=5.1)
         ax.plot([mid[0], q[0]], [mid[1], q[1]], lw=5 * scale, solid_capstyle='round',
                 color=atom_colours.get(_element(heavy[j]), carbon), zorder=5.1)
+    lig_charges = getattr(mapper, 'ligand_charges', None)
     for i, atom in enumerate(heavy):
         element = _element(atom)
-        if element != 'C' or not neighbours[i]:
-            ax.text(lig[i][0], lig[i][1], element.capitalize(), ha='center', va='center',
-                    fontsize=11 * scale, fontweight='bold', zorder=7.5,
+        lbl, is_chg = atom_display_label(atom, lig_charges, fmt='mpl')
+        if element != 'C' or is_chg or not neighbours[i]:
+            ax.text(lig[i][0], lig[i][1], lbl, ha='center', va='center',
+                    fontsize=(9.6 if is_chg else 11) * scale, fontweight='bold', zorder=7.5,
                     color=atom_colours.get(element, carbon),
-                    bbox=dict(boxstyle='circle,pad=0.1', fc=paper, ec='none'))
+                    bbox=dict(boxstyle='round,pad=0.12' if is_chg else 'circle,pad=0.1',
+                              fc=paper, ec='none'))
 
     # contacts: solid contacting atom, line to the ligand atom / ring centre
     used_types = set()

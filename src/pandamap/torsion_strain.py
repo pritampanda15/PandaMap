@@ -36,6 +36,7 @@ from .diagram import _element
 from .energy_attribution import NATURE_RC
 from .figure_parts import colours, default_title, ligand_drawing
 from .ligand2d import find_bonds, smallest_ring
+from .ligand_charges import atom_display_label
 
 logger = logging.getLogger("pandamap")
 
@@ -536,13 +537,19 @@ def draw_torsion_strain(
 
         for i, a in enumerate(heavy):
             el = _element(a)
-            if el != 'C':
+            lbl, is_chg = atom_display_label(a, fmt='mpl')
+            if el != 'C' or is_chg:
                 ecol = {'O': '#E64B35', 'N': col_navy, 'S': '#B45309',
                         'P': '#C2410C', 'F': '#00A087', 'CL': '#00A087',
                         'BR': '#A0522D'}.get(el, ink)
-                ax_a.scatter([pts[i, 0]], [pts[i, 1]], s=54, fc=paper, ec='none', zorder=4.8)
-                ax_a.text(pts[i, 0], pts[i, 1], el.capitalize(), ha='center', va='center',
-                          fontsize=6.0, fontweight='bold', color=ecol, zorder=5.2)
+                if is_chg:
+                    ax_a.text(pts[i, 0], pts[i, 1], lbl, ha='center', va='center',
+                              fontsize=5.4, fontweight='bold', color=ecol, zorder=5.2,
+                              bbox=dict(boxstyle='round,pad=0.12', fc=paper, ec='none'))
+                else:
+                    ax_a.scatter([pts[i, 0]], [pts[i, 1]], s=54, fc=paper, ec='none', zorder=4.8)
+                    ax_a.text(pts[i, 0], pts[i, 1], lbl, ha='center', va='center',
+                              fontsize=6.0, fontweight='bold', color=ecol, zorder=5.2)
 
         # Place mini circular dihedral strain gauges cleanly near each rotatable bond
         cent = pts.mean(axis=0)
