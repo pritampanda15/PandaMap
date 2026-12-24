@@ -249,8 +249,17 @@ NATURE_RC = {
 # Gasteiger Ligand Charge Equilibration & AMBER Protein Charges
 # ---------------------------------------------------------------------------
 
-def _gasteiger_ligand_charges(lig_atoms, bonds, n_iter=6, damping=0.5):
-    """Iterative Gasteiger partial charges (preserves PDBQT partial charges if present)."""
+def _gasteiger_ligand_charges(lig_atoms, bonds, n_iter=6, damping=0.5, ligand_charges=None):
+    """
+    Iterative Gasteiger-Marsili partial charges.
+
+    Preserves explicit PDBQT partial charges if present.  Otherwise seeds
+    equilibration from perceived formal charges (``ligand_charges`` or
+    ``atom._pandamap_perceived`` / ``atom._pandamap_charge``, e.g. ``+1`` on
+    protonated amines ``NH2+`` and ``-1`` on carboxylate ``O-``) so total net
+    formal charge is conserved and salt-bridge electrostatics are accurate.
+    Neutral ligands produce identical charges to zero-seeded Gasteiger.
+    """
     n = len(lig_atoms)
     # Check if atoms already carry PDBQT partial charges (e.g. stored by structure_io)
     pre = np.array([float(getattr(a, 'partial_charge', 0.0) or 0.0) for a in lig_atoms], dtype=float)
@@ -259,17 +268,23 @@ def _gasteiger_ligand_charges(lig_atoms, bonds, n_iter=6, damping=0.5):
 
     els = [_element(a) for a in lig_atoms]
     charges = np.zeros(n, dtype=float)
-    adj = [[] for _ in range(n)]
-    for i, j in bonds:
-        adj[i].append(j)
-        adj[j].append(i)
+    for i, a in enumerate(lig_atoms):
+        info = (ligand_charges.get(id(a)) if ligand_charges else None) or getattr(a, '_pandamap_perceived', None)
+        if info and info.get('charge', 0) != 0:
+            charges[i] = float(info['charge'])
+        else:
+            fchg = int(getattr(a, '_pandamap_charge', 0) or 0)
+            if fchg != 0:
+                charges[i] = float(fchg)
+    has_formal = bool(np.any(np.abs(charges) > 1e-6))
 
     for it in range(n_iter):
         chi = np.empty(n, dtype=float)
         for i, el in enumerate(els):
             a_p, b_p, c_p = GASTEIGER_PARAMS.get(el, GASTEIGER_PARAMS['C'])
             q = charges[i]
-            chi[i] = a_p + b_p * q + c_p * q * q
+            val = a_p + b_p * q + c_p * q * q
+            chi[i] = max(0.5, val) if has_formal else val
         dq = np.zeros(n, dtype=float)
         f = damping ** (it + 1)
         for i, j in bonds:
@@ -336,7 +351,8 @@ def attribute_energies(
     prot_els = [_element(a) for a in prot_atoms]
 
     bonds = find_bonds(lig_atoms)
-    lig_q = _gasteiger_ligand_charges(lig_atoms, bonds)
+    lig_chgs = getattr(mapper, 'ligand_charges', None)
+    lig_q = _gasteiger_ligand_charges(lig_atoms, bonds, ligand_charges=lig_chgs)
     prot_q = _protein_atom_charges(prot_atoms)
 
     # Index PandaMap's detected H-bonds and covalent bonds
@@ -944,10 +960,13 @@ def draw_energy_attribution(
         # Compact Nature-grade metadata line (7 pt bold title + 6 pt quantitative summary, no giant banner)
         main_title = title or default_title(mapper, 'Atomic energy attribution')
         fig.text(0.092, 0.955, main_title, fontsize=7.5, fontweight='bold', color=ink, va='center')
+        net_q = sum(info['charge'] for info in (getattr(mapper, 'ligand_charges', None) or {}).values())
+        q_tag = f" (net {net_q:+d})" if net_q != 0 else ""
         fig.text(
             0.092, 0.928,
             f"ΔE = {tot['total']:+.2f} kcal/mol  (vdW {tot['vdw']:+.2f}, H-bond {tot['hbond']:+.2f}, "
-            f"hydrophobic {tot['hydrophobic']:+.2f}, electrostatic {tot['elec']:+.2f})  ·  AMBER ff14SB + Gasteiger",
+            f"hydrophobic {tot['hydrophobic']:+.2f}, electrostatic {tot['elec']:+.2f})  ·  "
+            f"AMBER ff14SB + Gasteiger{q_tag}",
             fontsize=5.8, color=charcoal, va='center',
         )
         fig.add_artist(Line2D([0.092, 0.955], [0.910, 0.910], transform=fig.transFigure, color=rule, lw=0.55))

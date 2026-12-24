@@ -592,7 +592,7 @@ occupancy heatmap (`.png`/`.svg`/`.pdf`), an offline filterable & sortable
 interactive explorer (`.html`), wide/long CSV tables, JSON, and a text summary:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/comparative_occupancy_egfr.png" width="840" alt="Multi-ligand comparative interaction & occupancy heatmap">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/comparative_occupancy_egfr.png?v=4.17.2" alt="PandaMap Multi-Ligand Comparative Interaction and Occupancy Heatmap" width="860">
 </p>
 
 ```bash

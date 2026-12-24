@@ -40,6 +40,7 @@ from .energy_attribution import (
 )
 from .figure_parts import apply_nature_typography, colours, residue_label
 from .ligand2d import find_bonds
+from .ligand_charges import atom_display_label
 from .pocket_section import _pca_frame
 
 logger = logging.getLogger("pandamap")
@@ -101,7 +102,9 @@ def compute_electrostatic_complementarity(mapper, cutoff=14.0):
     else:
         p_near_atoms, p_near_xyz, q_prot = [], np.zeros((0, 3)), np.zeros((0,))
 
-    q_lig = _gasteiger_ligand_charges(lig_atoms, bonds)
+    q_lig = _gasteiger_ligand_charges(
+        lig_atoms, bonds, ligand_charges=getattr(mapper, 'ligand_charges', None)
+    )
     phi_prot = _eval_phi(lig_local, p_near_xyz, q_prot, soften=1.35)
     phi_lig = _eval_phi(lig_local, lig_local, q_lig, soften=1.15)
 
@@ -290,13 +293,23 @@ def draw_esp_map(mapper, output_file='esp_complementarity.png', dpi=300,
             sz = 120 + 260 * abs(ec_signed[i])
             ax.scatter([lig_local[i, 0]], [lig_local[i, 1]], s=sz, facecolors=col, alpha=0.28,
                        edgecolors=col, lw=1.35, zorder=11.5)
+    lig_chgs = getattr(mapper, 'ligand_charges', None)
     for i, a in enumerate(lig_atoms):
         el = _element(a)
-        if el != 'C':
-            ax.scatter([lig_local[i, 0]], [lig_local[i, 1]], s=66, color=cpk.get(el, '#64748B'),
-                       edgecolors=bg, lw=0.95, zorder=12)
-            ax.text(lig_local[i, 0], lig_local[i, 1], el, fontsize=5.1, fontweight='bold',
-                    color='#FFFFFF', ha='center', va='center', zorder=13)
+        lbl, is_chg = atom_display_label(a, lig_chgs, fmt='mpl')
+        if el != 'C' or is_chg:
+            if is_chg:
+                ax.text(
+                    lig_local[i, 0], lig_local[i, 1], lbl,
+                    fontsize=5.2, fontweight='bold', color='#FFFFFF',
+                    ha='center', va='center', zorder=13,
+                    bbox=dict(boxstyle='round,pad=0.18', fc=cpk.get(el, '#2563EB'), ec=bg, lw=0.95),
+                )
+            else:
+                ax.scatter([lig_local[i, 0]], [lig_local[i, 1]], s=66, color=cpk.get(el, '#64748B'),
+                           edgecolors=bg, lw=0.95, zorder=12)
+                ax.text(lig_local[i, 0], lig_local[i, 1], el, fontsize=5.1, fontweight='bold',
+                        color='#FFFFFF', ha='center', va='center', zorder=13)
 
     atom_order = sorted(range(len(lig_atoms)), key=lambda i: abs(ec_signed[i]), reverse=True)
     labeled_pos = []

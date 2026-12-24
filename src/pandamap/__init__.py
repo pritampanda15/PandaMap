@@ -127,7 +127,7 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "perceive_ligand_protonation", "parse_charge_overrides",
            "format_atom_charge_label", "atom_display_label",
            "NATURE_FONT_RC", "apply_nature_typography"]
-__version__ = "4.17.1"  # fallback when the package metadata is unavailable
+__version__ = "4.17.2"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:

@@ -415,3 +415,42 @@ def test_render_all_core_diagrams_and_cli_protonate(tmp_path):
     cli_json = json.loads((cli_dir / "map_cli_interactions.json").read_text(encoding="utf-8"))
     assert cli_json["ligand"]["net_charge"] == 1
     assert cli_json["ligand"]["formal_charges"][0]["label"] == "NH2+"
+
+
+def test_formal_charge_aware_electrostatics_in_energy_and_esp(tmp_path):
+    """Protonated NH2+ next to ASP carboxylate must gain favorable electrostatics and positive charge."""
+    from pandamap import attribute_energies, compute_electrostatic_complementarity
+
+    pdb = _write_pdb(tmp_path / "map_elec.pdb", _secondary_amine_coords())
+
+    m_neu = HybridProtLigMapper(pdb, ligand_resname="MAP", protonate=False)
+    m_neu.detect_interactions()
+    e_neu = attribute_energies(m_neu)
+    esp_neu = compute_electrostatic_complementarity(m_neu)
+
+    m_prot = HybridProtLigMapper(pdb, ligand_resname="MAP", protonate=True, ph=7.4)
+    m_prot.detect_interactions()
+    e_prot = attribute_energies(m_prot)
+    esp_prot = compute_electrostatic_complementarity(m_prot)
+
+    # Exact charge conservation: neutral sums to 0, protonated sums to +1.0
+    assert sum(a["charge"] for a in e_neu["atoms"]) == pytest.approx(0.0, abs=1e-5)
+    assert sum(a["charge"] for a in e_prot["atoms"]) == pytest.approx(1.0, abs=1e-5)
+
+    # N1 partial charge flips from negative (neutral amine) to positive (protonated NH2+)
+    n_neu = [a for a in e_neu["atoms"] if a["name"] == "N1"][0]
+    n_prot = [a for a in e_prot["atoms"] if a["name"] == "N1"][0]
+    assert n_neu["charge"] < 0.0
+    assert n_prot["charge"] > 0.20
+
+    # Electrostatic attraction to ASP 46 becomes significantly more favorable when protonated
+    asp_neu = [r for r in e_neu["residues"] if r["label"].startswith("ASP")][0]
+    asp_prot = [r for r in e_prot["residues"] if r["label"].startswith("ASP")][0]
+    assert asp_prot["elec"] < asp_neu["elec"] - 0.3
+
+    # ESP map reflects positive charge on N1 and improved complementarity with ASP 46
+    n_esp_neu = [a for a in esp_neu["atoms"] if a["name"] == "N1"][0]
+    n_esp_prot = [a for a in esp_prot["atoms"] if a["name"] == "N1"][0]
+    assert n_esp_prot["charge"] > 0.20
+    assert n_esp_prot["ec"] > n_esp_neu["ec"]
+
