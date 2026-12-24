@@ -89,8 +89,12 @@ def _mock_md_profiles():
 def test_split_top_traj_spec():
     assert _split_top_traj_spec("ligA.pdb:simA.xtc") == ("ligA.pdb", "simA.xtc")
     assert _split_top_traj_spec("/tmp/a.prmtop:/tmp/b.nc") == ("/tmp/a.prmtop", "/tmp/b.nc")
-    # Windows drive letter path must not split
+    # Windows drive letters on single path and on BOTH topology + trajectory paths
     assert _split_top_traj_spec(r"C:\data\complex.pdb") == (r"C:\data\complex.pdb", None)
+    assert _split_top_traj_spec(r"D:\a\PandaMap\1m17.pdb:C:\Users\tmp\sim_tight.xtc") == (
+        r"D:\a\PandaMap\1m17.pdb",
+        r"C:\Users\tmp\sim_tight.xtc",
+    )
 
 
 def test_comparative_statistics_and_classification(tmp_path):

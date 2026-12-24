@@ -8,10 +8,12 @@ the list of HETATM groups that are never the ligand of interest, and the rules
 for selecting one ligand residue.
 """
 import copy
+import io
 import logging
 import os
 import re
 import tempfile
+from collections import defaultdict
 
 import numpy as np
 from Bio.PDB import PDBParser, MMCIFParser, PDBIO
@@ -632,37 +634,148 @@ def parse_pdbqt(pdbqt_file):
 
     return temp_pdb_path
 
-def _attach_pdb_formal_charges(structure, file_path):
-    """Read PDB columns 79-80 formal charges (e.g. ``1+``, ``1-``) onto Atom objects."""
+def _base36(n):
+    chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+    if n <= 0:
+        return '0'
+    out = []
+    while n:
+        n, r = divmod(n, 36)
+        out.append(chars[r])
+    return ''.join(reversed(out))
+
+
+def _deduplicate_pdb_lines(lines):
+    """
+    Detect and uniquely number duplicate ``(atom_name, altloc)`` entries within
+    the same residue of a PDB/PDBQT file before handing it to BioPython's
+    ``PDBParser``.
+
+    Tools such as Avogadro, OpenBabel, Meeko, and AutoDockTools frequently emit
+    unnumbered element-only atom names (``C``, ``C``, ``C``, ``O``, ``F``, ...)
+    inside a ligand residue.  Because ``Bio.PDB.Residue`` indexes child atoms
+    by name, duplicate names silently collapse into a single atom per element
+    (e.g., 40 heavy atoms reduced to 5 disconnected atoms).
+
+    Legitimate alternate conformations carry distinct ``altloc`` characters
+    (e.g. ``'A'`` vs ``'B'``) and are never renamed.  When no duplicates exist
+    this function returns ``None`` so standard PDBs take the unmodified path.
+    """
+    counts = defaultdict(int)
+    res_names = defaultdict(set)
+    model_idx = 0
+    saw_model = False
+    for ln in lines:
+        if ln.startswith('MODEL'):
+            if saw_model:
+                model_idx += 1
+            saw_model = True
+        elif ln.startswith(('ATOM  ', 'HETATM')) and len(ln) >= 27:
+            rec_type = ln[:6].strip()
+            aname = ln[12:16].strip()
+            alt = ln[16:17]
+            res_key = (model_idx, rec_type, ln[21:22], ln[22:27], ln[17:20].strip())
+            counts[(res_key, aname, alt)] += 1
+            res_names[res_key].add(aname.upper())
+
+    dup_keys = {k for k, cnt in counts.items() if cnt > 1}
+    if not dup_keys:
+        return None
+
+    # Keep all non-duplicated names reserved per residue so generated names never collide
+    used_names = defaultdict(set)
+    for (res_key, aname, _alt), cnt in counts.items():
+        if cnt == 1:
+            used_names[res_key].add(aname.upper())
+
+    _ad_remap = {'A', 'OA', 'NA', 'SA', 'HD', 'HS', 'NS', 'OS'}
+    counters = defaultdict(int)
+    out = []
+    model_idx = 0
+    saw_model = False
+    n_renamed = 0
+    for ln in lines:
+        if ln.startswith('MODEL'):
+            if saw_model:
+                model_idx += 1
+            saw_model = True
+            out.append(ln)
+            continue
+        if ln.startswith(('ATOM  ', 'HETATM')) and len(ln) >= 27:
+            rec_type = ln[:6].strip()
+            aname = ln[12:16].strip()
+            alt = ln[16:17]
+            res_key = (model_idx, rec_type, ln[21:22], ln[22:27], ln[17:20].strip())
+            if (res_key, aname, alt) in dup_keys:
+                el_col = ln[76:78].strip().upper() if len(ln) >= 78 else ''
+                if el_col and aname.upper() in _ad_remap:
+                    prefix = el_col
+                else:
+                    alpha = ''.join(ch for ch in aname.upper() if ch.isalpha())
+                    prefix = (alpha[:2] if alpha[:2] in _TWO_LETTER_ELEMENTS else alpha[:1]) or (el_col or 'X')
+                n = counters[(res_key, prefix)]
+                while True:
+                    n += 1
+                    cand = f"{prefix}{n}"
+                    if len(cand) > 4:
+                        cand = f"{prefix[:1]}{n}"
+                    if len(cand) > 4:
+                        cand = f"{prefix[:1]}{_base36(n)}"[:4]
+                    if cand.upper() not in used_names[res_key]:
+                        counters[(res_key, prefix)] = n
+                        used_names[res_key].add(cand.upper())
+                        break
+                is_two_letter = len(el_col) == 2 or (len(prefix) == 2 and prefix in _TWO_LETTER_ELEMENTS)
+                fmt_name = f" {cand:<3}" if (len(cand) < 4 and not is_two_letter) else f"{cand:<4}"
+                ln = ln[:12] + fmt_name + ln[16:]
+                n_renamed += 1
+        out.append(ln)
+
+    logger.info(
+        "Uniquely numbered %d duplicate atom name(s) in PDB/PDBQT structure so all atoms are preserved.",
+        n_renamed,
+    )
+    return out
+
+
+def _attach_pdb_formal_charges(structure, source):
+    """Read PDB columns 79-80 formal charges (e.g. ``1+``, ``1-``) onto Atom objects.
+
+    ``source`` may be a file path or an iterable of already-read PDB lines.
+    """
     charges_full = {}
     charges_short = {}
     model_idx = 0
     saw_model = False
     try:
-        with open(file_path, 'r', encoding='utf-8', errors='replace') as fh:
-            for line in fh:
-                if line.startswith('MODEL'):
-                    if saw_model:
-                        model_idx += 1
-                    saw_model = True
-                elif line.startswith(('ATOM  ', 'HETATM')) and len(line) >= 79:
-                    tok = line[78:80].strip()
-                    if not tok:
-                        continue
-                    chg = parse_formal_charge_token(tok)
-                    if chg == 0:
-                        continue
-                    atom_name = line[12:16].strip()
-                    altloc = line[16:17] or ' '
-                    resname = line[17:20].strip()
-                    chain_id = line[21:22]
-                    try:
-                        resseq = int(line[22:26].strip())
-                    except ValueError:
-                        continue
-                    icode = line[26:27] or ' '
-                    charges_full[(model_idx, chain_id, resseq, icode, resname, atom_name, altloc)] = chg
-                    charges_short[(model_idx, chain_id, resseq, atom_name)] = chg
+        if isinstance(source, (str, os.PathLike)):
+            with open(source, 'r', encoding='utf-8', errors='replace') as fh:
+                line_iter = fh.readlines()
+        else:
+            line_iter = source
+        for line in line_iter:
+            if line.startswith('MODEL'):
+                if saw_model:
+                    model_idx += 1
+                saw_model = True
+            elif line.startswith(('ATOM  ', 'HETATM')) and len(line) >= 79:
+                tok = line[78:80].strip()
+                if not tok:
+                    continue
+                chg = parse_formal_charge_token(tok)
+                if chg == 0:
+                    continue
+                atom_name = line[12:16].strip()
+                altloc = line[16:17] or ' '
+                resname = line[17:20].strip()
+                chain_id = line[21:22]
+                try:
+                    resseq = int(line[22:26].strip())
+                except ValueError:
+                    continue
+                icode = line[26:27] or ' '
+                charges_full[(model_idx, chain_id, resseq, icode, resname, atom_name, altloc)] = chg
+                charges_short[(model_idx, chain_id, resseq, atom_name)] = chg
     except OSError:
         return
     if not charges_full:
@@ -765,6 +878,19 @@ class MultiFormatParser:
         self.pdb_parser = PDBParser(QUIET=True)
         self.mmcif_parser = MMCIFParser(QUIET=True)
     
+    def _parse_pdb_safe(self, file_path):
+        """Parse a PDB file while preserving duplicate-named ligand atoms (e.g. Avogadro/OpenBabel)."""
+        with open(file_path, 'r', encoding='utf-8', errors='replace') as fh:
+            raw_lines = fh.readlines()
+        deduped = _deduplicate_pdb_lines(raw_lines)
+        if deduped is not None:
+            structure = self.pdb_parser.get_structure('complex', io.StringIO(''.join(deduped)))
+            _attach_pdb_formal_charges(structure, deduped)
+            return structure
+        structure = self.pdb_parser.get_structure('complex', file_path)
+        _attach_pdb_formal_charges(structure, raw_lines)
+        return structure
+
     def parse_structure(self, file_path):
         """
         Parse a molecular structure file and return a BioPython structure object.
@@ -783,9 +909,7 @@ class MultiFormatParser:
         file_ext = os.path.splitext(file_path)[1].lower()
         
         if file_ext == '.pdb':
-            structure = self.pdb_parser.get_structure('complex', file_path)
-            _attach_pdb_formal_charges(structure, file_path)
-            return structure
+            return self._parse_pdb_safe(file_path)
         
         elif file_ext in ('.cif', '.mmcif'):
             structure = self.mmcif_parser.get_structure('complex', file_path)
@@ -795,14 +919,14 @@ class MultiFormatParser:
         elif file_ext == '.pdbqt':
             # Convert PDBQT to PDB format temporarily
             temp_pdb_path = parse_pdbqt(file_path)
-            structure = self.pdb_parser.get_structure('complex', temp_pdb_path)
-            
-            # Clean up the temporary file
             try:
-                os.unlink(temp_pdb_path)
-            except:
-                pass  # Ignore cleanup errors
-                
+                structure = self._parse_pdb_safe(temp_pdb_path)
+            finally:
+                # Clean up the temporary file
+                try:
+                    os.unlink(temp_pdb_path)
+                except OSError:
+                    pass
             return structure
         
         else:
@@ -812,9 +936,7 @@ class MultiFormatParser:
                 structure = self.mmcif_parser.get_structure('complex', file_path)
                 _attach_mmcif_formal_charges(structure, file_path)
                 return structure
-            structure = self.pdb_parser.get_structure('complex', file_path)
-            _attach_pdb_formal_charges(structure, file_path)
-            return structure
+            return self._parse_pdb_safe(file_path)
 
 
 def _looks_like_mmcif(file_path):

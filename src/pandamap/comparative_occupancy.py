@@ -190,25 +190,48 @@ def _parse_residue_label(label, resname=None, resnum=None):
     return str(label or 'UNK').strip().upper(), 0
 
 
+_TOP_EXTENSIONS = (
+    '.pdb', '.ent', '.cif', '.mmcif', '.pdbqt', '.gro', '.prmtop', '.parm7', '.psf', '.top',
+)
+
+
 def _split_top_traj_spec(spec):
     """
-    Split a ``topology:trajectory`` string safely without breaking Windows
-    drive letters (e.g. ``C:\\data\\sim.pdb``).  Returns ``(top, traj)`` or
-    ``(spec, None)``.
+    Split a ``topology:trajectory`` string safely on POSIX and Windows (where
+    both paths may contain drive letters such as ``D:\\a\\top.pdb:C:\\b\\sim.xtc``).
+    Returns ``(top, traj)`` or ``(spec, None)``.
     """
     if not isinstance(spec, str) or ':' not in spec:
         return spec, None
     if os.path.exists(spec):
         return spec, None
-    # Split on the LAST colon only if right-hand side looks like a trajectory file
-    # (or exists on disk) and left-hand side is not a single Windows drive letter.
-    idx = spec.rfind(':')
-    if idx <= 1:
-        return spec, None
-    left, right = spec[:idx], spec[idx + 1:]
-    right_low = right.lower()
-    if right_low.endswith(_TRAJ_EXTENSIONS) or (os.path.exists(left) and os.path.exists(right)):
-        return left, right
+
+    colon_indices = [i for i, ch in enumerate(spec) if ch == ':']
+    # First pass: prefer an exact split where both files exist on disk.
+    for idx in colon_indices:
+        left, right = spec[:idx], spec[idx + 1:]
+        if not left or not right:
+            continue
+        if idx == 1 and left.isalpha():
+            continue
+        if os.path.exists(left) and os.path.exists(right):
+            return left, right
+
+    # Second pass: match by topology + trajectory extensions (handles non-existent paths in unit tests).
+    for idx in colon_indices:
+        left, right = spec[:idx], spec[idx + 1:]
+        if not left or not right:
+            continue
+        if idx == 1 and left.isalpha():
+            continue
+        # Skip the drive-letter colon of the right-hand Windows path (e.g. '...pdb:C:\...')
+        if len(left) >= 2 and left[-1].isalpha() and left[-2] == ':' and right[:1] in ('\\', '/'):
+            continue
+        if right.lower().endswith(_TRAJ_EXTENSIONS) and (
+            os.path.exists(left) or left.lower().endswith(_TOP_EXTENSIONS)
+        ):
+            return left, right
+
     return spec, None
 
 
