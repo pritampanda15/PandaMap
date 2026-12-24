@@ -579,6 +579,39 @@ pandamap example/1m17.pdb --ligand AQ4 --diagrams chord hydration
 pandamap wildtype.pdb --compare mutant.pdb --diagrams none
 ```
 
+### Multi-Ligand Comparative Interaction & Occupancy Analysis (`--compare-ligands`)
+
+Compare **2 or more ligands** bound to the same target protein across static
+PDB/mmCIF/docked complexes, live MD trajectories (`topology:trajectory`),
+already-completed PandaMap trajectory output folders, or a mix of both.
+Automatically quantifies **Conserved Core**, **Differential**, and
+**Ligand-Specific** binding-site residues, computes normalized **Selectivity
+Indices (`0–1`)**, **Relative Residue Importance Scores**, and pairwise ligand
+cosine/Jaccard similarity, and outputs a Nature 183 mm 3-panel comparative
+occupancy heatmap (`.png`/`.svg`/`.pdf`), an offline filterable & sortable
+interactive explorer (`.html`), wide/long CSV tables, JSON, and a text summary:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/comparative_occupancy_egfr.png" width="840" alt="Multi-ligand comparative interaction & occupancy heatmap">
+</p>
+
+```bash
+# Compare multiple static PDB/mmCIF complexes
+pandamap --compare-ligands complex_A.pdb complex_B.pdb complex_C.pdb \
+    --labels "Ligand A" "Ligand B" "Ligand C" --outdir comp_out
+
+# Compare multiple docked ligands against one shared receptor
+pandamap --protein receptor.pdb --compare-ligands ligA.sdf ligB.pdbqt ligC.mol2 \
+    --protonate --outdir comp_docking
+
+# Compare multiple MD trajectories directly (Rust engine: .xtc, .dcd, .nc, .h5)
+pandamap --compare-ligands ligA.pdb:simA.xtc ligB.pdb:simB.dcd ligC.prmtop:simC.nc \
+    --labels "Erlotinib" "Gefitinib" "Osimertinib" --outdir comp_md
+
+# Compare already-completed PandaMap trajectory output folders instantaneously (<1 s)
+pandamap --compare-ligands traj_out_A/ traj_out_B/ traj_out_C/ --outdir comp_fast
+```
+
 ### Web, LaTeX/TikZ & 3D Molecular-Viewer Exports (`--export`)
 
 Export detected contacts directly into editable publication formats, interactive
@@ -1052,6 +1085,12 @@ Diagrams:
   --merge                 Draw FBDD Fragment Merging & Linker-Vector Blueprint
                           when paired with --compare FRAG2_FILE
   --compare-ligand NAME   Optional ligand residue name inside --compare FILE
+  --compare-ligands ENTRY [...]
+                          Multi-ligand comparative occupancy profiler across 2+
+                          complexes, docked ligand files (with --protein), live
+                          MD topology:traj pairs, or trajectory output folders
+                          (outputs heatmap .png/.html, wide/long .csv, .json, .txt)
+  --labels NAME [...]     Custom display labels for each --compare-ligands entry
   --no-campaign-plot      Skip campaign_sar_landscape.png in batch / --all-poses
   --show-nearby           Also show binding-site residues that have no specific
                           interaction (modern diagram)

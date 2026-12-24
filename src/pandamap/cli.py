@@ -13,6 +13,7 @@ from pandamap.core import (DIAGRAM_STYLES, EXTRA_STYLES, HybridProtLigMapper,
 from pandamap.create_3d_view import create_pandamap_3d_viz
 from pandamap.batch import DOCKING_LIGAND_EXTENSIONS, analyze_batch, expand_structure_paths
 from pandamap.colorschemes import load_color_scheme
+from pandamap.comparative_occupancy import compare_ligands
 from pandamap.diff_energy import draw_diff_energy
 from pandamap.difference_diagram import draw_difference_diagram
 from pandamap.fragment_merge import draw_fragment_merge
@@ -282,6 +283,17 @@ def build_parser(version):
     parser.add_argument('--compare-ligand', metavar='NAME', default=None,
         help='Optional 3-letter ligand residue name inside --compare FILE '
              '(useful with --merge when two fragments have different residue names)')
+    parser.add_argument('--compare-ligands', nargs='+', default=None, metavar='ENTRY',
+        help='Multi-ligand comparative interaction & occupancy profiler across 2+ '
+             'ligands bound to the same protein: accepts complex files (.pdb/.cif/'
+             '.pdbqt), docked ligand files (with --protein), live MD topology:traj '
+             'pairs (e.g. a.pdb:a.xtc b.pdb:b.dcd), completed PandaMap trajectory '
+             'output folders, or a mix. Generates comparative_occupancy_heatmap.png/'
+             '.html, comparative_occupancy_table.csv, comparative_contact_types.csv, '
+             '.json, and a summary report')
+    parser.add_argument('--labels', nargs='+', default=None, metavar='NAME',
+        help='Custom display labels (in order) for each entry passed to '
+             '--compare-ligands')
     parser.add_argument('--no-campaign-plot', action='store_true',
         help='Skip drawing campaign_sar_landscape.png in batch / --all-poses mode')
     parser.add_argument('--show-nearby', action='store_true',
@@ -870,6 +882,77 @@ def main():
         return 1
 
     try:
+        if args.compare_ligands:
+            load_color_scheme(args.color_scheme)
+            raw_entries = list(args.compare_ligands)
+            expanded_entries = []
+            for item in raw_entries:
+                if (os.path.isdir(item)
+                        and not os.path.isfile(os.path.join(item, 'trajectory_occupancy.csv'))
+                        and not os.path.isfile(os.path.join(item, 'contact_occupancy.csv'))):
+                    exts = DOCKING_LIGAND_EXTENSIONS if args.protein else None
+                    expanded_entries.extend(
+                        expand_structure_paths([item], extensions=exts)
+                        if exts else expand_structure_paths([item])
+                    )
+                else:
+                    expanded_entries.append(item)
+            if len(expanded_entries) < 2:
+                print("Error: --compare-ligands requires at least 2 complexes, ligand files, "
+                      "topology:trajectory pairs, or trajectory output folders.")
+                return 1
+            out_ext = os.path.splitext(args.output)[1] if args.output else '.png'
+            outdir = args.outdir or (
+                os.path.dirname(os.path.abspath(args.output))
+                if args.output and os.path.dirname(args.output)
+                else 'pandamap_comparative'
+            )
+            lig_rn = args.ligand if (args.ligand and not is_ligand_file(args.ligand)) else None
+            comp = compare_ligands(
+                expanded_entries,
+                output_dir=outdir,
+                labels=args.labels,
+                protein_file=args.protein,
+                ligand_resname=lig_rn,
+                min_occupancy=args.min_occupancy,
+                dpi=args.dpi,
+                title=args.title,
+                color_scheme=args.color_scheme,
+                interactive=not args.no_interactive,
+                output_format=out_ext or '.png',
+                strict_halogens=args.strict_halogens,
+                strict_hbond_geometry=args.strict_hbond_geometry,
+                water_angle_check=args.water_angle_check,
+                protonate=bool(args.protonate or args.ph is not None),
+                ph=7.4 if args.ph is None else args.ph,
+                charge_overrides=args.charge,
+                smiles=args.smiles,
+                start=args.start,
+                end=args.end,
+                threads=args.threads,
+            )
+            if args.output and os.path.abspath(args.output) != os.path.abspath(comp['heatmap_png']):
+                import shutil
+                os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
+                shutil.copy2(comp['heatmap_png'], args.output)
+                comp['heatmap_png'] = args.output
+            cnts = comp['data']['counts_by_class']
+            say(f"Comparative ligand occupancy analysis complete ({len(comp['data']['ligands'])} ligands, "
+                f"{len(comp['data']['residues'])} pocket residues: "
+                f"{cnts['Conserved Core']} conserved core, {cnts['Differential']} differential, "
+                f"{cnts['Ligand-Specific']} ligand-specific):")
+            say(f"  Heatmap plate:    {comp['heatmap_png']}")
+            if comp.get('heatmap_html'):
+                say(f"  Interactive HTML: {comp['heatmap_html']}")
+            say(f"  Occupancy table:  {comp['occupancy_table_csv']}")
+            say(f"  Contact types:    {comp['contact_types_csv']}")
+            say(f"  JSON summary:     {comp['json_path']}")
+            say(f"  Text report:      {comp['report_txt']}")
+            code = 0
+            if checker is not None:
+                checker.join(timeout=1.5)
+            return code
+
         mode, target, ligand_sources, ligand_resname = _resolve_inputs(args)
         load_color_scheme(args.color_scheme)        # a bad name fails before the analysis
         is_traj = bool(

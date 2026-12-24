@@ -71,6 +71,8 @@ from .ternary_map import analyze_ternary_interface, draw_ternary_map
 from .confidence_map import analyze_confidence_audit, draw_confidence_map
 from .pocket_morph import analyze_pocket_morph, draw_pocket_morph
 from .fragment_merge import analyze_fragment_merge, draw_fragment_merge
+from .comparative_occupancy import (analyze_comparative_occupancy, compare_ligands,
+                                    draw_comparative_occupancy)
 from .figure_parts import NATURE_FONT_RC, apply_nature_typography
 from .ligand_charges import (atom_display_label, format_atom_charge_label,
                              parse_charge_overrides, perceive_ligand_protonation)
@@ -120,10 +122,12 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "analyze_confidence_audit", "draw_confidence_map",
            "analyze_pocket_morph", "draw_pocket_morph",
            "analyze_fragment_merge", "draw_fragment_merge",
+           "compare_ligands", "analyze_comparative_occupancy",
+           "draw_comparative_occupancy",
            "perceive_ligand_protonation", "parse_charge_overrides",
            "format_atom_charge_label", "atom_display_label",
            "NATURE_FONT_RC", "apply_nature_typography"]
-__version__ = "4.16.0"  # fallback when the package metadata is unavailable
+__version__ = "4.17.0"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:
