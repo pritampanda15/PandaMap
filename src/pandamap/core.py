@@ -56,7 +56,8 @@ EXTRA_STYLES = ('chord', 'hydration', 'contour', 'pharmacophore', 'rdkit', 'matr
                 'strata', 'peel', 'xray',
                 'energy', 'lattice', 'spectrum', 'growth', 'strain', 'selectivity',
                 'esp', 'tunnel', 'wiring', 'metallo',
-                'covalent', 'ternary', 'confidence')   # drawn only when asked for
+                'covalent', 'ternary', 'confidence',
+                'origami', 'torque', 'desolv', 'bioisostere', 'coop')   # drawn only when asked for
 _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'pharmacophore': ('ligand_maps', 'draw_pharmacophore_map'),
                'rdkit': ('rdkit_view', 'draw_rdkit_depiction'),
@@ -82,7 +83,12 @@ _EXTRA_DRAW = {'contour': ('ligand_maps', 'draw_contour_map'),
                'metallo': ('metallo_map', 'draw_metallo_map'),
                'covalent': ('covalent_map', 'draw_covalent_map'),
                'ternary': ('ternary_map', 'draw_ternary_map'),
-               'confidence': ('confidence_map', 'draw_confidence_map')}
+               'confidence': ('confidence_map', 'draw_confidence_map'),
+               'origami': ('pocket_origami', 'draw_pocket_origami'),
+               'torque': ('force_clamp', 'draw_force_clamp'),
+               'desolv': ('desolvation_map', 'draw_desolvation_map'),
+               'bioisostere': ('bioisostere_map', 'draw_bioisostere_map'),
+               'coop': ('coop_network', 'draw_coop_network')}
 _DIAGRAM_SUFFIX = {'modern': '_modern', 'classic': '_classic', '3d': '_3d'}
 
 # Water bridges: both hydrogen bonds within this distance window (Angstrom) and
@@ -1826,7 +1832,9 @@ class HybridProtLigMapper:
                                 interactive=interactive)
             elif style == 'peel':
                 extra_kw.update(show_hydrophobic=pocket_hydrophobic)
-            elif style in ('energy', 'spectrum', 'growth', 'esp', 'metallo', 'covalent', 'ternary'):
+            elif style in ('energy', 'spectrum', 'growth', 'esp', 'metallo',
+                           'covalent', 'ternary', 'origami', 'torque',
+                           'desolv', 'bioisostere', 'coop'):
                 extra_kw.update(interactive=interactive)
             elif style == 'confidence':
                 extra_kw.update(interactive=interactive, confidence=confidence)

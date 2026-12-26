@@ -45,7 +45,7 @@ pandamap complex.pdb
 ```
 
 > **Already have PandaMap installed?** Upgrade with `pip install --upgrade pandamap`.
-> Now featuring **31 single-structure diagram styles + 7 exporters + dual-complex / batch / MD intelligence plates** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) and zero new dependencies — led by **Covalent Warhead & Bürgi–Dunitz Geometry Audits** (`--diagrams covalent`), **PROTAC / Molecular Glue Ternary Interface Maps** (`--diagrams ternary`), **AI-Folding Confidence & Hallucination Autopsies** (`--diagrams confidence`), **Apo-to-Holo Induced-Fit Pocket Morphs** (`--compare apo.pdb --morph`), **FBDD Fragment Merging & Linker-Vector Blueprints** (`--compare frag2.pdb --merge`), **MetalloMap Coordination Wheels & CYP450/Heme Site-of-Metabolism Audits** (`--diagrams metallo`, with full metalloprotein docking support for `ATOM`-record PDBQT metals, AutoDock4Zn `TZ` stripping, heme `FE` cofactors, explicit `ligand ↔ metal` chelation bonds, Bond Valence Sum, and Yang $\tau_4$ / Addison $\tau_5$ geometry validation), **Electrostatic Complementarity & Field-Line Maps** (`--diagrams esp`), **3D Escape Tunnel & Bottleneck Channel Maps** (`--diagrams tunnel`), **Secondary-Structure Coupling & Second-Shell Wiring** (`--diagrams wiring`), **Dual-Complex ΔΔE & Steric Volume-Delta Autopsies** (`--compare mut.pdb --diff-energy`), **Hierarchically Clustered Docking-Campaign SAR Landscapes** (auto-generated in batch / `--all-poses`), and **MD Binding-Mode Microstates & Cooperative Contact Networks** (auto-generated in `--traj`), alongside **3-Layer Exploded Pocket Stratigraphy** (`strata` + `--strata-movie`), **Azimuthal Peel-Back Dome** (`peel` + `--peel-movie`), **X-Ray Glass & CT Tomography** (`xray` + `--xray-movie`), **Three.js PBR Cinema Viewer** (`--cinema`), **separate protein + ligand loading** (`--protein` / `--ligand`), **OpenMM `.dcd` + AMBER NetCDF + GROMACS `.xtc`** Rust MD engine, **Growth-Vector / Torsion-Strain / Selectivity / Mollweide / RustWater GIST**, **AtomicDockExplain Energy / LIGSITE Lattice / SAR Spectrum**, **Tomographic Section & Atlas**, **Pharmacophore / Contour / Circos Chord / RDKit / Matrix / Sequence / Flow / Geometry / Hydration / Difference**, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and **Publication Plates**.
+> Now featuring **36 single-structure diagram styles + 7 exporters + multi-ligand comparative / dual-complex / batch / MD intelligence plates** with **global Nature Portfolio typography** (Arial / Helvetica, editable PDF/SVG vector text) and zero new dependencies — led by **Pocket Origami Curvilinear Unrolled Cylinder Blueprints** (`--diagrams origami`), **Mechanical Force-Clamp & Torque Seismographs** (`--diagrams torque`), **Desolvation 'Water-Tax' & Burial ROI Maps** (`--diagrams desolv`), **MedChem Scaffold-Hop & Bioisostere Blueprints** (`--diagrams bioisostere`), **Cooperative Anchor Clique & Coupling Networks** (`--diagrams coop`), **Multi-Ligand Comparative Occupancy Heatmaps** (`--compare-ligands`), **Formal-Charge & pH Protonation Perception** (`--protonate` / `--charge` / `--smiles`), **Covalent Warhead & Bürgi–Dunitz Geometry Audits** (`--diagrams covalent`), **PROTAC / Molecular Glue Ternary Interface Maps** (`--diagrams ternary`), **AI-Folding Confidence & Hallucination Autopsies** (`--diagrams confidence`), **Apo-to-Holo Induced-Fit Pocket Morphs** (`--compare apo.pdb --morph`), **FBDD Fragment Merging & Linker-Vector Blueprints** (`--compare frag2.pdb --merge`), **MetalloMap Coordination Wheels & CYP450/Heme Site-of-Metabolism Audits** (`--diagrams metallo`, with full metalloprotein docking support for `ATOM`-record PDBQT metals, AutoDock4Zn `TZ` stripping, heme `FE` cofactors, explicit `ligand ↔ metal` chelation bonds, Bond Valence Sum, and Yang $\tau_4$ / Addison $\tau_5$ geometry validation), **Electrostatic Complementarity & Field-Line Maps** (`--diagrams esp`), **3D Escape Tunnel & Bottleneck Channel Maps** (`--diagrams tunnel`), **Secondary-Structure Coupling & Second-Shell Wiring** (`--diagrams wiring`), **Dual-Complex ΔΔE & Steric Volume-Delta Autopsies** (`--compare mut.pdb --diff-energy`), **Hierarchically Clustered Docking-Campaign SAR Landscapes** (auto-generated in batch / `--all-poses`), and **MD Binding-Mode Microstates & Cooperative Contact Networks** (auto-generated in `--traj`), alongside **3-Layer Exploded Pocket Stratigraphy** (`strata` + `--strata-movie`), **Azimuthal Peel-Back Dome** (`peel` + `--peel-movie`), **X-Ray Glass & CT Tomography** (`xray` + `--xray-movie`), **Three.js PBR Cinema Viewer** (`--cinema`), **separate protein + ligand loading** (`--protein` / `--ligand`), **OpenMM `.dcd` + AMBER NetCDF + GROMACS `.xtc`** Rust MD engine, **Growth-Vector / Torsion-Strain / Selectivity / Mollweide / RustWater GIST**, **AtomicDockExplain Energy / LIGSITE Lattice / SAR Spectrum**, **Tomographic Section & Atlas**, **Pharmacophore / Contour / Circos Chord / RDKit / Matrix / Sequence / Flow / Geometry / Hydration / Difference**, **AlphaFold 3 / Boltz / Chai-1** confidence overlays, pose validation (`--validate`), and **Publication Plates**.
 
 That one command writes three diagrams of the same binding site:
 
@@ -132,6 +132,18 @@ Dedicated **modality-specific Nature 183 mm plates** for **covalent inhibitors**
 |:---:|:---:|
 | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/confidence_1m17.png" width="435"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/fragment_merge_mpro.png" width="435"> |
 | Atom pLDDT, zoomed Pocket×Ligand PAE submatrix & \|ΔE\| vs. PAE trust quadrant | 3D-aligned fragment overlay, merge core, steric-clear linker vectors & merged LE |
+
+Five **biophysical & medicinal-chemistry diagnostic blueprints** (`--diagrams origami torque desolv bioisostere coop`, zero extra dependencies + offline `.html` ledgers):
+
+| Pocket Origami unrolled cylinder (`origami`) | Mechanical Force-Clamp & Torque (`torque`) | Desolvation Water-Tax & ROI (`desolv`) |
+|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/origami_1m17.png?v=4.17.5" alt="PandaMap Pocket Origami Curvilinear Unrolled Cylinder Blueprint" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/torque_1m17.png?v=4.17.5" alt="PandaMap Mechanical Force-Clamp and Torque Seismograph" width="285"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/desolv_1m17.png?v=4.17.5" alt="PandaMap Desolvation Water-Tax and Burial ROI Map" width="285"> |
+| 360° wall unroll along ligand spine + pinch corridor | Soft-core AMBER force tethers, cantilever & 6-axis cage | Shrake–Rupley burial rings & unpaid polar traps |
+
+| MedChem Scaffold-Hop & Bioisostere (`bioisostere`) | Cooperative Anchor Clique Network (`coop`) |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/bioisostere_1m17.png?v=4.17.5" alt="PandaMap MedChem Scaffold-Hop and Bioisostere Blueprint" width="435"> | <img src="https://raw.githubusercontent.com/pritampanda15/PandaMap/main/docs/images/coop_1m17.png?v=4.17.5" alt="PandaMap Cooperative Anchor Clique and Coupling Network" width="435"> |
+| Pure-graph fragment GE, Keep/Grow/Core-Hop/Replace zones & edit card | Upper-triangular clique matrix (`R`/`A`/`2°`/`W`), chord ring & clique synergy |
 
 <sub>EGFR kinase with erlotinib (PDB 1M17, ligand AQ4). The file is in `example/`, and the
 [example gallery](https://github.com/pritampanda15/PandaMap/tree/main/example) shows every output for five structures.</sub>
@@ -252,6 +264,11 @@ to the folder given with `--outdir`:
 | `--diagrams ... covalent` | `complex_interactions_covalent.png` + `.html` | Nature 183 mm Covalent Warhead & Bürgi–Dunitz Geometry Audit (adduct & pre-covalent trajectory, 95°–120° BD feasibility map, Flippin–Lodge offset, oxyanion hole, pKa activators & scaffold ΔE) (+ `.html`) |
 | `--diagrams ... ternary` | `complex_interactions_ternary.png` + `.html` | Nature 183 mm PROTAC / Molecular Glue Ternary Interface Map (split POI/E3 hemispheres, ligand partitioning, direct de novo induced PPI arcs & cooperativity energy split) (+ `.html`) |
 | `--diagrams ... confidence` | `complex_interactions_confidence.png` + `.html` | Nature 183 mm AF3 / Boltz-2 / Chai-1 Confidence & Hallucination Autopsy (atom pLDDT/PAE map, zoomed Pocket×Ligand PAE submatrix & \|ΔE\| vs. PAE trust quadrant; B-factor disorder fallback on X-ray PDBs) (+ `.html`) |
+| `--diagrams ... origami` | `1m17_interactions_origami.png` + `.html` | Nature 183 mm Pocket Origami: 360° curvilinear unrolled cylinder pocket wall clearance sheet aligned 1:1 with the ligand skeleton rail, radial pinch corridor & polar Deep/Mid/Mouth cross-sections (+ `.html`) |
+| `--diagrams ... torque` | `1m17_interactions_torque.png` + `.html` | Nature 183 mm Mechanical Force-Clamp & Torque Seismograph: pairwise soft-core AMBER + H-bond 3D force tethers vs. steric pushbacks, core-to-tail cantilever decay & 6-axis 3D cage restraint radar (+ `.html`) |
+| `--diagrams ... desolv` | `1m17_interactions_desolv.png` + `.html` | Nature 183 mm Desolvation 'Water-Tax' & Burial ROI Map: 92-point Shrake–Rupley atomic burial rings, tax-vs-payback budget waterfall & burial vs. ROI phase portrait exposing unpaid polar traps (+ `.html`) |
+| `--diagrams ... bioisostere` | `1m17_interactions_bioisostere.png` + `.html` | Nature 183 mm MedChem Scaffold-Hop & Bioisostere Blueprint: pure-graph ring/linker/substituent decomposition fusing Group Efficiency (`GE`), H-bonds, burial, strain & exits into `Keep`/`Grow`/`Core-Hop`/`Replace` prescriptions (+ `.html`) |
+| `--diagrams ... coop` | `1m17_interactions_coop.png` + `.html` | Nature 183 mm Cooperative Anchor Clique & Coupling Network: upper-triangular residue cooperativity matrix (`R`/`A`/`2°`/`W`/`P`), circular clique chord ring & energy-ranked cooperative anchor clique bars (+ `.html`) |
 | `--diagrams ... growth` | `1m17_interactions_growth.png` + `.html` | Nature 183 mm 2D Growth-Vector & Steric Exclusion Map (emerald subpocket cones Å / Å³, blue solvent/PROTAC exits & hatched steric bumpers `<3.6 Å`) + `.html` |
 | `--diagrams ... strain` | `1m17_interactions_strain.png` + `.html` | Nature 183 mm 2D Torsion Strain & Conformational Entropy Map (empirical CSD dihedral gauges, flexible-tail entropy ribbons & MD `−TΔS`) + `.html` |
 | `--diagrams ... selectivity` | `1m17_interactions_selectivity.png` + `.html` | Nature 183 mm 2D Selectivity & Clinical Resistance Map (family conservation % anchors vs. selectivity pockets + clinical resistance mutations via built-in panels, `--selectivity-data`, or `--uniprot`) + `.html` |
@@ -1037,7 +1054,8 @@ Diagrams:
                           geometry, section, atlas, mollweide, strata, peel,
                           xray, energy, lattice, spectrum, growth, strain,
                           selectivity, esp, tunnel, wiring, metallo, covalent,
-                          ternary, confidence, all or none
+                          ternary, confidence, origami, torque, desolv,
+                          bioisostere, coop, all or none
                           (default: modern, classic and 3d for one structure,
                           modern in batch mode). The first is written to
                           --output; the others get a _<style> suffix
@@ -1256,10 +1274,15 @@ mapper.visualize("site_metallo.pdf", style="metallo")     # MetalloMap coordinat
 mapper.visualize("site_cov.pdf", style="covalent")        # Covalent warhead & Bürgi–Dunitz geometry audit (+ .html)
 mapper.visualize("site_ternary.pdf", style="ternary")     # PROTAC / molecular glue ternary PPI cooperativity (+ .html)
 mapper.visualize("site_conf.pdf", style="confidence")     # AF3 / Boltz-2 / Chai-1 confidence & PAE autopsy (+ .html)
+mapper.visualize("site_origami.pdf", style="origami")     # Pocket Origami 360° unrolled cylinder blueprint (+ .html)
+mapper.visualize("site_torque.pdf", style="torque")       # Mechanical Force-Clamp & Torque Seismograph (+ .html)
+mapper.visualize("site_desolv.pdf", style="desolv")       # Desolvation 'Water-Tax' & Burial ROI Map (+ .html)
+mapper.visualize("site_bio.pdf", style="bioisostere")     # MedChem Scaffold-Hop & Bioisostere Blueprint (+ .html)
+mapper.visualize("site_coop.pdf", style="coop")           # Cooperative Anchor Clique & Coupling Network (+ .html)
 mapper.visualize("site_moll.pdf", style="mollweide")      # 360° equal-area Mollweide cavity globe
 mapper.visualize("site_gist.png", style="hydration", gist_data="rustwater_sites.json")
 
-# Dual-complex ΔΔE autopsy, campaign SAR & MD microstates
+# Dual-complex ΔΔE autopsy, campaign SAR, MD microstates & v4.17.5 analyzers
 from pandamap import (draw_diff_energy, draw_campaign_sar, draw_md_microstates,
                       compute_electrostatic_complementarity, analyze_escape_tunnels,
                       analyze_wiring, compute_diff_energy, analyze_md_microstates,
@@ -1268,7 +1291,12 @@ from pandamap import (draw_diff_energy, draw_campaign_sar, draw_md_microstates,
                       analyze_ternary_interface, draw_ternary_map,
                       analyze_confidence_audit, draw_confidence_map,
                       analyze_pocket_morph, draw_pocket_morph,
-                      analyze_fragment_merge, draw_fragment_merge)
+                      analyze_fragment_merge, draw_fragment_merge,
+                      analyze_pocket_origami, draw_pocket_origami,
+                      analyze_force_clamp, draw_force_clamp,
+                      analyze_desolvation_roi, draw_desolvation_map,
+                      analyze_bioisostere_fragments, draw_bioisostere_map,
+                      analyze_cooperativity, draw_coop_network)
 draw_diff_energy(mapper_wt, mapper_mut, "wt_vs_mut_diff_energy.png")
 draw_md_microstates("md_results/trajectory_fingerprints.csv", "md_microstates.png")
 
