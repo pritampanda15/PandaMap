@@ -16,7 +16,8 @@ import numpy as np
 from Bio.PDB.DSSP import DSSP
 # Set matplotlib backend to 'Agg' BEFORE importing pyplot
 import matplotlib
-matplotlib.use('Agg')  # This must come before any pyplot import
+from .utils.mpl_backend import use_agg_unless_notebook
+use_agg_unless_notebook()
 import matplotlib.pyplot as plt
 import matplotlib.colors
 from matplotlib.colors import to_rgb
@@ -2795,7 +2796,8 @@ class HybridProtLigMapper:
         from .render_3d import render_contacts_3d
         return render_contacts_3d(self, output_file=output_file, **kwargs)
 
-    def generate_interaction_plots(self, output_file='interaction_report.png', dpi=300):
+    def generate_interaction_plots(self, output_file='interaction_report.png', dpi=300,
+                                   save_panels=False, panels=None, return_fig=False):
         """
         Draw the graphical interaction report: one publication-style figure
         with five panels that explain the binding site at a glance.
@@ -2807,10 +2809,16 @@ class HybridProtLigMapper:
           e  per-type contribution to the empirical dG estimate
 
         The extension of ``output_file`` selects the format (.png, .pdf,
-        .svg).  Returns the path written, or None when nothing was detected.
+        .svg).  Set ``save_panels=True`` to also export each panel as a
+        standalone image (``<stem>_panel_a<ext>``, ...).  Set
+        ``return_fig=True`` (or ``output_file=None``) to return a Matplotlib
+        ``Figure`` for Jupyter display.
         """
         from .report_figure import draw_report_figure
-        return draw_report_figure(self, output_file=output_file, dpi=dpi)
+        return draw_report_figure(
+            self, output_file=output_file, dpi=dpi,
+            save_panels=save_panels, panels=panels, return_fig=return_fig,
+        )
 
     def generate_cinema_view(self, output_file='pandamap_cinema.html',
                              title=None, include_multipose=True):
@@ -2900,12 +2908,18 @@ class HybridProtLigMapper:
     def generate_publication_figure(self, output_file='publication_plate.png',
                                     journal='nature', dpi=300, title=None,
                                     color_scheme=None, confidence=None,
-                                    write_caption=True):
+                                    write_caption=True, save_panels=False,
+                                    panels=None, return_fig=False):
         """
         Draw a journal-ready 4-panel PandaMap Publication Plate (2D map with
-        binding-pocket pharmacophore contour, 3D contacts, distance validation,
-        and X-ray B-factor / AF3 pLDDT-PAE / docking diagnostics) plus an
-        auto-generated manuscript caption.
+        binding-pocket pharmacophore contour, contact distance matrix, distance
+        validation, and X-ray B-factor / AF3 pLDDT-PAE / docking diagnostics)
+        plus an auto-generated manuscript caption.
+
+        Set ``save_panels=True`` (or pass ``panels=('a', 'c')``) to also save
+        each panel individually (``<stem>_panel_a<ext>``, etc.).  Set
+        ``return_fig=True`` (or ``output_file=None``) to receive the live
+        Matplotlib ``Figure`` in ``result['figure']`` for Jupyter display.
         """
         from .pub_figure import draw_publication_plate
         conf = confidence if confidence is not None else getattr(self, 'confidence_data', None)
@@ -2918,6 +2932,9 @@ class HybridProtLigMapper:
             color_scheme=color_scheme,
             confidence=conf,
             write_caption=write_caption,
+            save_panels=save_panels,
+            panels=panels,
+            return_fig=return_fig,
         )
 
     def run_analysis(self, output_file=None, use_dssp=True, generate_report=False,

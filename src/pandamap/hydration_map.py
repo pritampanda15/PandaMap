@@ -25,7 +25,8 @@ from collections import defaultdict
 
 import numpy as np
 import matplotlib
-matplotlib.use('Agg')
+from .utils.mpl_backend import use_agg_unless_notebook
+use_agg_unless_notebook()
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
 from matplotlib.lines import Line2D

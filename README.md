@@ -1133,6 +1133,8 @@ Reports and data:
                           (.png, .pdf or .svg)
   --pub-figure [FILE]     Journal-ready 4-panel Publication Plate + caption
   --journal PRESET        Column-width preset: nature, jmc, acs, science, cell
+  --split-panels          Also save each sub-panel of --pub-figure, --plots, and
+                          --traj timeline as standalone *_panel_a/b/c... images
   --csv [FILE]            Every interaction as a CSV row
   --json [FILE]           The whole analysis as JSON (adds the interaction
                           score when --score is given)
@@ -1324,9 +1326,27 @@ data = mapper.interactions_as_dict()
 print(data["summary"]["by_type"])
 
 # Summary figure and interaction score
-mapper.generate_interaction_plots("site_report.png")
+mapper.generate_interaction_plots("site_report.png", save_panels=True)
 result = mapper.interaction_score()
 print(f"score {result['score']:.2f}: {result['interpretation']}")
+
+# Individual panels & Jupyter Notebook inline display
+import pandamap as pm
+
+# Render any of PandaMap's 36 diagram styles inline in one line (PNG or SVG)
+pm.show_diagram("example/1m17.pdb", ligand="AQ4", style="pharmacophore")
+pm.show_diagram("example/1m17.pdb", ligand="AQ4", style="origami", format="svg")
+
+# Save Publication Plate panels individually (a/2d, b/matrix, c/distances, d/diagnostics)
+pub = pm.draw_publication_plate(mapper, "plate.png", save_panels=True)
+print(pub["panel_paths"])           # {'a': 'plate_panel_a.png', 'b': ..., 'c': ..., 'd': ...}
+pm.show_publication_panel(mapper, panel="distances")        # inline in Jupyter
+fig = pm.draw_publication_panel(mapper, panel="matrix")     # returns live Matplotlib Figure
+
+# Save or display individual MD / AMBER Trajectory Timeline panels (a/occupancy, b/contacts, c/score)
+pm.draw_trajectory_timeline("pandamap_traj/", output_file="timeline.png", save_panels=True)
+pm.show_trajectory_panel("pandamap_traj/", panel="contacts")  # inline in Jupyter
+fig_occ = pm.draw_trajectory_panel("pandamap_traj/", panel="occupancy")  # live Figure (or pass ax=)
 
 # Raw contacts: BioPython atoms and residues
 for itype, contacts in mapper.interactions.items():

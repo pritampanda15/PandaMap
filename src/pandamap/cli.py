@@ -348,6 +348,10 @@ def build_parser(version):
     parser.add_argument('--journal', default='nature',
         choices=['nature', 'jmc', 'acs', 'science', 'cell'],
         help='Journal column-width preset for --pub-figure (default: nature)')
+    parser.add_argument('--split-panels', action='store_true',
+        help='Also save each sub-panel of multi-panel figures (--pub-figure, '
+             '--plots, and --traj timeline) as its own standalone image '
+             '(*_panel_a.png, *_panel_b.png, ...)')
     parser.add_argument('--pocket-contour', action='store_true',
         help='Draw the smooth binding-pocket pharmacophore contour envelope on '
              'the modern 2D diagram')
@@ -475,6 +479,7 @@ def _run_trajectory(args, topology_file, say, ligand_file=None, ligand_resname=N
         movie_fps=args.movie_fps,
         movie_frames=args.movie_frames,
         threads=args.threads,
+        save_panels=args.split_panels,
     )
     say(f"Trajectory analysis complete: {result['n_frames']} frames in "
         f"{result['elapsed_sec']:.3f}s ({result['frames_per_sec']:.0f} frames/s)")
@@ -486,6 +491,9 @@ def _run_trajectory(args, topology_file, say, ligand_file=None, ligand_resname=N
         say(f"  Fingerprints CSV: {result['fingerprints_csv']}")
     if result['timeline_png']:
         say(f"  Timeline figure:  {result['timeline_png']}")
+    if result.get('timeline_panels'):
+        for pkey, ppath in sorted(result['timeline_panels'].items()):
+            say(f"  Timeline panel {pkey}: {ppath}")
     if result.get('occupancy_map_png'):
         say(f"  Occupancy map:    {result['occupancy_map_png']}")
     if result.get('chord_png'):
@@ -724,7 +732,8 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
     if args.plots:
         mapper.generate_interaction_plots(
             args.plots if isinstance(args.plots, str) else f"{out_stem}_report.png",
-            dpi=args.dpi)
+            dpi=args.dpi,
+            save_panels=args.split_panels)
     if args.pub_figure:
         pub = mapper.generate_publication_figure(
             args.pub_figure if isinstance(args.pub_figure, str) else f"{out_stem}_pub_{args.journal}.png",
@@ -733,10 +742,13 @@ def _run_single(args, structure_file, say, ligand_file=None, ligand_resname=None
             title=args.title,
             color_scheme=args.color_scheme,
             confidence=mapper.confidence_data,
+            save_panels=args.split_panels,
         )
         say(f"Publication plate ({args.journal}) saved to: {pub['image_path']}")
         if pub.get('caption_path'):
             say(f"Figure caption saved to: {pub['caption_path']}")
+        for pkey, ppath in sorted((pub.get('panel_paths') or {}).items()):
+            say(f"Publication panel {pkey} saved to: {ppath}")
 
     if args.report or args.validate:
         if os.path.exists(report_file):

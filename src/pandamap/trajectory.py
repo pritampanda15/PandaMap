@@ -225,21 +225,68 @@ def analyze_trajectory(structure_file, ligand_resname=None,
     }
 
 
-def _draw_trajectory_timeline(summary_csv, occupancy_csv, snapshots, output_file,
-                              title=None, dpi=200):
-    """
-    Render a publication-style three-panel MD trajectory overview figure:
-      a) Top residue contact occupancy (%) across all frames
-      b) Total interactions & hydrogen bonds vs simulation time (ns)
-         (vertical markers indicate rendered snapshot timestamps)
-      c) Empirical interaction score vs simulation time (ns)
-    """
+TRAJECTORY_PANELS = ('a', 'b', 'c')
+_TRAJ_PANEL_ALIASES = {
+    'a': 'a', 'occupancy': 'a', 'residues': 'a',
+    'b': 'b', 'contacts': 'b', 'counts': 'b', 'hbonds': 'b',
+    'c': 'c', 'score': 'c', 'energy': 'c',
+}
+
+
+def _resolve_traj_panel(panel):
+    key = str(panel or '').strip().lower()
+    if key in _TRAJ_PANEL_ALIASES:
+        return _TRAJ_PANEL_ALIASES[key]
+    raise ValueError(
+        f"Unknown trajectory panel {panel!r}. "
+        "Use one of: 'a' ('occupancy'), 'b' ('contacts'), 'c' ('score')."
+    )
+
+
+def _resolve_traj_panels(panels):
+    if panels is None:
+        return list(TRAJECTORY_PANELS)
+    if isinstance(panels, str):
+        panels = [panels]
+    out = []
+    for p in panels:
+        k = _resolve_traj_panel(p)
+        if k not in out:
+            out.append(k)
+    return out
+
+
+def _resolve_trajectory_inputs(summary_csv, occupancy_csv=None, snapshots=None):
+    """Accept either explicit CSV paths or a PandaMap trajectory output directory."""
+    import json as _json
+    if os.path.isdir(summary_csv):
+        base_dir = summary_csv
+        summary_csv = os.path.join(base_dir, 'trajectory_summary.csv')
+        if occupancy_csv is None:
+            cand_occ = os.path.join(base_dir, 'residue_occupancy.csv')
+            occupancy_csv = cand_occ if os.path.isfile(cand_occ) else None
+        if snapshots is None:
+            cand_man = os.path.join(base_dir, 'manifest.json')
+            if os.path.isfile(cand_man):
+                try:
+                    with open(cand_man, encoding='utf-8') as fh:
+                        snapshots = _json.load(fh).get('snapshots', [])
+                except Exception:
+                    snapshots = []
+    elif occupancy_csv is None:
+        sib = os.path.join(os.path.dirname(os.path.abspath(summary_csv)), 'residue_occupancy.csv')
+        if os.path.isfile(sib):
+            occupancy_csv = sib
+    return summary_csv, occupancy_csv, list(snapshots or ())
+
+
+def _load_trajectory_timeline_data(summary_csv, occupancy_csv=None, snapshots=None):
     import csv
     import numpy as np
-    import matplotlib
-    matplotlib.use('Agg')
-    import matplotlib.pyplot as plt
 
+    summary_csv, occupancy_csv, snapshots = _resolve_trajectory_inputs(
+        summary_csv, occupancy_csv=occupancy_csv, snapshots=snapshots
+    )
     times_ns, total_ints, hbonds, water_b, scores = [], [], [], [], []
     with open(summary_csv, encoding='utf-8') as fh:
         for row in csv.DictReader(fh):
@@ -253,7 +300,7 @@ def _draw_trajectory_timeline(summary_csv, occupancy_csv, snapshots, output_file
         return None
 
     occ_rows = []
-    if os.path.isfile(occupancy_csv):
+    if occupancy_csv and os.path.isfile(occupancy_csv):
         with open(occupancy_csv, encoding='utf-8') as fh:
             for row in csv.DictReader(fh):
                 occ_rows.append((row['label'], float(row['occupancy_pct']), row.get('dominant_types', '')))
@@ -265,6 +312,204 @@ def _draw_trajectory_timeline(summary_csv, occupancy_csv, snapshots, output_file
     xlabel = 'Frame / Pose Index' if use_frame_axis else 'Simulation Time (ns)'
     snap_xs = [float(s['frame_idx']) if use_frame_axis else float(s['time_ns']) for s in snapshots]
 
+    return {
+        'times_ns': times_ns,
+        'total_ints': total_ints,
+        'hbonds': hbonds,
+        'water_b': water_b,
+        'scores': scores,
+        'occ_rows': occ_rows,
+        'x': x,
+        'xlabel': xlabel,
+        'snap_xs': snap_xs,
+    }
+
+
+def _draw_traj_panel_a(ax, data, show_letter=True):
+    import numpy as np
+    occ_rows = data['occ_rows']
+    if occ_rows:
+        labels = [r[0] for r in occ_rows]
+        vals = [r[1] for r in occ_rows]
+        ys = np.arange(len(labels))
+        colors = ['#00A087' if v >= 70 else ('#3C5488' if v >= 35 else '#8491B4') for v in vals]
+        ax.barh(ys, vals, height=0.68, color=colors, edgecolor='none')
+        for y, v in zip(ys, vals):
+            ax.text(min(v + 1.5, 102), y, f"{v:.1f}%", va='center', fontsize=8, color='#333333')
+        ax.set_yticks(ys)
+        ax.set_yticklabels(labels, fontsize=8.5)
+        ax.invert_yaxis()
+        ax.set_xlim(0, 114)
+        ax.set_xlabel('Contact Occupancy (%)', fontsize=9.5)
+    else:
+        ax.text(0.5, 0.5, 'No contacts detected', ha='center', va='center', transform=ax.transAxes)
+    heading = 'a  Top Residue Occupancy (All Frames)' if show_letter else 'Top Residue Occupancy (All Frames)'
+    ax.set_title(heading, loc='left', fontsize=10.5, fontweight='bold')
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    ax.grid(axis='x', color='#EAEAEA', lw=0.6)
+    ax.set_axisbelow(True)
+    return heading
+
+
+def _draw_traj_panel_b(ax, data, show_letter=True, show_xlabel=False):
+    x = data['x']
+    ax.plot(x, data['total_ints'], color='#3C5488', lw=1.2, alpha=0.85, label='Total contacts')
+    ax.plot(x, data['hbonds'], color='#00A087', lw=1.4, label='Hydrogen bonds')
+    if any(data['water_b']):
+        ax.plot(x, data['water_b'], color='#4DBBD5', lw=1.2, ls='--', label='Water bridges')
+    for sx in data['snap_xs']:
+        ax.axvline(sx, color='#E64B35', lw=0.7, ls=':', alpha=0.55)
+    ax.set_ylabel('Contacts (n)', fontsize=9.5)
+    if show_xlabel:
+        ax.set_xlabel(data['xlabel'], fontsize=9.5)
+    heading = 'b  Contacts Along Trajectory' if show_letter else 'Contacts Along Trajectory'
+    ax.set_title(heading, loc='left', fontsize=10.5, fontweight='bold')
+    ax.legend(frameon=False, fontsize=8.5, loc='upper right')
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    ax.grid(color='#EFEFEF', lw=0.6)
+    return heading
+
+
+def _draw_traj_panel_c(ax, data, show_letter=True):
+    import numpy as np
+    x = data['x']
+    sc = np.array(data['scores'], dtype=float)
+    ax.plot(x, sc, color='#B09C85', lw=0.9, alpha=0.75, label='Per-frame score')
+    if len(sc) >= 15:
+        win = max(5, len(sc) // 25)
+        kernel = np.ones(win) / win
+        smooth = np.convolve(sc, kernel, mode='valid')
+        offset = win // 2
+        ax.plot(x[offset:offset + len(smooth)], smooth, color='#E64B35', lw=1.8,
+                label=f'Rolling mean ({win} frames)')
+    for sx in data['snap_xs']:
+        ax.axvline(sx, color='#E64B35', lw=0.7, ls=':', alpha=0.55)
+    ax.set_xlabel(data['xlabel'], fontsize=9.5)
+    ax.set_ylabel('Interaction Score\n(kcal/mol scale)', fontsize=9.5)
+    heading = 'c  Empirical Interaction Score' if show_letter else 'Empirical Interaction Score'
+    ax.set_title(heading, loc='left', fontsize=10.5, fontweight='bold')
+    ax.legend(frameon=False, fontsize=8.5, loc='upper right')
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    ax.grid(color='#EFEFEF', lw=0.6)
+    return heading
+
+
+def draw_trajectory_panel(
+    summary_csv,
+    occupancy_csv=None,
+    panel='a',
+    snapshots=None,
+    output_file=None,
+    title=None,
+    dpi=200,
+    figsize=None,
+    ax=None,
+    return_fig=False,
+):
+    """
+    Draw a single standalone panel from the MD / AMBER Trajectory Timeline:
+      * ``'a'`` / ``'occupancy'``: Top residue contact occupancy (%)
+      * ``'b'`` / ``'contacts'``: Total contacts, H-bonds & water bridges vs. time
+      * ``'c'`` / ``'score'``: Empirical interaction score & rolling mean vs. time
+
+    ``summary_csv`` may be either ``trajectory_summary.csv`` OR a PandaMap
+    trajectory output directory containing ``trajectory_summary.csv`` and
+    ``residue_occupancy.csv``.
+
+    Pass ``ax=`` to draw into your own Matplotlib axes, ``output_file=`` to
+    save directly (``.png``, ``.svg``, ``.pdf``), or omit ``output_file`` (or
+    set ``return_fig=True``) to return a live Matplotlib ``Figure`` for inline
+    Jupyter Notebook display.
+    """
+    import matplotlib
+    from .utils.mpl_backend import use_agg_unless_notebook
+    use_agg_unless_notebook()
+    import matplotlib.pyplot as plt
+    from .figure_parts import apply_nature_typography
+
+    apply_nature_typography()
+    pkey = _resolve_traj_panel(panel)
+    data = _load_trajectory_timeline_data(summary_csv, occupancy_csv=occupancy_csv, snapshots=snapshots)
+    if data is None:
+        return None
+
+    default_sizes = {'a': (6.2, 6.2), 'b': (7.2, 3.8), 'c': (7.2, 3.8)}
+
+    if ax is not None:
+        if pkey == 'a':
+            _draw_traj_panel_a(ax, data, show_letter=False)
+        elif pkey == 'b':
+            _draw_traj_panel_b(ax, data, show_letter=False, show_xlabel=True)
+        else:
+            _draw_traj_panel_c(ax, data, show_letter=False)
+        if title:
+            ax.set_title(title, loc='left', fontsize=10.5, fontweight='bold')
+        return ax.figure if return_fig else ax
+
+    fig, ax_p = plt.subplots(figsize=figsize or default_sizes[pkey], facecolor='white')
+    if pkey == 'a':
+        _draw_traj_panel_a(ax_p, data, show_letter=False)
+    elif pkey == 'b':
+        _draw_traj_panel_b(ax_p, data, show_letter=False, show_xlabel=True)
+    else:
+        _draw_traj_panel_c(ax_p, data, show_letter=False)
+    if title:
+        ax_p.set_title(title, loc='left', fontsize=10.5, fontweight='bold')
+    fig.tight_layout()
+
+    if output_file is not None:
+        out_dir = os.path.dirname(os.path.abspath(output_file))
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+        fig.savefig(output_file, dpi=dpi, facecolor='white')
+        if return_fig:
+            return fig
+        plt.close(fig)
+        logger.info("Trajectory timeline panel '%s' saved to: %s", pkey, output_file)
+        return output_file
+
+    return fig
+
+
+def draw_trajectory_timeline(
+    summary_csv,
+    occupancy_csv=None,
+    snapshots=None,
+    output_file='trajectory_timeline.png',
+    title=None,
+    dpi=200,
+    save_panels=False,
+    panels=None,
+    return_fig=False,
+):
+    """
+    Render the publication-style three-panel MD trajectory overview figure:
+      a) Top residue contact occupancy (%) across all frames
+      b) Total interactions & hydrogen bonds vs simulation time (ns)
+         (vertical markers indicate rendered snapshot timestamps)
+      c) Empirical interaction score vs simulation time (ns)
+
+    ``summary_csv`` may be either ``trajectory_summary.csv`` OR a PandaMap
+    trajectory output folder.  Set ``save_panels=True`` (or pass
+    ``panels=('a', 'b')``) to also save each sub-panel individually as
+    ``<stem>_panel_a<ext>``, ``<stem>_panel_b<ext>``, ``<stem>_panel_c<ext>``.
+    Set ``return_fig=True`` (or ``output_file=None``) to return a live
+    Matplotlib ``Figure`` for inline Jupyter Notebook display.
+    """
+    import matplotlib
+    from .utils.mpl_backend import use_agg_unless_notebook
+    use_agg_unless_notebook()
+    import matplotlib.pyplot as plt
+    from .figure_parts import apply_nature_typography
+
+    apply_nature_typography()
+    data = _load_trajectory_timeline_data(summary_csv, occupancy_csv=occupancy_csv, snapshots=snapshots)
+    if data is None:
+        return None
+
     fig = plt.figure(figsize=(11.5, 7.6), facecolor='white')
     gs = fig.add_gridspec(2, 2, width_ratios=[1.05, 1.35], height_ratios=[1.0, 1.0],
                           wspace=0.30, hspace=0.32, left=0.11, right=0.97, top=0.90, bottom=0.09)
@@ -273,70 +518,44 @@ def _draw_trajectory_timeline(summary_csv, occupancy_csv, snapshots, output_file
     ax_cnt = fig.add_subplot(gs[0, 1])
     ax_scr = fig.add_subplot(gs[1, 1], sharex=ax_cnt)
 
-    # Panel a: Residue contact occupancy
-    if occ_rows:
-        labels = [r[0] for r in occ_rows]
-        vals = [r[1] for r in occ_rows]
-        ys = np.arange(len(labels))
-        colors = ['#00A087' if v >= 70 else ('#3C5488' if v >= 35 else '#8491B4') for v in vals]
-        ax_occ.barh(ys, vals, height=0.68, color=colors, edgecolor='none')
-        for y, v in zip(ys, vals):
-            ax_occ.text(min(v + 1.5, 102), y, f"{v:.1f}%", va='center', fontsize=8, color='#333333')
-        ax_occ.set_yticks(ys)
-        ax_occ.set_yticklabels(labels, fontsize=8.5)
-        ax_occ.invert_yaxis()
-        ax_occ.set_xlim(0, 114)
-        ax_occ.set_xlabel('Contact Occupancy (%)', fontsize=9.5)
-    else:
-        ax_occ.text(0.5, 0.5, 'No contacts detected', ha='center', va='center', transform=ax_occ.transAxes)
-    ax_occ.set_title('a  Top Residue Occupancy (All Frames)', loc='left', fontsize=10.5, fontweight='bold')
-    ax_occ.spines['top'].set_visible(False)
-    ax_occ.spines['right'].set_visible(False)
-    ax_occ.grid(axis='x', color='#EAEAEA', lw=0.6)
-    ax_occ.set_axisbelow(True)
+    _draw_traj_panel_a(ax_occ, data, show_letter=True)
+    _draw_traj_panel_b(ax_cnt, data, show_letter=True, show_xlabel=False)
+    _draw_traj_panel_c(ax_scr, data, show_letter=True)
 
-    # Panel b: Contact counts over time
-    ax_cnt.plot(x, total_ints, color='#3C5488', lw=1.2, alpha=0.85, label='Total contacts')
-    ax_cnt.plot(x, hbonds, color='#00A087', lw=1.4, label='Hydrogen bonds')
-    if any(water_b):
-        ax_cnt.plot(x, water_b, color='#4DBBD5', lw=1.2, ls='--', label='Water bridges')
-    for sx in snap_xs:
-        ax_cnt.axvline(sx, color='#E64B35', lw=0.7, ls=':', alpha=0.55)
-    ax_cnt.set_ylabel('Contacts (n)', fontsize=9.5)
-    ax_cnt.set_title('b  Contacts Along Trajectory', loc='left', fontsize=10.5, fontweight='bold')
-    ax_cnt.legend(frameon=False, fontsize=8.5, loc='upper right')
-    ax_cnt.spines['top'].set_visible(False)
-    ax_cnt.spines['right'].set_visible(False)
-    ax_cnt.grid(color='#EFEFEF', lw=0.6)
-
-    # Panel c: Interaction score over time
-    sc = np.array(scores, dtype=float)
-    ax_scr.plot(x, sc, color='#B09C85', lw=0.9, alpha=0.75, label='Per-frame score')
-    if len(sc) >= 15:
-        win = max(5, len(sc) // 25)
-        kernel = np.ones(win) / win
-        smooth = np.convolve(sc, kernel, mode='valid')
-        offset = win // 2
-        ax_scr.plot(x[offset:offset + len(smooth)], smooth, color='#E64B35', lw=1.8,
-                    label=f'Rolling mean ({win} frames)')
-    for sx in snap_xs:
-        ax_scr.axvline(sx, color='#E64B35', lw=0.7, ls=':', alpha=0.55)
-    ax_scr.set_xlabel(xlabel, fontsize=9.5)
-    ax_scr.set_ylabel('Interaction Score\n(kcal/mol scale)', fontsize=9.5)
-    ax_scr.set_title('c  Empirical Interaction Score', loc='left', fontsize=10.5, fontweight='bold')
-    ax_scr.legend(frameon=False, fontsize=8.5, loc='upper right')
-    ax_scr.spines['top'].set_visible(False)
-    ax_scr.spines['right'].set_visible(False)
-    ax_scr.grid(color='#EFEFEF', lw=0.6)
-
-    suptitle = title or f"PandaMap Trajectory Analysis ({len(times_ns):,} frames)"
-    if snap_xs:
-        suptitle += f" · {len(snap_xs)} rendered snapshots (dotted red)"
+    suptitle = title or f"PandaMap Trajectory Analysis ({len(data['times_ns']):,} frames)"
+    if data['snap_xs']:
+        suptitle += f" · {len(data['snap_xs'])} rendered snapshots (dotted red)"
     fig.suptitle(suptitle, fontsize=12.5, fontweight='bold', y=0.97)
-    fig.savefig(output_file, dpi=dpi, facecolor='white')
-    plt.close(fig)
-    logger.info("Trajectory timeline saved to: %s", output_file)
+
+    if output_file is not None:
+        out_dir = os.path.dirname(os.path.abspath(output_file))
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+        fig.savefig(output_file, dpi=dpi, facecolor='white')
+        if not return_fig:
+            plt.close(fig)
+        logger.info("Trajectory timeline saved to: %s", output_file)
+
+    if (save_panels or panels is not None) and output_file is not None:
+        stem, ext = os.path.splitext(output_file)
+        ext = ext or '.png'
+        for pkey in _resolve_traj_panels(panels):
+            draw_trajectory_panel(
+                summary_csv,
+                occupancy_csv=occupancy_csv,
+                panel=pkey,
+                snapshots=snapshots,
+                output_file=f"{stem}_panel_{pkey}{ext}",
+                dpi=dpi,
+            )
+
+    if return_fig or output_file is None:
+        return fig
     return output_file
+
+
+# Backwards-compatible internal alias
+_draw_trajectory_timeline = draw_trajectory_timeline
 
 
 def analyze_md_trajectory(
@@ -379,6 +598,7 @@ def analyze_md_trajectory(
     threads=0,
     water_shell_a=10.0,
     ligand_file=None,
+    save_panels=False,
 ):
     """
     Fast Rust-accelerated MD trajectory (OpenMM ``.dcd``/``.h5``, GROMACS
@@ -526,7 +746,9 @@ def analyze_md_trajectory(
                         base + ".json", include_score=True
                     )
                 if plots:
-                    p = mapper.generate_interaction_plots(base + "_report.png", dpi=dpi)
+                    p = mapper.generate_interaction_plots(
+                        base + "_report.png", dpi=dpi, save_panels=save_panels
+                    )
                     if p:
                         snap_out['outputs']['plots'] = p
                 if use_3d or offline_3d:
@@ -544,16 +766,25 @@ def analyze_md_trajectory(
             rendered_snapshots.append(snap_out)
 
     timeline_png = None
+    timeline_panels = {}
     if write_timeline:
         try:
-            timeline_png = _draw_trajectory_timeline(
+            tl_path = os.path.join(output_dir, 'trajectory_timeline.png')
+            timeline_png = draw_trajectory_timeline(
                 manifest['summary_csv'],
                 manifest['occupancy_csv'],
                 manifest.get('snapshots', []),
-                os.path.join(output_dir, 'trajectory_timeline.png'),
+                tl_path,
                 title=f"PandaMap MD Analysis: {os.path.basename(topology_file)} · {lig_name}",
                 dpi=max(150, min(dpi, 300)),
+                save_panels=save_panels,
             )
+            if save_panels and timeline_png:
+                tl_stem, tl_ext = os.path.splitext(tl_path)
+                for pkey in TRAJECTORY_PANELS:
+                    cand = f"{tl_stem}_panel_{pkey}{tl_ext}"
+                    if os.path.isfile(cand):
+                        timeline_panels[pkey] = cand
         except Exception as exc:
             logger.warning("Could not draw trajectory timeline: %s", exc)
 
@@ -701,6 +932,7 @@ def analyze_md_trajectory(
         'fingerprints_csv': fp_csv,
         'manifest_json': manifest['manifest_json'],
         'timeline_png': timeline_png,
+        'timeline_panels': timeline_panels,
         'occupancy_map_png': occupancy_map_png,
         'chord_png': chord_png,
         'chord_html': chord_html,

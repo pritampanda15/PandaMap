@@ -22,7 +22,8 @@ import os
 
 import numpy as np
 import matplotlib
-matplotlib.use('Agg')
+from .utils.mpl_backend import use_agg_unless_notebook
+use_agg_unless_notebook()
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, to_rgb
 from matplotlib.patches import Circle, FancyArrowPatch, Patch

@@ -23,13 +23,20 @@ from .core import (SimpleLigandStructure, HybridProtLigMapper,
                    analyze_trajectory, list_ligands,
                    merge_protein_ligand, merge_protein_ligand_ensemble,
                    parse_ligand_poses)
-from .trajectory import analyze_md_trajectory
+from .trajectory import (TRAJECTORY_PANELS, analyze_md_trajectory,
+                         draw_trajectory_panel, draw_trajectory_timeline)
 from .openmm_bridge import (analyze_openmm_trajectory, from_openmm,
                             PandaMapReporter, DcdWriter)
 from .occupancy_map import draw_occupancy_map
 from .movie import create_trajectory_movie
 from .confidence import load_confidence_data
-from .pub_figure import draw_publication_plate
+from .pub_figure import (PUBLICATION_PANELS, draw_publication_panel,
+                         draw_publication_plate)
+from .report_figure import REPORT_PANELS, draw_report_figure, draw_report_panel
+from .notebook import (PandaMapDisplay, show_diagram, show_publication_panel,
+                       show_publication_plate, show_report_figure,
+                       show_report_panel, show_trajectory_panel,
+                       show_trajectory_timeline)
 from .render_3d import render_contacts_3d
 from .batch import analyze_batch
 from .chord_diagram import (chord_data, draw_chord_diagram, draw_occupancy_chord,
@@ -96,7 +103,13 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "merge_protein_ligand", "merge_protein_ligand_ensemble",
            "parse_ligand_poses",
            "draw_occupancy_map", "create_trajectory_movie",
-           "create_chord_movie", "load_confidence_data", "draw_publication_plate",
+           "create_chord_movie", "load_confidence_data",
+           "PUBLICATION_PANELS", "draw_publication_plate", "draw_publication_panel",
+           "TRAJECTORY_PANELS", "draw_trajectory_timeline", "draw_trajectory_panel",
+           "REPORT_PANELS", "draw_report_figure", "draw_report_panel",
+           "PandaMapDisplay", "show_diagram", "show_publication_plate",
+           "show_publication_panel", "show_trajectory_timeline",
+           "show_trajectory_panel", "show_report_figure", "show_report_panel",
            "analyze_batch", "list_ligands", "render_contacts_3d",
            "draw_chord_diagram", "chord_data", "draw_occupancy_chord",
            "occupancy_chord_data", "draw_hydration_map", "hydration_network",
@@ -139,7 +152,7 @@ __all__ = ["SimpleLigandStructure", "HybridProtLigMapper", "analyze_trajectory",
            "perceive_ligand_protonation", "parse_charge_overrides",
            "format_atom_charge_label", "atom_display_label",
            "NATURE_FONT_RC", "apply_nature_typography"]
-__version__ = "4.17.5"  # fallback when the package metadata is unavailable
+__version__ = "4.18.0"  # fallback when the package metadata is unavailable
 try:
     __version__ = version("pandamap")
 except Exception:

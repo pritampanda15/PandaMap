@@ -8,7 +8,8 @@ import math
 
 import numpy as np
 import matplotlib
-matplotlib.use('Agg')
+from .utils.mpl_backend import use_agg_unless_notebook
+use_agg_unless_notebook()
 import matplotlib.pyplot as plt
 import matplotlib.colors
 from matplotlib.colors import to_rgb
