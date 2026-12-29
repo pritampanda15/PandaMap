@@ -542,6 +542,71 @@ def test_run_analysis_sasa_method_dispatch_and_cli(tmp_path, monkeypatch):
     assert seen_methods == ["shrake-rupley"]
 
 
+def test_realistic_solvent_accessibility_single_residue_boundary(tmp_path):
+    """When n_targets == 1, an exposed residue is kept (not dropped by max_expected=0),
+    while a genuinely buried single residue stays buried."""
+    exposed_pdb = (
+        "ATOM      1  N   ARG A  10       0.000   0.000   0.000  1.00 20.00           N\n"
+        "ATOM      2  CA  ARG A  10       1.800   0.000   0.000  1.00 20.00           C\n"
+        "HETATM    3  O1  LIG B   1       4.600   0.000   0.000  1.00 20.00           O\n"
+        "END\n"
+    )
+    m_exp = HybridProtLigMapper(_write(tmp_path, "single_exp.pdb", exposed_pdb), ligand_resname="LIG")
+    m_exp.detect_interactions()
+    assert m_exp.interacting_residues == {("ARG", 10)}
+    assert ("ARG", 10) in m_exp.calculate_realistic_solvent_accessibility()
+    assert ("A", "ARG", 10) in m_exp._solvent_accessible_chains
+
+    # Surround ALA A 10 (single CA at origin) with 10 heavy atoms of GLY A 11
+    # within 2.5 A (>8 neighbors within 3.0 A), while keeping GLY A 11 >5.5 A from LIG C1.
+    heavy_shell = "\n".join(
+        f"ATOM  {i+2:5d}  C{i:<2d} GLY A  11    "
+        f"{-2.0 - 0.1*(i%2):8.3f}{0.3*((i%3)-1):8.3f}{0.3*((i//3)-1):8.3f}  1.00 20.00           C"
+        for i in range(10)
+    )
+    buried_pdb = (
+        "ATOM      1  CA  ALA A  10       0.000   0.000   0.000  1.00 20.00           C\n"
+        f"{heavy_shell}\n"
+        "HETATM   99  C1  LIG B   1       3.800   0.000   0.000  1.00 20.00           C\n"
+        "END\n"
+    )
+    m_bur = HybridProtLigMapper(_write(tmp_path, "single_bur.pdb", buried_pdb), ligand_resname="LIG")
+    m_bur.detect_interactions()
+    assert m_bur.interacting_residues == {("ALA", 10)}
+    assert m_bur.calculate_realistic_solvent_accessibility() == set()
+
+
+def test_solvent_accessibility_invariant_to_explicit_hydrogens(tmp_path):
+    """Adding explicit hydrogens must not alter calculate_realistic_solvent_accessibility()
+    or calculate_python_solvent_accessibility()."""
+    base_pdb = (
+        "ATOM      1  N   ARG A  10       0.000   0.000   0.000  1.00 20.00           N\n"
+        "ATOM      2  CA  ARG A  10       1.800   0.000   0.000  1.00 20.00           C\n"
+        "HETATM    3  O1  LIG B   1       4.600   0.000   0.000  1.00 20.00           O\n"
+        "END\n"
+    )
+    extra_h = "\n".join(
+        f"ATOM  {i+4:5d}  H{i:<2d} GLY A  11    "
+        f"{-1.2 - 0.1*i:8.3f}{0.3*((i%3)-1):8.3f}{0.3*((i//3)-1):8.3f}  1.00 20.00           H"
+        for i in range(12)
+    )
+    prot_pdb = (
+        "ATOM      1  N   ARG A  10       0.000   0.000   0.000  1.00 20.00           N\n"
+        "ATOM      2  CA  ARG A  10       1.800   0.000   0.000  1.00 20.00           C\n"
+        f"{extra_h}\n"
+        "HETATM   99  O1  LIG B   1       4.600   0.000   0.000  1.00 20.00           O\n"
+        "END\n"
+    )
+    m_base = HybridProtLigMapper(_write(tmp_path, "base.pdb", base_pdb), ligand_resname="LIG")
+    m_prot = HybridProtLigMapper(_write(tmp_path, "prot.pdb", prot_pdb), ligand_resname="LIG")
+    m_base.detect_interactions()
+    m_prot.detect_interactions()
+    assert m_base.interacting_residues == m_prot.interacting_residues == {("ARG", 10)}
+
+    assert m_base.calculate_realistic_solvent_accessibility() == m_prot.calculate_realistic_solvent_accessibility()
+    assert m_base.calculate_python_solvent_accessibility() == m_prot.calculate_python_solvent_accessibility()
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
 

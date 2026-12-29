@@ -1164,7 +1164,11 @@ class HybridProtLigMapper:
         if not all_protein_atoms:
             return self.solvent_accessible
 
-        prot_ns = NeighborSearch(all_protein_atoms)
+        heavy_protein_atoms = [
+            a for a in all_protein_atoms
+            if (a.element or '').strip().upper() != 'H'
+        ] or all_protein_atoms
+        prot_ns = NeighborSearch(heavy_protein_atoms)
 
         # Calculate protein center
         all_coords = np.array([a.get_coord() for a in all_protein_atoms], dtype=float)
@@ -1189,7 +1193,11 @@ class HybridProtLigMapper:
         exposure_scores = {}
 
         for chain_key, residue in target_entries:
-            residue_atoms = list(residue.get_atoms())
+            all_res_atoms = list(residue.get_atoms())
+            residue_atoms = [
+                a for a in all_res_atoms
+                if (a.element or '').strip().upper() != 'H'
+            ] or all_res_atoms
             if not residue_atoms:
                 continue
             residue_center = np.mean([a.get_coord() for a in residue_atoms], axis=0)
@@ -1229,9 +1237,9 @@ class HybridProtLigMapper:
                 self._solvent_accessible_chains.add(chain_key)
 
         n_targets = len(target_entries)
-        if n_targets > 0:
-            min_expected = max(1, int(n_targets * 0.1)) if n_targets > 1 else 0
-            max_expected = min(int(n_targets * max_percent), max(0, n_targets - 1))
+        if n_targets > 1:
+            min_expected = max(1, int(n_targets * 0.1))
+            max_expected = min(int(n_targets * max_percent), n_targets - 1)
 
             if len(self._solvent_accessible_chains) < min_expected:
                 remaining = sorted(
@@ -1429,7 +1437,11 @@ class HybridProtLigMapper:
         if not all_protein_atoms:
             return self.solvent_accessible
 
-        prot_ns = NeighborSearch(all_protein_atoms)
+        heavy_protein_atoms = [
+            a for a in all_protein_atoms
+            if (a.element or '').strip().upper() != 'H'
+        ] or all_protein_atoms
+        prot_ns = NeighborSearch(heavy_protein_atoms)
         target_entries = [
             (chain_key, residue)
             for chain_key, residue in self._protein_residues_by_chain.items()
